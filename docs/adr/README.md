@@ -115,8 +115,9 @@ Toutes les questions de la colonne « Questions » sont adoptées par défaut et
 | [ADR-0022](0022-dispositif-cnil-et-seuil-de-similarite.md) | Règle de dispositif de la CNIL et seuil de similarité de `fr_diff_article` | Accepté (2026-11-02, fusion de la PR #63) | 1.1.0 | D-09, D-06 (plan de correction) | [03-domaine](../plan/03-domaine.md) §7.9, [05-outils-mcp](../plan/05-outils-mcp.md) §5.12, [00-decisions](../plan/00-decisions.md) §14 (AM-74, AM-75) |
 | [ADR-0023](0023-article-entier-et-plafond-tools-list.md) | Article entier jusqu'à 2 000 caractères en mode résumé et plafond de `tools/list` de la 1.1.0 | Accepté (2026-11-02, fusion de la PR #63 ; recalcul du plafond confirmé par le propriétaire à l'acceptation du plan 1.1.1) | 1.1.0 | Q20 (décidée : B), Q27 (décidée : A) | [03-domaine](../plan/03-domaine.md) §7.9, [05-outils-mcp](../plan/05-outils-mcp.md) §5.3, §6.6, [00-decisions](../plan/00-decisions.md) §14 (AM-63, AM-72, AM-73) |
 | [ADR-0024](0024-correctifs-1-1-1.md) | Correctifs de la 1.1.1 et rejeu de non-régression en production | **Accepté** (AM-88 le 2026-11-03, AM-78 à AM-87 le 2026-11-04) | 1.1.1 | Q3 | [00-decisions](../plan/00-decisions.md) §10, §14 (AM-88) |
+| [ADR-0025](0025-rejeux-de-production-accelerees.md) | Rejeux de production plus rapides à partir de la 1.1.2 : plafond par processus, pilotes par étages P1 à P3, quotas PISTE lus le 2026-11-06 | **Proposé** (acceptation et fusion par le propriétaire avant le premier pilote) | 1.1.2 | Q3 | [00-decisions](../plan/00-decisions.md) §10, §14 (AM-89), [ADR-0024](0024-correctifs-1-1-1.md) (AM-88) |
 
-Prochain numéro libre : **0024**. Un numéro n'est jamais réutilisé : les ex-0001 et ex-0002 du plan ont été renumérotés 0015 et 0016 parce que 0001 et 0002 étaient déjà livrés.
+Prochain numéro libre : **0026**. Un numéro n'est jamais réutilisé : les ex-0001 et ex-0002 du plan ont été renumérotés 0015 et 0016 parce que 0001 et 0002 étaient déjà livrés.
 
 Conditions d'acceptation des ADR proposés :
 
@@ -126,6 +127,7 @@ Conditions d'acceptation des ADR proposés :
 - [ ] **ADR-0019** : acceptation à la fusion de la PR unique du plan fin-du-projet ; Q6 (réseau de construction de l'index) et V-189 (licence par fonds) restent à confirmer.
 - [x] **ADR-0022** : acceptation à la fusion de la PR 2 de la 1.1.0, #63, le 2026-11-02 (AM-74 et AM-75 avec lui) ; le seuil de similarité reste provisoire côté amendements (condition de réexamen dans l'ADR).
 - [x] **ADR-0023** : acceptation à la fusion de la PR 2 de la 1.1.0, #63, le 2026-11-02 (AM-72 et AM-73 avec lui) ; le propriétaire a confirmé à l'acceptation du plan 1.1.1 (2026-11-02) le recalcul du plafond de `tools/list` (36 500 octets, règle d'AM-63 appliquée à la mesure de 35 424 octets).
+- [ ] **ADR-0025** : acceptation et fusion par le propriétaire avant le premier appel d'un pilote P1 ; confirmation de la lecture d'AM-88 (plafond instantané par processus, un processus à la fois, jetons au budget du jour), de l'application dont les quotas ont été lus et des questions ouvertes de l'ADR.
 - [ ] **ADR-0014** : réponse à Q10 (proposition par défaut : `any` jusqu'à V-79, puis `all` si V-79 confirme la sémantique et un rappel acceptable sur les 9 scénarios de la référence), consignée avant le verrou des descripteurs de M4 ; mesures de M5 sur la pagination profonde (V-83) et sur `typePagination` en page 2 (V-82), **réussies en sandbox le 2026-10-29** (06 §5.4) : reste la réponse à Q10, V-79 n'étant que partielle.
 
 Questions et vérifications à confirmer des ADR acceptés (une réponse contraire produit un nouvel ADR, §2) :
