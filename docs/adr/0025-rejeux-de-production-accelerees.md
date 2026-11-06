@@ -1,6 +1,6 @@
 # ADR-0025 — Rejeux de production plus rapides à partir de la 1.1.2
 
-- **Statut** : **Proposé**. Le propriétaire l'accepte et le fusionne lui-même, avant le premier appel d'un pilote (précondition : étude de débit, §6b). Les lectures d'AM-88 retenues au point 2 de la décision sont celles que le propriétaire a données le 2026-11-06 (« fais tout ») ; elles restent à confirmer à l'acceptation (questions ouvertes, fin de l'ADR).
+- **Statut** : **Proposé**. Le propriétaire l'accepte et le fusionne lui-même, avant le premier appel d'un pilote (précondition : étude de débit, §6b). La lecture d'AM-88 retenue au point 2 de la décision est une **lecture proposée** : le propriétaire a demandé de tout préparer le 2026-11-06 (« fais tout »), il ne l'a pas arbitrée ; elle est à trancher à l'acceptation (questions ouvertes, fin de l'ADR).
 - **Date** : 2026-11-06
 - **Jalons concernés** : version 1.1.2 et suivantes (rejeux de non-régression en production)
 - **Questions liées** : Q3 (politique des tests live et des fixtures, 00 §10)
@@ -13,7 +13,7 @@
 
 **Ce que coûte un rejeu.** Un rejeu de niveau 3 (2 252 appels, quatre lectures de base par appel, puis les relectures) dure aujourd'hui 17 à 20 heures. Les durées prévues au plan de la 1.1.1 (2 à 3 h) sont périmées ; l'estimation du harnais est de 15,3 h pour 2 092 appels (étude §2). Où part le temps, sur la passe de base du pilote 3 (7 025 s pour 1 343 lectures, 5,23 s par lecture) : le binaire 29 % (dont le limiteur à 1 req/s, environ 0,66 s par lecture), les pauses de 2,0 s 48 % (entre bords et après chaque requête perdue), l'exécution des requêtes perdues (« burns », `parity_burn_p` = 0,5, 680 burns pour 1 343 lectures) 20 %. Les relectures ajoutent 0,51 fois la passe de base avec la règle 2a ; 72 % de leur coût rejoue des préfixes de session. Le débit n'est donc pas le levier principal (étude §3 et §5) : pause de 2,0 à 1,0 s, 25 % de la passe de base ; burn à 0, 40 % ; débit de 1 à 2 req/s, 16 % (2,0 h sur 12,6 h).
 
-**Les quotas réels.** Le propriétaire les a lus dans la console PISTE le 2026-11-06 (Applications, l'application, Actions, « View quotas »). Chaque opération de l'API Légifrance (`searchUsingPOST`, `getArticleUsingPOST`, `displayJuriUsingPOST`, `listLODAUsingPOST`, `pingUsingGET`…) porte les mêmes quatre limites : 40 req/s, 20 req/s, 500 000 req/jour et 1 000 000 req/jour. La plus basse s'applique : **20 req/s et 500 000 req/jour**. Scope OAuth `openid` partout. Restent inconnus : la portée (par opération ou pour toute l'application), le quota du point qui délivre les jetons OAuth (absent de la liste) et l'application lue (production ou bac à sable). On raisonne donc comme si les limites valaient pour toute l'application, jetons compris, et comme si le quota était partagé avec l'usage ordinaire du MCP (patrimoine). Contre ces quotas, 1 req/s est 5 % de la limite par seconde, et 86 400 requêtes par jour au plus (17 % du quota du jour) ; le rejeu de niveau 3 actuel en fait environ 40 000 à 55 000 (étude §2).
+**Les quotas réels.** Le propriétaire les a lus dans la console PISTE le 2026-11-06 (Applications, l'application, Actions, « View quotas »). Chaque opération de l'API Légifrance (`searchUsingPOST`, `getArticleUsingPOST`, `displayJuriUsingPOST`, `listLODAUsingPOST`, `pingUsingGET`…) porte les mêmes quatre limites : 40 req/s, 20 req/s, 500 000 req/jour et 1 000 000 req/jour. La plus basse s'applique : **20 req/s et 500 000 req/jour**. Scope OAuth `openid` partout. Restent inconnus : la portée (par opération ou pour toute l'application), le quota du point qui délivre les jetons OAuth (absent de la liste) et l'application lue (production ou bac à sable). On raisonne donc comme si les limites valaient pour toute l'application, jetons compris, et comme si le quota était partagé avec l'usage ordinaire du MCP par le propriétaire. Contre ces quotas, 1 req/s est 5 % de la limite par seconde, et 86 400 requêtes par jour au plus (17 % du quota du jour) ; le rejeu de niveau 3 actuel en fait environ 40 000 à 55 000 (étude §2 : ce qui a été mesuré en 17 à 20 h de rejeu réel ; le modèle à relectures de 0,51 fois la passe de base, plus bas, donne environ 28 800 requêtes hors jetons, voir Conséquences). Pour le budget du jour, on garde la fourchette haute.
 
 **Ce qui reste un vrai risque.** Pas le quota, mais le bruit de Légifrance : PISTE répond depuis plusieurs répliques prises presque en alternance, et les seuils du harnais (`tau.json`, borne de bruit de 8 %, `total_rel_tol`) sont calibrés à 1 req/s et 2,0 s de pause. Le bruit mesuré est de 15/327 = 4,6 % (Wilson 95 % : 2,8 à 7,4 %). Aucune donnée ne descend sous 2 s d'écart ni ne dépasse 1 req/s : tout ce qui est plus rapide est une extrapolation, à prouver par un pilote. Les analyses hors ligne ne montrent aucun effet des burns ni de l'écart de temps, sans pouvoir exclure un petit effet (jusqu'à environ 9 points pour la parité). Un pilote A/A ne mesure en outre que les fausses alertes, pas les faux négatifs (un rythme plus rapide qui masquerait une vraie régression).
 
@@ -23,11 +23,11 @@
 
 Les rejeux de non-régression en production **de la 1.1.2 et des versions suivantes** peuvent appeler l'API PISTE de production, en lecture seule, aux conditions ci-dessous : rejeu de base, pilote A/A/A, mesures de borne de type T11, porte 0 de chaque vague, rejeu complet final et relectures. Les pilotes P1, P2 et P3 du point 4 en font partie. La dérogation d'AM-88 reste en vigueur, inchangée, pour la 1.1.1 jusqu'à sa publication. Q3 reste inchangée pour les sondes de release (≤ 1 requête/s) et pour tout le reste (sandbox par défaut, production jamais en CI) ; l'exception des rejeux est ajoutée à Q3 par AM-89.
 
-Hors portée, donc non autorisé par cet ADR : toute expérience ad hoc en production hors des usages ci-dessus, dont l'option « 60 lectures consécutives sans burn sur 6 appels » de l'étude (§6b, 720 lectures, environ 3 300 requêtes) ; elle exige l'accord écrit séparé du propriétaire.
+Hors portée, donc non autorisé par cet ADR : toute expérience ad hoc en production hors des usages ci-dessus, dont l'option « 60 lectures consécutives sans burn sur 6 appels » de l'étude (§6b, 720 lectures, environ 3 300 requêtes) et le lot de preuves A/A/B du point 6 (binaires de versions différentes, hors du A/A/A de §4) ; chacun exige l'accord écrit séparé du propriétaire.
 
 ### 2. Lecture d'AM-88 retenue
 
-Décision du propriétaire du 2026-11-06 (« fais tout »), à confirmer à l'acceptation :
+Lecture proposée (le propriétaire a demandé de tout préparer le 2026-11-06 ; elle n'a pas été arbitrée, l'étude §6b et §7 point 4 la laisse à son arbitrage), à trancher à l'acceptation :
 
 - **Un plafond instantané par processus**, pas une moyenne : la règle d'AM-88 (« 1 requête par seconde cumulée ») devient « le limiteur de chaque processus est réglé à `LF_PISTE_RPS` ≤ 2, `LF_PISTE_BURST` = 1, `LF_PISTE_CONCURRENCY` = 1 » ; le débit moyen estimé n'est pas une limite (C1 est à 0,85 req/s hors jetons et 1,00 avec).
 - **Un seul processus serveur actif à la fois**, jamais deux rejeux en même temps, jamais de parallélisme (il brouillerait l'ordre ABBA et la parité des répliques). Un serveur de rejeu et un processus jetable (burn) ne tournent jamais en même temps non plus.
@@ -47,8 +47,8 @@ Chaque étage est validé par un pilote **en production** avant d'être utilisé
 | Étage | Changement | Réglages | Durée estimée du rejeu complet (relectures à 0,51) |
 |---|---|---|---|
 | **P1** | `pause_s` 2,0 → 1,0 s, débit inchangé | limiteur 1 req/s, `parity_burn_p` 0,5, `legifrance-run` | 14,2 h au lieu de 19,0 h (étude, réglage C1) |
-| **P2** | débit cumulé 1 → 2 req/s, avec `pause_s` 0,5 s | limiteur 2 req/s, `legifrance-run-fast`, `parity_burn_p` 0,5 | environ 11 h (étude : C2 11,8 h, S2 11,2 h) |
-| **P3** | `parity_burn_p` 0,5 → 0,25, puis → 0 | deux pilotes distincts, réglages de P2 conservés | à mesurer (étude : de 9,5 à 7,1 h à pause 0,5 s) |
+| **P2** | débit cumulé 1 → 2 req/s, avec `pause_s` 0,5 s | limiteur 2 req/s, `legifrance-run-fast`, `parity_burn_p` 0,5 | environ 8,9 h (étude §7 point 3 : extrapolation de C2, 11,8 h, à 2 req/s ; ce réglage n'est pas tabulé dans l'étude, ni C2 à 1 req/s ni S2 à pause 1,0 s ne le sont) |
+| **P3** | `parity_burn_p` 0,5 → 0,25, puis → 0 | deux pilotes distincts, réglages de P2 conservés | à mesurer (étude : de 9,5 à 7,1 h pour C3 et C4, qui sont des bornes à 1 req/s et surestiment donc les réglages de P2 conservés) |
 
 Le passage à `parity_burn_p` = 0 est en outre subordonné à une mesure des faux négatifs (point 6). P2 change à la fois le débit et la pause ; ce n'est pas un changement unique au sens de l'étude (une pause de 0,5 s à limiteur inchangé dépasse déjà 1 req/s en moyenne, d'où l'association). Ce choix est signalé aux questions ouvertes.
 
@@ -68,8 +68,8 @@ Pour chaque pilote :
   2. **0 faux INATTENDU** (en A/A/A, tout INATTENDU est faux) ;
   3. **auto-test 6.10 vert** sur les lectures du pilote (`python3 -I selftest_inject.py --src <copie du pilote> --harness-dir .`) ;
   4. **0 refus 429** ;
-  5. les `tau` mesurés par le pilote ne sont **jamais plus bas** que ceux de `tau.json`, et `total_rel_tol` n'est pas relevée, sans décision explicite du propriétaire.
-- **Ce que ces critères ne prouvent pas.** Un pilote réussi prouve « bruit < 8 % sur environ 600 appels », pas l'absence d'effet du rythme. À 600 appels sa puissance est de 0,18 à 6,0 % de bruit vrai et de 0,61 à 8,0 % (étude §6b) : il ne détecte qu'une hausse d'au moins 3 points. Aucun des critères ne mesure les faux négatifs.
+  5. un `tau` mesuré plus bas que celui de `tau.json`, ou une hausse de `total_rel_tol`, fait échouer l'étage, sauf décision écrite du propriétaire (critère proposé par l'étude, à confirmer : question ouverte 9).
+- **Ce que ces critères ne prouvent pas.** Un pilote réussi prouve « bruit < 8 % sur environ 600 appels », pas l'absence d'effet du rythme. À 600 appels sa puissance est de 0,18 si le bruit vrai est de 6,0 %, et de 0,61 s'il est de 8,0 % (étude §6b ; les appels d'une même session ne sont pas indépendants, l'intervalle de Wilson par appel est donc optimiste et ces puissances probablement surestimées) : il ne détecte qu'une hausse d'au moins 3 points. Aucun des critères ne mesure les faux négatifs.
 
 ### 5. Seuils : jamais réglés pour faire passer un pilote
 
@@ -77,7 +77,7 @@ Pour chaque pilote :
 
 ### 6. Faux négatifs avant de retirer les burns
 
-Avant tout pilote P3 à `parity_burn_p` < 0,5 il faut un témoin positif réel : lire en A/B (1.1.0 contre 1.1.1 ou 1.0.1) un petit lot de preuves à écarts connus (niveau 1, `proof-fix`) au nouveau rythme, détecter 100 % des écarts attendus, et comparer la fréquence du drapeau `B_SUPPORT_ETROIT` à l'ancien et au nouveau rythme. Sa faisabilité n'est pas vérifiée à ce jour ; sans cette mesure, P3 ne commence pas.
+Avant tout pilote P3 à `parity_burn_p` < 0,5 il faut un témoin positif réel : lire en A/B (1.1.0 contre 1.1.1 ou 1.0.1) un petit lot de preuves à écarts connus (niveau 1, `proof-fix`) au nouveau rythme, détecter 100 % des écarts attendus, et comparer la fréquence du drapeau `B_SUPPORT_ETROIT` à l'ancien et au nouveau rythme. Sa faisabilité n'est pas vérifiée à ce jour (la liste des binaires autorisés du lanceur ne contient peut-être pas la 1.0.1) ; ce lot est une expérience hors du §1 : il exige l'accord écrit séparé du propriétaire, avec périmètre, nombre de requêtes et liste de binaires (question ouverte 10). Sans cette mesure, P3 ne commence pas.
 
 ### 7. Données des pilotes
 
@@ -89,9 +89,9 @@ Chaque pilote est copié (dossier `raw/`, `pilot.json`, `manifest.json`) dans un
 
 ## Conséquences
 
-- Le rejeu complet de la 1.1.2 dure de 14 h environ (P1 réussi) à 7 ou 9 h (P3 réussi) au lieu de 17 à 20 h. Ces durées sont des bornes de modèle, pas des promesses : l'étude n'a jamais rejoué 2 252 appels bout à bout, et le ratio des relectures en A/B réel est inconnu (0,51 à 2,2 fois la passe de base). À 25 h et plus, un rejeu ne tient pas dans une journée de Paris.
+- Le rejeu complet de la 1.1.2 dure de 14 h environ (P1 réussi) à environ 9 h (P2 réussi, extrapolé) et jusqu'à 7 h (P3 réussi, borne à 1 req/s) au lieu de 17 à 20 h. Ces durées sont des bornes de modèle, pas des promesses : l'étude n'a jamais rejoué 2 252 appels bout à bout, et le ratio des relectures en A/B réel est inconnu (0,51 à 2,2 fois la passe de base). À 25 h et plus, un rejeu ne tient pas dans une journée de Paris.
 - Si un pilote échoue ou s'arrête, on reste au dernier étage validé. Sans aucun étage validé, la 1.1.2 se rejoue avec le harnais, `pause_s` et `parity_burn_p` de la 1.1.1, sous cet ADR (même rythme que le rejeu de la 1.1.1).
-- Le budget du jour reste très en dessous du quota : un rejeu complet fait environ 28 800 requêtes hors jetons (33 800 avec) ; un pilote de 600 appels environ 9 000 en passe de base. À 2 req/s sans arrêt pendant 24 h on atteindrait 172 800 requêtes ; la règle des 250 000 par jour s'applique de toute façon.
+- Le budget du jour reste très en dessous du quota : un rejeu complet fait environ 28 800 requêtes hors jetons (33 800 avec) selon le modèle à relectures de 0,51 (l'estimation de 40 000 à 55 000 du Contexte est celle du rejeu réel mesuré ; les deux restent très en dessous de 250 000) ; un pilote de 600 appels environ 9 000 en passe de base. À 2 req/s sans arrêt pendant 24 h on atteindrait 172 800 requêtes ; la règle des 250 000 par jour s'applique de toute façon.
 - Les changements de fichiers de l'étage (`harness.toml`, `est_seconds_per_call` recalé sur la mesure du pilote, binaires 1.1.2 dans `allowed-binaries.sha256`, textes de durée du plan) se décident par le propriétaire avec le pilote correspondant ; ils sont hors dépôt ou dans un plan à venir, pas dans cet ADR.
 - Le débit instantané réel entre deux processus n'est pas mesuré (aucun horodatage de requête n'existe) : avec une pause de 0,5 s, deux requêtes de deux processus voisins peuvent partir à moins d'une demi-seconde l'une de l'autre. Le plafond absolu de 5 req/s absorbe ce risque ; le premier 429 arrête tout.
 - Une réponse du propriétaire différente aux questions ci-dessous (par exemple si l'application lue est le bac à sable) change les quotas retenus : elle produit un nouvel ADR (ADR README §2).
@@ -100,12 +100,15 @@ Chaque pilote est copié (dossier `raw/`, `pilot.json`, `manifest.json`) dans un
 
 1. **Quelle application a été lue** dans la console PISTE le 2026-11-06 : production ou bac à sable ? Les limites (20 req/s, 500 000 req/jour) ne valent pour les rejeux que si c'est l'application de production. Les quotas peuvent différer d'un environnement à l'autre (étude, recherche 05 §3.3).
 2. **Portée des quotas et jetons** : par opération ou pour toute l'application ? Quota du point qui délivre les jetons OAuth ? Cet ADR raisonne au plus prudent (toute l'application, jetons comptés) tant que ce n'est pas connu.
-3. **Lecture d'AM-88** (point 2) : plafond instantané par processus, un processus à la fois, jetons comptés au budget du jour. Elle vient de « fais tout » ; confirmer ou corriger à l'acceptation.
+3. **Lecture d'AM-88** (point 2) : plafond instantané par processus, un processus à la fois, jetons comptés au budget du jour. Elle est proposée, non arbitrée (« fais tout » ne la tranche pas) ; confirmer ou corriger à l'acceptation.
 4. **P2 en un ou deux pas** : l'ordre fixé associe débit 2 req/s et pause 0,5 s. L'étude recommande un seul changement à la fois (par exemple S2, 2 req/s à pause 1,0 s, puis la pause à 0,5 s). À trancher avant P2.
 5. **Option « 60 lectures sans burn »** (étude §6b, hors usages d'AM-88 et du point 1) : la lancer ou non, et si oui, avant ou après un pilote (jamais pendant). Aucun accord n'est présumé.
 6. **Cas de 35 à 37 appels bruyants sur 600** : ni succès ni arrêt ; l'ADR dit « non validé, le propriétaire tranche ». Fixer une règle à l'avance ou garder cette décision au cas par cas.
 7. **Sélection des 600 appels** : la commande exacte (le niveau 3 de `replay.py` refuse `--calls`) et la graine ; un bras témoin à 2,0 s le même jour (modification de `replay.py`, donc pilote de plus) ou deux blocs consécutifs dans un ordre tiré au hasard.
 8. **Garde du premier 429** : copie figée avec `rate_limited_hard_stop` = 1, ou garde externe ; qui surveille les 4 heures d'un pilote.
+9. **Critère de succès n° 5** (aucun `tau` plus bas, `total_rel_tol` non relevée) : proposé par l'étude, « à confirmer par lui, non établi ici ». Porte-t-il sur `tau` seul ou aussi sur `total_rel_tol` ? Confirmer ou corriger.
+10. **Lot de preuves A/A/B du point 6** : l'autoriser ou non en production, avec quel périmètre (nombre de requêtes) et quels binaires (la 1.0.1 est-elle sur la liste autorisée du lanceur ?), avant P3.
+
 
 ## Alternatives écartées
 
