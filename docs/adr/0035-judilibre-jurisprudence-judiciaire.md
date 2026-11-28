@@ -175,7 +175,8 @@
   - `lf-adapter-piste` grossit ;
   - 8 caractères de marge sous le plafond des instructions ;
   - recherche lente quand elle est limitée aux motifs.
-- **À surveiller** (09 §2.24) : **NON VÉRIFIÉ** [V-236 · judilibre-quotas], [V-239 · judilibre-adresse-publique], [V-240 · judilibre-apport].
+- **À surveiller** (09 §2.24) : **NON VÉRIFIÉ** [V-236 · judilibre-quotas], [V-239 · judilibre-adresse-publique], [V-243 · judilibre-recherche-elargie], [V-244 · judilibre-debut-pris-pour-resume].
+  - V-240 consignée le 2026-11-29 par la mesure d'apport (T-MJ-44) : critère atteint, effet de Judilibre non démontré ; elle ouvre V-243 et V-244.
   - Levées par les sondes : V-182, V-183, V-237 et V-238 ; V-241 le 2026-11-28 (les rapprochements gardent des identifiants Judilibre, et `cph` n'a pas été vu).
   - V-181 est levée par la lecture des CGU, V-242 le 2026-11-28 par leur relecture contre les réponses des deux outils.
 - **Tests qui la gardent** :
