@@ -103,7 +103,7 @@
      - `updated` (`update_date`) pour une lecture, `consulted_on` (jour de l'appel, Europe/Paris) pour une recherche ;
      - une note fixe : décisions pseudonymisées, telles que publiées ; ne pas réidentifier ; interdiction d'évaluer, comparer ou prédire les pratiques d'un magistrat ou d'un greffier (L. 111-13 COJ).
 
-     Forme à confirmer : V-242.
+     Forme confirmée le 2026-11-28 (V-242, levée par la relecture des CGU V8, §V) : les quatre obligations y sont tenues. Pour une recherche, `consulted_on` tient lieu de date de dernière mise à jour, car l'API ne la donne pas par résultat et rien n'est gardé (décision 8). Une lecture sans `update_date` ne porte aucune date. Ces deux lectures sont adoptées par le propriétaire, non confirmées par la Cour de cassation.
 7. **Profilage : règles fixes, pas options.**
    - Aucun paramètre ne désigne une personne, une chambre, une formation ni un siège.
    - Aucun regroupement, compte ni statistique par personne ou par chambre ; jamais `/stats`.
@@ -175,9 +175,9 @@
   - `lf-adapter-piste` grossit ;
   - 8 caractères de marge sous le plafond des instructions ;
   - recherche lente quand elle est limitée aux motifs.
-- **À surveiller** (09 §2.24) : **NON VÉRIFIÉ** [V-236 · judilibre-quotas], [V-239 · judilibre-adresse-publique], [V-240 · judilibre-apport], [V-242 · judilibre-mentions].
+- **À surveiller** (09 §2.24) : **NON VÉRIFIÉ** [V-236 · judilibre-quotas], [V-239 · judilibre-adresse-publique], [V-240 · judilibre-apport].
   - Levées par les sondes : V-182, V-183, V-237 et V-238 ; V-241 le 2026-11-28 (les rapprochements gardent des identifiants Judilibre, et `cph` n'a pas été vu).
-  - V-181 est levée par la lecture des CGU.
+  - V-181 est levée par la lecture des CGU, V-242 le 2026-11-28 par leur relecture contre les réponses des deux outils.
 - **Tests qui la gardent** :
   - faux serveur : deux chemins et une liste fermée de paramètres, `jurisdiction` toujours présent, aucune requête dans les 10 minutes qui suivent un 403 ;
   - fixtures tirées des relevés du 2026-11-27, réduites ; les noms des magistrats et des greffiers y sont remplacés, car ce sont des données de test, jamais servies ;

@@ -502,7 +502,7 @@ Elle porte aussi, dans `source_files` (recherche) ou `source_file` (lecture), l'
 
 > Source : Cour de cassation, base Open Data des décisions judiciaires (Judilibre) — Licence Ouverte 2.0
 
-Elle porte aussi la date de mise à jour de la décision (`updated`, lecture) ou le jour de la consultation (`consulted_on`, recherche) et, pour chaque décision, la juridiction, la formation, le siège et la date que ces conditions demandent de citer.
+Elle porte aussi la date de mise à jour de la décision (`updated`, lecture) ou le jour de la consultation (`consulted_on`, recherche) et, pour chaque décision, la juridiction, la formation, le siège et la date que ces conditions demandent de citer. L'API ne donne pas la date de mise à jour des résultats d'une recherche : le jour de la consultation en tient lieu, puisque le serveur lit Judilibre en direct et ne garde rien. C'est une lecture de ces conditions, non confirmée par la Cour de cassation.
 
 **Date de consultation.** Quand vous citez ou republiez un texte obtenu par ce serveur, indiquez aussi la date à laquelle vous l'avez consulté. L'outil `fr_coverage` la fournit : son champ `consulted_on` donne la date du jour (fuseau Europe/Paris), et son champ `attribution` porte la mention ci-dessus. Les instructions du serveur rappellent la source et la licence. La Licence Ouverte demande le concédant et la date de dernière mise à jour ; le serveur ne dispose pas d'un champ fiable de mise à jour par document, et la date de consultation en tient lieu. Qu'une mention globale suffise est une lecture adoptée par défaut, non confirmée.
 
