@@ -15,7 +15,11 @@ Rubriques (`docs/plan/06-qualite.md` §13.3) : `Added`, `Changed`, `Deprecated`,
 
 ## [Unreleased]
 
-Deux défauts de Judilibre relevés par la mesure d'apport du 2026-11-29 (V-240, T-MJ-44) : ADR-0036, AM-104. `lock-descriptors --compare v1.6.1` relève un texte reformulé, d'où une version de correctif.
+Rien depuis `1.6.2`.
+
+## [1.6.2] - 2026-11-29
+
+Deux défauts de Judilibre relevés par la mesure d'apport du 2026-11-29 (V-240, T-MJ-44) : ADR-0036, AM-104 ; PR #123. `lock-descriptors --compare v1.6.1` relève un texte reformulé, d'où une version de correctif.
 
 ### Fixed
 
@@ -616,7 +620,8 @@ Verrou des descripteurs `tests/tools.lock.json` (format 1, version du serveur `0
 
 - Domaine seulement, visible par un client à partir de M4 : citation du Conseil constitutionnel sans « - objet » (P-035), plus de `eli_uri` (P-031, P-039), sentinelle de date omise (P-030).
 
-[Unreleased]: https://github.com/muchiny/mcp-legifrance/compare/v1.6.1...HEAD
+[Unreleased]: https://github.com/muchiny/mcp-legifrance/compare/v1.6.2...HEAD
+[1.6.2]: https://github.com/muchiny/mcp-legifrance/compare/v1.6.1...v1.6.2
 [1.6.1]: https://github.com/muchiny/mcp-legifrance/compare/v1.6.0...v1.6.1
 [1.6.0]: https://github.com/muchiny/mcp-legifrance/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/muchiny/mcp-legifrance/compare/v1.4.1...v1.5.0
