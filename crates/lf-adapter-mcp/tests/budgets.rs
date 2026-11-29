@@ -59,8 +59,8 @@ mod budgets {
             LegiTextId,
         },
         judilibre::{
-            CaseLawDoc, CaseLawHit, CaseLawMention, CaseLawPage, Court, JudilibreId,
-            RelatedDecision, Zones,
+            CaseLawDoc, CaseLawHit, CaseLawMention, CaseLawPage, Court, DecisionPart, JudilibreId,
+            RelatedDecision, ZoneSpan, Zones,
         },
         status::LegalStatus,
         text::LongText,
@@ -557,7 +557,7 @@ mod budgets {
         let raw =
             Raw::of(summaries.iter().map(String::as_str)).with_each(50, CASE_LAW_HIT_FIXED_CHARS);
         let hits = (1..=50).zip(summaries).map(|(n, summary)| case_law_hit(n, summary)).collect();
-        (CaseLawPage { total: 1_000, hits }, raw)
+        (CaseLawPage { total: 1_000, hits, relaxed: false }, raw)
     }
 
     /// JSON d'un résultat de Judilibre hors sommaire, arrondi bas (environ 280).
@@ -1439,6 +1439,27 @@ mod budgets {
                     let text = nasty_paragraphs(6_500);
                     let raw = Raw::of([window_of(&text, 40_000).as_str()]);
                     fixture.case_law.push_get(Ok(case_law_doc(text, Vec::new(), Vec::new())));
+                    raw
+                },
+                check: reading_window,
+            },
+            Case {
+                // Une partie sans `detail` se lit en texte (ADR-0036, V-244) : la même fenêtre de
+                // 40 000 caractères riches en échappements, prise dans les motifs.
+                name: "judilibre_get_part_without_detail_40000_char_escape_rich_window",
+                tool: "fr_get_judilibre",
+                arguments: json!({
+                    "id": "63c8eefddc5b777c90992fd8", "part": "motivations", "max_chars": 40_000
+                }),
+                extreme: Extreme::OverTheCap,
+                setup: |fixture| {
+                    let text = nasty_paragraphs(6_500);
+                    let raw = Raw::of([window_of(&text, 40_000).as_str()]);
+                    let end = u32::try_from(text.encode_utf16().count()).unwrap();
+                    let mut doc = case_law_doc(text, Vec::new(), Vec::new());
+                    doc.zones =
+                        Zones::of([(DecisionPart::Motivations, ZoneSpan { start: 0, end })]);
+                    fixture.case_law.push_get(Ok(doc));
                     raw
                 },
                 check: reading_window,

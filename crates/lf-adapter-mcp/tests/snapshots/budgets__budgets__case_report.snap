@@ -360,6 +360,16 @@ expression: report
     "under_estimation_target": true
   },
   {
+    "case": "judilibre_get_part_without_detail_40000_char_escape_rich_window",
+    "kept": {
+      "text_length": 58498,
+      "window_chars": 19998
+    },
+    "outcome": "rendered",
+    "tool": "fr_get_judilibre",
+    "under_estimation_target": true
+  },
+  {
     "case": "judilibre_get_with_150_long_visas_and_100_long_related",
     "kept": {
       "related": 0,

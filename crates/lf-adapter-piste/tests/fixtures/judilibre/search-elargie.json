@@ -1,0 +1,80 @@
+{
+ "page": 0,
+ "page_size": 2,
+ "total": 31016,
+ "took": 26,
+ "max_score": 1139.755,
+ "relaxed": true,
+ "results": [
+  {
+   "score": 1,
+   "highlights": {
+    "text": [
+     "la chose louée en vertu du premier <em>bail</em> ne pouvait être délivrée une seconde fois",
+     "l'assiette du <em>bail</em> commercial se confond avec une partie de la surface déjà louée"
+    ]
+   },
+   "id": "607957379ba5988459c4930a",
+   "jurisdiction": "Cour de cassation",
+   "chamber": "Troisième chambre civile",
+   "number": "09-12.640",
+   "numbers": [
+    "09-12.640"
+   ],
+   "ecli": "ECLI:FR:CCASS:2010:C300616",
+   "publication": [
+    "Publié au Bulletin"
+   ],
+   "decision_date": "2010-05-19",
+   "solution": "Cassation",
+   "type": "Arrêt",
+   "summary": "Une chose délivrée en vertu d'un premier contrat de bail ne peut matériellement faire l'objet d'une seconde délivrance",
+   "themes": [
+    "bail (règles générales)",
+    "bailleur",
+    "obligations",
+    "délivrance",
+    "objet",
+    "détermination"
+   ],
+   "files": [],
+   "titlesAndSummaries": [],
+   "particularInterest": false
+  },
+  {
+   "score": 0.9988788818649621,
+   "highlights": {
+    "text": [
+     "Attendu que le <em>bail</em> emphytéotique confère au preneur un droit réel",
+     "pour dire que le <em>bail</em> n'est pas emphytéotique, l'arrêt retient"
+    ]
+   },
+   "id": "607962249ba5988459c49752",
+   "jurisdiction": "Cour de cassation",
+   "chamber": "Troisième chambre civile",
+   "number": "08-10.944",
+   "numbers": [
+    "08-10.944"
+   ],
+   "ecli": "ECLI:FR:CCASS:2009:C300505",
+   "publication": [
+    "Publié au Bulletin"
+   ],
+   "decision_date": "2009-04-29",
+   "solution": "Cassation",
+   "type": "Arrêt",
+   "summary": "Viole l'article L. 451-1 du code rural, la cour d'appel qui juge qu'un bail est emphytéotique alors qu'elle a constaté l'existence d'une clause limitant la cession du bail",
+   "themes": [
+    "bail emphyteotique",
+    "définition",
+    "caractères distinctifs",
+    "droit de libre cession",
+    "défaut",
+    "portée"
+   ],
+   "files": [],
+   "titlesAndSummaries": [],
+   "particularInterest": false
+  }
+ ]
+}

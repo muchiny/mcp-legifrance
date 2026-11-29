@@ -107,9 +107,9 @@
   "server_version": "1.6.1",
   "sizes": {
     "instructions_chars": 3992,
-    "tools_list_bytes": 57244
+    "tools_list_bytes": 57287
   },
-  "surface_sha256": "d34a530f055d94bd1a2440bbd3b72b25a6b62e7f87f441d654b8a79fe7b4eb7d",
+  "surface_sha256": "ecc52726ce7ceac825921a0aa3b0f11674806650195af1eb10327f4147bc7f32",
   "tools": {
     "fr_coverage": {
       "descriptor": {
@@ -1325,7 +1325,7 @@
               "type": "integer"
             },
             "part": {
-              "description": "Read only this part of the decision. Default: the whole decision.",
+              "description": "Read only this part of the decision, as text: detail then defaults to \"full\". Default: the whole decision.",
               "enum": [
                 "introduction",
                 "expose",
@@ -1523,7 +1523,7 @@
         },
         "title": "Read a Judilibre decision"
       },
-      "sha256": "c1ece99cb570e5bc39942ecbd3e0ccfa9e0a051a337b4f97419abff98a723368"
+      "sha256": "b73855647561044ba100077f4e37020514412ea7f3b266f71d4328f1992a5095"
     },
     "fr_get_related": {
       "descriptor": {
@@ -3202,5 +3202,5 @@
       "sha256": "be51a6e4cd67f1f91289213f993c62a87c1f1023384e59e9a96922d94073f260"
     }
   },
-  "toolset_sha256": "6a07e158d8097b3a6012a189838228f4c1ed84b4a1edd063e4b81f7352048d72"
+  "toolset_sha256": "d1ee26d3fe5061bd58763d0aaf93d1506e518aa7a658ca4bfb154abe54d3ad9a"
 }

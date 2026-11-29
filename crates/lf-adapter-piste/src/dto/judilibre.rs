@@ -27,6 +27,11 @@ pub(crate) struct SearchDto {
     /// Résultats de la page, [`HITS_MAX`] au plus.
     #[serde(default, deserialize_with = "bounded_hits")]
     pub(crate) results: Vec<DecisionDto>,
+    /// Vrai quand la recherche demandée n'a rien trouvé et que Judilibre l'a relancée élargie
+    /// (`operator=or`, `src/modules/elastic/search.js` de `judilibre-search`, V-243). Absent ou
+    /// `null` : faux.
+    #[serde(default, deserialize_with = "null_default")]
+    pub(crate) relaxed: bool,
 }
 
 /// Lit les résultats d'une page : au-delà de [`HITS_MAX`], `too many elements`.
@@ -245,6 +250,22 @@ mod tests {
         assert!(first.publication.is_empty());
         let empty: SearchDto = decode(&fixture("search-empty-page.json"), SEARCH).unwrap();
         assert_eq!((empty.total, empty.results.len()), (336_114, 0));
+    }
+
+    #[test]
+    fn a_search_widened_by_judilibre_is_flagged() {
+        // Relevé du 2026-11-29 : « tous les mots », sans résultat, relancée en `operator=or`.
+        let widened: SearchDto = decode(&fixture("search-elargie.json"), SEARCH).unwrap();
+        assert!(widened.relaxed);
+        let page: SearchDto = decode(&fixture("search-cc.json"), SEARCH).unwrap();
+        let unset: SearchDto = decode(r#"{"total":1,"relaxed":null}"#, SEARCH).unwrap();
+        let absent: SearchDto = decode(r#"{"total":1}"#, SEARCH).unwrap();
+        assert!(!page.relaxed && !unset.relaxed && !absent.relaxed);
+        // Une valeur d'un autre type fait refuser la page, sans citer la valeur lue : la lire
+        // fausse ramènerait sans bruit les décisions élargies (V-243).
+        let typed = decode::<SearchDto>(r#"{"total":1,"relaxed":"yes"}"#, SEARCH).unwrap_err();
+        let detail = format!("{SEARCH}: relaxed: invalid type: string, expected a boolean");
+        assert_eq!(typed, CorpusError::Decode { detail });
     }
 
     #[test]

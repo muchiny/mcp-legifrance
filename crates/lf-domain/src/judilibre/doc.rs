@@ -95,6 +95,9 @@ pub struct CaseLawPage {
     pub total: u64,
     /// Décisions de la page, dans l'ordre de l'API.
     pub hits: Vec<CaseLawHit>,
+    /// La recherche demandée n'a rien trouvé, et Judilibre l'a relancée élargie, en exigeant un
+    /// seul des mots (`relaxed`, V-243) : `total` et `hits` sont ceux de la recherche élargie.
+    pub relaxed: bool,
 }
 
 /// Une décision liée (rapprochement) : son intitulé, et son identifiant s'il est connu.

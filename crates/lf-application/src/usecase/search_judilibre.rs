@@ -13,7 +13,9 @@
 //!
 //! Une page qui porte plus de résultats que `page_size` n'est pas conforme : `upstream_error`.
 //! Une page vide malgré un `total` positif porte une `note` qui dit pourquoi ; aucun résultat du
-//! tout, une `note` qui propose d'élargir la recherche (ADR-0035, décision 4).
+//! tout, une `note` qui propose d'élargir la recherche (ADR-0035, décision 4). Une recherche `all`
+//! ou `exact` que Judilibre a relancée élargie faute de résultat (`relaxed`) est rendue sans
+//! résultat, avec une `note` qui compte les décisions écartées (ADR-0036, V-243).
 //!
 //! # Plafond de réponse (05 §6.4)
 //!
@@ -215,6 +217,21 @@ fn present(
         let error = CaseLawError::Decode { detail: TOO_MANY_HITS.to_owned() };
         return Err(case_law_failure(TOOL, None, &error));
     }
+    let matching = query.filters().mode;
+    // Une page élargie qui porte des décisions avec un `total` nul est une anomalie de l'API : elle
+    // reste écartée, et la note compte au moins les décisions reçues.
+    let received = u64::try_from(page.hits.len()).unwrap_or(u64::MAX);
+    let widened = page.total.max(received);
+    if page.relaxed && widened > 0 && matching != MatchMode::Any {
+        return Ok(SearchJudilibreOutput {
+            total: 0,
+            page: number.get(),
+            has_more: false,
+            hits: Vec::new(),
+            consulted_on,
+            note: Some(relaxed_note(matching, widened)),
+        });
+    }
     let more = has_more(number, size, page.total);
     let note = page_note(number, size, &page);
     let mut output = SearchJudilibreOutput {
@@ -227,6 +244,19 @@ fn present(
     };
     fit_under_target(&mut output, size)?;
     Ok(output)
+}
+
+/// Note d'une recherche `all` ou `exact` que Judilibre a relancée élargie, faute de résultat
+/// (`relaxed`, V-243) : les `widened` décisions élargies n'ont qu'un des mots, elles ne sont pas
+/// rendues. En mode `any`, la recherche élargie rend ce qui était demandé (Judilibre n'y ignore que
+/// les signes `* ( ) ~ | + -`) : la page est servie telle quelle.
+fn relaxed_note(mode: MatchMode, widened: u64) -> String {
+    let asked = if mode == MatchMode::Exact { "this exact phrase" } else { "all of these words" };
+    format!(
+        "No decision contains {asked}. Judilibre widened the search to decisions with any one of \
+         the words ({widened} found), which are not shown: try fewer or other words, a wider \
+         period or other courts, or match=\"any\" to see them."
+    )
 }
 
 /// Note de la page servie : aucun résultat, page vide malgré un `total` positif (anomalie de
@@ -536,6 +566,55 @@ mod tests {
         let output = result.unwrap();
         assert_eq!((output.total, output.has_more), (0, false));
         assert_eq!(output.note.as_deref(), Some(NO_MATCH_NOTE));
+    }
+
+    /// Page élargie par Judilibre (`relaxed`) : 7 417 décisions qui n'ont qu'un des mots.
+    fn widened() -> CaseLawPage {
+        let hits = vec![judilibre::hit(judilibre::CA_ID); 2];
+        CaseLawPage { relaxed: true, ..judilibre::page(7_417, hits) }
+    }
+
+    #[tokio::test]
+    async fn a_search_widened_by_judilibre_finds_nothing_unless_any_word_was_asked() {
+        let (result, _) = run(text("bail xylophonique"), Ok(widened())).await;
+        let output = result.unwrap();
+        assert_eq!((output.total, output.page, output.has_more), (0, 1, false));
+        assert_eq!(output.hits, Vec::<CaseLawHit>::new());
+        assert_eq!(
+            output.note.as_deref(),
+            Some(
+                "No decision contains all of these words. Judilibre widened the search to \
+                 decisions with any one of the words (7417 found), which are not shown: try fewer \
+                 or other words, a wider period or other courts, or match=\"any\" to see them."
+            )
+        );
+        // Page 2 d'une recherche élargie, vide : toujours écartée, à la page demandée.
+        let second = SearchJudilibreInput { page: Some(2), ..text("bail xylophonique") };
+        let past = CaseLawPage { hits: Vec::new(), ..widened() };
+        let (result, _) = run(second, Ok(past)).await;
+        let output = result.unwrap();
+        assert_eq!((output.total, output.page, output.has_more), (0, 2, false));
+        assert!(output.note.unwrap().contains("any one of the words (7417 found)"));
+        // Réponse anormale : des décisions élargies avec un `total` nul, écartées et comptées.
+        let odd = CaseLawPage { total: 0, ..widened() };
+        let (result, _) = run(text("bail xylophonique"), Ok(odd)).await;
+        let output = result.unwrap();
+        assert_eq!((output.total, output.hits.len()), (0, 0));
+        assert!(output.note.unwrap().contains("any one of the words (2 found)"));
+        let exact = SearchJudilibreInput { match_mode: Some("exact".to_owned()), ..text("bail") };
+        let (result, _) = run(exact, Ok(widened())).await;
+        let note = result.unwrap().note.unwrap();
+        assert!(note.starts_with("No decision contains this exact phrase. Judilibre widened"));
+        // En mode `any`, la recherche élargie est celle qui était demandée.
+        let any = SearchJudilibreInput { match_mode: Some("any".to_owned()), ..text("bail") };
+        let (result, _) = run(any, Ok(widened())).await;
+        let output = result.unwrap();
+        assert_eq!((output.total, output.hits.len(), output.has_more), (7_417, 2, true));
+        assert_eq!(output.note, None);
+        // Élargie sans plus de résultat : la note de toute recherche vide.
+        let nothing = CaseLawPage { relaxed: true, ..judilibre::page(0, Vec::new()) };
+        let (result, _) = run(text("bail xylophonique"), Ok(nothing)).await;
+        assert_eq!(result.unwrap().note.as_deref(), Some(NO_MATCH_NOTE));
     }
 
     #[tokio::test]

@@ -997,7 +997,7 @@ pub(crate) mod fixtures {
 
         /// Page de `total` résultats, qui porte `hits`.
         pub(crate) fn page(total: u64, hits: Vec<CaseLawHit>) -> CaseLawPage {
-            CaseLawPage { total, hits }
+            CaseLawPage { total, hits, relaxed: false }
         }
 
         /// La décision `raw`, de texte [`TEXT`] découpé par [`zones`], sans sommaire officiel.

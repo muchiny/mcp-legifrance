@@ -249,6 +249,18 @@ mod tests {
         assert_eq!(routes, BTreeSet::from([TOKEN_PATH, SEARCH]));
     }
 
+    /// V-243 : une recherche que Judilibre a élargie, faute de résultat, arrive marquée au cas
+    /// d'usage, qui décide de la suite.
+    #[tokio::test]
+    async fn a_search_widened_by_judilibre_reaches_the_page_flagged() {
+        let rig = Rig::new().await;
+        token_mock(&rig.server, "tok-1", 1).await;
+        let reply = json_reply(200, &fixture("search-elargie.json"));
+        judilibre_mock(&rig.server, SEARCH, reply, 1).await;
+        let page = rig.corpus.judilibre().search(&query()).await.unwrap();
+        assert_eq!((page.total, page.relaxed, page.hits.len()), (31_016, true, 2));
+    }
+
     #[tokio::test]
     async fn a_decision_is_read_by_its_id_in_plain_words() {
         let rig = Rig::new().await;

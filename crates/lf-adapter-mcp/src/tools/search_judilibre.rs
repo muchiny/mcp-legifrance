@@ -165,6 +165,7 @@ mod tests {
             let page = CaseLawPage {
                 total: 120,
                 hits: vec![hit("63c8eefddc5b777c90992fd8"), hit("63c8eefddc5b777c90992fd9")],
+                relaxed: false,
             };
             fixture.case_law.push_search(Ok(page));
             let client = fixture.connect().await;

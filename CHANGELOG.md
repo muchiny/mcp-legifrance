@@ -15,7 +15,16 @@ Rubriques (`docs/plan/06-qualite.md` §13.3) : `Added`, `Changed`, `Deprecated`,
 
 ## [Unreleased]
 
-Rien depuis `1.6.1`.
+Deux défauts de Judilibre relevés par la mesure d'apport du 2026-11-29 (V-240, T-MJ-44) : ADR-0036, AM-104. `lock-descriptors --compare v1.6.1` relève un texte reformulé, d'où une version de correctif.
+
+### Fixed
+
+- `fr_search_judilibre` (V-243) : quand une recherche ne trouve rien, Judilibre la relance élargie à un seul des mots et le dit par `relaxed: true`, que le serveur ne lisait pas. Une recherche `all` (le défaut) ou `exact` rendait ainsi des milliers de décisions sans rapport, celles de la semaine en tête quand elles étaient triées par date. Elle est désormais rendue sans résultat, avec une note qui compte les décisions écartées et propose `match: "any"` pour les voir. En `any`, la recherche élargie est servie telle quelle. Vu en production le 2026-11-29 : deux mots, dont l'un ne figure dans aucune décision, rendaient 31 016 décisions.
+- `fr_get_judilibre` (V-244) : une partie demandée (`part`) sans `detail` est rendue en texte quand la décision la délimite, jusqu'à `max_chars`, au lieu d'un « résumé » qui n'était que ses 700 à 1 200 premiers caractères et que des appelants prenaient pour toute la décision. `detail: "summary"` explicite garde le résumé. Un résumé qui n'est que le début du texte (`summary_source: "lead"`) porte une note qui le dit.
+
+### Tool surface
+
+- `fr_get_judilibre` : description du paramètre `part` récrite (`Read only this part of the decision, as text: detail then defaults to "full". Default: the whole decision.`). Aucun outil, paramètre, champ ni valeur d'énumération ajouté ou retiré.
 
 ## [1.6.1] - 2026-11-28
 
