@@ -1,6 +1,6 @@
 # ADR-0036 — Judilibre : une recherche élargie faute de résultat est rendue vide, et une partie demandée se lit en texte
 
-- **Statut** : **Proposé** (2026-11-29). Choix du propriétaire du 2026-11-29 : « 1 », soit A pour les deux défauts, plus une recherche en production pour voir le signal de l'API.
+- **Statut** : **Accepté** (2026-11-29, fusion de la PR #123), en 1.6.2. Choix du propriétaire du 2026-11-29 : « 1 », soit A pour les deux défauts, plus une recherche en production pour voir le signal de l'API.
 - **Date** : 2026-11-29
 - **Jalons concernés** : MJ (Judilibre), correctif après la 1.6.1. Une seule description change, à sens précisé (décision 4) ; `lock-descriptors --compare v1.6.1` classe le changement en correctif : **1.6.2** proposée.
 - **Vérifications** : V-243 et V-244 (09 §2.24), ouvertes par la mesure d'apport V-240 (T-MJ-44, 2026-11-29), levées le même jour par ce correctif ; V-243 après une recherche du propriétaire en production.
