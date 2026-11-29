@@ -26,7 +26,7 @@ pub(crate) struct GetJudilibreParams {
     #[serde(default)]
     #[schemars(
         with = "String",
-        description = "Read only this part of the decision. Default: the whole decision.",
+        description = "Read only this part of the decision, as text: detail then defaults to \"full\". Default: the whole decision.",
         extend(
             "enum" = ["introduction", "expose", "moyens", "motivations", "dispositif", "annexes"]
         )

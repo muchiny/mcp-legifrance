@@ -10,13 +10,18 @@
 //! dispositif que délimitent les zones (mis en forme comme le texte : caractères invisibles
 //! retirés, blancs repliés ; découpé en mode résumé seulement), sinon par le début du texte.
 //!
+//! Une partie lue sans `detail` se lit en texte (`detail="full"`), jamais par le résumé de son début ;
+//! une partie absente des zones laisse la décision entière, qui garde le résumé par défaut. Un
+//! résumé qui n'est que le début du texte (`lead`, coupé) porte une `note` qui le dit (ADR-0036,
+//! V-244).
+//!
 //! Une décision marquée `to_be_deleted` est rendue `not_found`, comme une décision inconnue ; une
 //! décision publiée en partie (`partial`) porte une `note`.
 
 use lf_domain::{
     entity::OfficialSummary,
     judilibre::{CaseLawDoc, DecisionPart, JudilibreId, Zones, part_text},
-    text::LongText,
+    text::{LongText, SummarySource},
 };
 
 use crate::{
@@ -81,7 +86,15 @@ impl<'a, J: JudicialOpenData> GetJudilibreUseCase<'a, J> {
                     .ok_or_else(|| messages::not_one_of("part", value, &DecisionPart::NAMES))
             })
             .transpose()?;
-        let request = ReadingRequest::parse(&input.reading)?;
+        // La lecture est validée avant l'appel. Une partie lue sans `detail` la prend en texte, car
+        // le résumé d'une partie n'est que son début (ADR-0036, V-244) ; `present` ne la prend que
+        // si la décision délimite cette partie, sinon la décision entière garde le résumé.
+        let given = ReadingRequest::parse(&input.reading)?;
+        let as_text = if input.reading.detail.is_none() {
+            given.clone().text_by_default()
+        } else {
+            given.clone()
+        };
         let decision = self
             .case_law
             .get(&id)
@@ -94,16 +107,17 @@ impl<'a, J: JudicialOpenData> GetJudilibreUseCase<'a, J> {
             let error = CaseLawError::Decode { detail: OTHER_ID.to_owned() };
             return Err(case_law_failure(TOOL, Some(&id), &error));
         }
-        present(decision, part, &request)
+        present(decision, part, &given, &as_text)
     }
 }
 
 /// Lit la partie demandée, ou le texte entier, et met la décision en forme ; le texte et les
-/// zones quittent la décision rendue.
+/// zones quittent la décision rendue. Une partie lue suit `as_text`, la décision entière `given`.
 fn present(
     mut decision: CaseLawDoc,
     part: Option<DecisionPart>,
-    request: &ReadingRequest,
+    given: &ReadingRequest,
+    as_text: &ReadingRequest,
 ) -> Result<GetJudilibreOutput, AppError> {
     let raw = std::mem::take(&mut decision.text);
     let zones = std::mem::take(&mut decision.zones);
@@ -119,6 +133,7 @@ fn present(
         .as_ref()
         .map(|summary| OfficialSummary::new([summary], Vec::<String>::new()));
     let dispositif = || dispositif_of(&raw, &zones, read_part, &text);
+    let request = if read_part.is_some() { as_text } else { given };
     let mut reading = read_with_dispositif(&text, official.as_ref(), dispositif, request)?;
     reading.note = notes(&reading, &text, missing, decision.partial);
     Ok(GetJudilibreOutput { decision, part: read_part, reading })
@@ -152,7 +167,8 @@ fn long_text(id: &JudilibreId, body: &str) -> Result<LongText, AppError> {
 }
 
 /// Remarques de la lecture, jointes par une espace : texte absent (à la place de celle de
-/// Légifrance), partie non délimitée, décision publiée en partie.
+/// Légifrance), résumé qui n'est que le début du texte, partie non délimitée, décision publiée en
+/// partie.
 fn notes(
     reading: &Reading,
     text: &LongText,
@@ -162,6 +178,12 @@ fn notes(
     let empty = text.is_empty().then(|| NO_TEXT_NOTE.to_owned());
     // Hors texte vide, la seule remarque du domaine est celle d'un `focus` sans passage.
     let reading_note = if text.is_empty() { None } else { reading.note.clone() };
+    let lead = reading
+        .summary
+        .as_ref()
+        // Un début de texte ne résume qu'un texte plus long que lui : il est toujours coupé.
+        .filter(|summary| summary.source == SummarySource::Lead)
+        .map(|summary| lead_note(summary.text.chars().count(), reading.text_length));
     let undelimited = missing.map(|part| {
         format!(
             "Part {} is not delimited in this decision; the whole text is read instead.",
@@ -170,13 +192,22 @@ fn notes(
     });
     let partial = partial.then(|| PARTIAL_NOTE.to_owned());
     let notes: Vec<String> =
-        [empty, reading_note, undelimited, partial].into_iter().flatten().collect();
+        [empty, reading_note, lead, undelimited, partial].into_iter().flatten().collect();
     (!notes.is_empty()).then(|| notes.join(" "))
+}
+
+/// Remarque d'un résumé qui n'est que les `shown` premiers caractères d'un texte de `length`
+/// caractères (`summary_source` = `lead`, coupé) : ce n'est pas un sommaire de la Cour.
+fn lead_note(shown: usize, length: u32) -> String {
+    format!(
+        "This summary is only the first {shown} of the {length} characters of this text, not a \
+         summary by the court: read on with detail=\"full\" or focus."
+    )
 }
 
 #[cfg(test)]
 mod tests {
-    use lf_domain::{judilibre::ZoneSpan, text::SummarySource};
+    use lf_domain::judilibre::ZoneSpan;
     use pretty_assertions::assert_eq;
 
     use super::*;
@@ -244,7 +275,48 @@ mod tests {
         let summary = reading.summary.unwrap();
         assert_eq!(summary.source, SummarySource::Dispositif);
         assert!(summary.text.starts_with("PAR CES MOTIFS"), "{}", summary.text);
-        assert_eq!(reading.text, None);
+        assert_eq!((reading.text, reading.note), (None, None));
+    }
+
+    #[tokio::test]
+    async fn a_long_part_is_read_as_text_not_summarised_by_its_start() {
+        let mut doc = judilibre::doc(judilibre::CC_ID);
+        // Des motifs plus longs que le plafond du résumé.
+        let filler = "Motif développé. ".repeat(100);
+        doc.text =
+            judilibre::TEXT.replace("Réponse de la Cour", &format!("Réponse de la Cour {filler}"));
+        doc.zones = shifted(&doc.text);
+        let (result, _) = run(with_part("motivations"), Ok(doc.clone())).await;
+        let reading = result.unwrap().reading;
+        assert_eq!((reading.summary, reading.note, reading.next_offset), (None, None, None));
+        let text = reading.text.unwrap();
+        assert!(text.starts_with("Réponse de la Cour Motif développé."), "{text}");
+        assert!(text.ends_with("la donation est un acte irrévocable."), "{text}");
+        // `detail="summary"` demandé : le début des motifs, et une remarque qui le dit.
+        let start = GetJudilibreInput {
+            reading: ReadingInput { detail: Some("summary".to_owned()), ..ReadingInput::default() },
+            ..with_part("motivations")
+        };
+        let (result, _) = run(start, Ok(doc.clone())).await;
+        let reading = result.unwrap().reading;
+        let summary = reading.summary.unwrap();
+        assert_eq!(summary.source, SummarySource::Lead);
+        assert_eq!(
+            reading.note,
+            Some(format!(
+                "This summary is only the first {} of the {} characters of this text, not a \
+                 summary by the court: read on with detail=\"full\" or focus.",
+                summary.text.chars().count(),
+                reading.text_length
+            ))
+        );
+        assert!(summary.text.chars().count() < 1_300 && reading.text_length > 1_700);
+        // Décision entière sans sommaire ni dispositif : son début, avec la même remarque.
+        doc.zones = Zones::default();
+        let (result, _) = run(input(judilibre::CC_ID), Ok(doc)).await;
+        let reading = result.unwrap().reading;
+        assert_eq!(reading.summary.unwrap().source, SummarySource::Lead);
+        assert!(reading.note.unwrap().starts_with("This summary is only the first "));
     }
 
     #[tokio::test]
@@ -334,6 +406,39 @@ mod tests {
         let output = read(with_part("annexes")).await;
         assert_eq!(output.part, None);
         assert!(output.reading.note.unwrap().starts_with("Part annexes is not delimited"));
+    }
+
+    #[tokio::test]
+    async fn a_missing_part_of_a_long_decision_keeps_the_summary_of_the_whole() {
+        let mut doc = judilibre::doc(judilibre::CC_ID);
+        let filler = "Motif développé. ".repeat(100);
+        doc.text =
+            judilibre::TEXT.replace("Faits et procédure", &format!("Faits et procédure {filler}"));
+        doc.zones = shifted(&doc.text);
+        // Partie absente des zones : la décision entière, résumée par son dispositif.
+        let (result, _) = run(with_part("annexes"), Ok(doc.clone())).await;
+        let reading = result.unwrap().reading;
+        assert_eq!(
+            (reading.text, reading.summary.unwrap().source),
+            (None, SummarySource::Dispositif)
+        );
+        // Sans zones ni sommaire, et publiée en partie : son début, et trois remarques dans l'ordre.
+        doc.zones = Zones::default();
+        doc.partial = true;
+        let (result, _) = run(with_part("motivations"), Ok(doc)).await;
+        let reading = result.unwrap().reading;
+        let summary = reading.summary.unwrap();
+        assert_eq!((reading.text, summary.source), (None, SummarySource::Lead));
+        assert_eq!(
+            reading.note.unwrap(),
+            format!(
+                "This summary is only the first {} of the {} characters of this text, not a \
+                 summary by the court: read on with detail=\"full\" or focus. Part motivations is \
+                 not delimited in this decision; the whole text is read instead. {PARTIAL_NOTE}",
+                summary.text.chars().count(),
+                reading.text_length
+            )
+        );
     }
 
     #[tokio::test]

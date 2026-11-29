@@ -1602,7 +1602,11 @@ Ordre de validation : `query`, `match`, `courts`, `part`, dates, `sort`, `page_s
   - `themes?` (trois au plus), `citation`, `source_url?` (omis à la livraison : V-239 reste ouverte) ;
 - `attribution`, `consulted_on` ;
 - `case_law_note` : constante (décisions pseudonymisées, telles que publiées ; profilage interdit) ;
-- `note?` : page vide malgré un `total` positif (anomalie de l'API, ou résultats tous illisibles, écartés et comptés) ; ou aucun résultat, avec une invitation à essayer `match: any`, moins de mots ou d'autres juridictions.
+- `note?` : page vide malgré un `total` positif (anomalie de l'API, ou résultats tous illisibles, écartés et comptés) ; ou aucun résultat, avec une invitation à essayer `match: any`, moins de mots ou d'autres juridictions ; ou recherche élargie écartée (ci-dessous).
+
+**Recherche élargie par l'API** (ADR-0036, V-243 ; depuis la 1.6.2). Quand la recherche ne trouve rien, Judilibre la relance dans la même requête en `operator=or` et marque sa réponse `relaxed: true` (`judilibre-search` @ `f773a6b`, `src/modules/elastic/search.js`). En mode `all` ou `exact`, une page élargie qui a des résultats est rendue sans résultat : `total` 0, `has_more` faux, et la `note` `No decision contains all of these words.` (ou `this exact phrase.`) suivie de `Judilibre widened the search to decisions with any one of the words ({n} found), which are not shown: try fewer or other words, a wider period or other courts, or match="any" to see them.` En mode `any`, la page élargie est servie telle quelle. Élargie sans résultat : la note de toute recherche vide. Aucun appel de plus.
+
+**Limite de l'API, non corrigée.** Une requête qui contient un des signes `* ( ) ~ | + -`, un trait d'union compris (« nue-propriété »), est cherchée avec tous les mots dans les trois modes (`query.js`, recherche non élargie) : `any` se comporte alors comme `all`, et `exact` ne cherche plus l'expression.
 
 Plafond du §6.4, comme au §5.14.
 
@@ -1630,8 +1634,8 @@ Read one decision from Judilibre (Cour de cassation open data) by its id from fr
 
 **Entrée** :
 - `id` : string, requis ; 24 caractères hexadécimaux, mis en minuscules ASCII avant le contrôle ;
-- `part?` : `introduction`, `expose`, `moyens`, `motivations`, `dispositif` ou `annexes` ;
-- les paramètres communs (§5.0.2).
+- `part?` : `introduction`, `expose`, `moyens`, `motivations`, `dispositif` ou `annexes` ; description (depuis la 1.6.2) `Read only this part of the decision, as text: detail then defaults to "full". Default: the whole decision.` ;
+- les paramètres communs (§5.0.2), sauf le défaut de `detail` quand `part` est donnée.
 
 Ordre de validation : `id`, `part`, paramètres communs. Tout refus a lieu avant le réseau.
 
@@ -1642,6 +1646,8 @@ Ordre de validation : `id`, `part`, paramètres communs. Tout refus a lieu avant
 | Cas | Réponse |
 |---|---|
 | Décision lue | `summary` : le sommaire de la Cour de cassation s'il existe (`summary_source` `official`), sinon le début du dispositif (`dispositif`), sinon le début du texte (`lead`) ; `text` ou `passages` selon §5.0.3 |
+| `part` demandée sans `detail`, et présente | `detail` vaut `full` (ADR-0036, V-244 ; depuis la 1.6.2) : la partie est rendue en texte à partir de `offset`, jusqu'à `max_chars` ; `detail: "summary"` explicite garde le résumé, `focus` l'emporte toujours. Écart, pour cet outil seul, au défaut du §5.0.2. Partie absente : la décision entière garde le résumé par défaut |
+| Résumé `lead` | `note` : `This summary is only the first {n} of the {m} characters of this text, not a summary by the court: read on with detail="full" or focus.` (ADR-0036 ; depuis la 1.6.2) |
 | `part` demandée et présente | lecture limitée à la partie : fragments pris par début croissant, ceux qui se chevauchent fusionnés (une partie n'est jamais plus longue que le texte), joints par une ligne vide ; 256 fragments au plus par partie ; `text_length` est celle de la partie |
 | `part` demandée, mais zones ou partie absentes | texte entier, avec une `note` (partie non délimitée dans cette décision) |
 | Indices de zone hors du texte ou au milieu d'un caractère | bornés au texte et ramenés à la limite de caractère précédente (le dernier `end` dépasse la longueur de 1 dans les décisions lues le 2026-11-27) |

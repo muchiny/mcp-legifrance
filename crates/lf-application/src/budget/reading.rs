@@ -153,6 +153,19 @@ impl ReadingRequest {
     pub fn for_article(self) -> Self {
         Self { whole_cap: ARTICLE_WHOLE_CHARS, ..self }
     }
+
+    /// Cette lecture, le texte pour défaut : un résumé devient une fenêtre depuis le début, comme
+    /// `detail="full"` ; une fenêtre ou des passages ne changent pas. Pour une partie de décision
+    /// lue sans `detail` (`fr_get_judilibre`, ADR-0036) : l'appelant ne l'applique pas quand
+    /// `detail` est donné, `detail="summary"` explicite gardant le résumé.
+    #[must_use]
+    pub fn text_by_default(self) -> Self {
+        if matches!(self.mode, Mode::Summary) {
+            Self { mode: Mode::Full { offset: 0 }, ..self }
+        } else {
+            self
+        }
+    }
 }
 
 /// `focus` après `trim` (1 à 500 caractères, au moins un mot recherchable, 05 §5.0.2) : un `focus`
@@ -508,6 +521,23 @@ mod tests {
             parts.push(part);
         }
         long(&parts.join("\n\n"))
+    }
+
+    #[test]
+    fn text_by_default_turns_only_a_summary_into_a_window() {
+        let full = request(|i| i.detail = Some("full".to_owned()));
+        assert_eq!(request(|_| {}).text_by_default(), full);
+        let small = request(|i| i.max_chars = Some(500)).text_by_default();
+        let small_full = request(|i| {
+            i.max_chars = Some(500);
+            i.detail = Some("full".to_owned());
+        });
+        assert_eq!(small, small_full);
+        // Une fenêtre ou des passages gardent leur mode.
+        let window = request(|i| i.offset = Some(2_000));
+        assert_eq!(window.clone().text_by_default(), window);
+        let focused = request(|i| i.focus = Some("solution".to_owned()));
+        assert_eq!(focused.clone().text_by_default(), focused);
     }
 
     #[test]

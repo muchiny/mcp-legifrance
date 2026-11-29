@@ -37,7 +37,7 @@ expression: schema()
       "type": "integer"
     },
     "part": {
-      "description": "Read only this part of the decision. Default: the whole decision.",
+      "description": "Read only this part of the decision, as text: detail then defaults to \"full\". Default: the whole decision.",
       "enum": [
         "introduction",
         "expose",

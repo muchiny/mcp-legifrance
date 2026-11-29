@@ -6,7 +6,8 @@ Dérivés réduits, **pas des relevés bruts** : ni sidecar `.meta.toml`, ni com
 
 Origine : relevés de l'API Judilibre (`/cassation/judilibre/v1.0`), production PISTE, faits par le
 propriétaire le 2026-11-27 (sondes de l'étude, annexe C §6.7) et, pour les trois fixtures
-`-resolu`, le 2026-11-28 (sondes de V-241, `resolve_references=true`). Les relevés complets sont gardés
+`-resolu`, le 2026-11-28 (sondes de V-241, `resolve_references=true`), et pour `search-elargie.json`,
+le 2026-11-29 (sonde de V-243). Les relevés complets sont gardés
 hors dépôt. Le générateur, hors dépôt aussi, ne lit que ces relevés et n'envoie aucune requête.
 
 | Fixture | Relevé | Ce qu'elle montre |
@@ -21,6 +22,7 @@ hors dépôt. Le générateur, hors dépôt aussi, ne lit que ces relevés et n'
 | `search-resolu.json` | 22, recherche `tj`, `tcom` et `cph` avec `resolve_references=true` (aucune décision `cph` parmi les 30 résultats) | trois décisions de première instance en clair : `jurisdiction` (« Tribunal de commerce », « Tribunal judiciaire »), `location` (« Tribunal de commerce de Toulouse », « Tribunal des activités économiques de Paris », « Tribunal judiciaire de Nîmes »), `chamber` en texte libre, `type` « Autre » |
 | `decision-cc-resolu.json` | 23, `decision-cc.json` relue avec `resolve_references=true` | les métadonnées que l'option met en clair : `jurisdiction`, `chamber` (« Première chambre civile »), `formation`, `publication`, `solution`, `type` |
 | `decision-ca-resolu.json` | 24, `decision-ca.json` relue avec `resolve_references=true` | `jurisdiction`, `location` (« Cour d'appel de Paris »), `solution` (« Autre ») et `type` en clair |
+| `search-elargie.json` | 31, recherche `cc` de deux mots dont l'un ne figure dans aucune décision, `operator=and`, `resolve_references=true` | `relaxed` vrai : sans résultat, Judilibre a relancé la recherche en `operator=or` (écho `query.operator` du relevé), d'où `total` = 31 016 ; deux arrêts de la Cour de cassation qui n'ont que l'un des mots (V-243) |
 
 Conservé, valeurs recopiées telles quelles : l'enveloppe de recherche (`page`, `page_size`,
 `total`, `took`, `max_score`, `relaxed`) et, pour chaque décision, toutes les métadonnées.
@@ -38,7 +40,10 @@ Retiré ou remplacé :
 - fixtures `-resolu` : une décision reprend la fixture codée du même identifiant, dont seuls les
   champs que l'option change prennent la valeur du relevé (le texte et les zones restent ceux,
   inventés, de la fixture codée) ; la recherche garde trois résultats, et ses extraits
-  (`highlights.text`) sont **inventés**, car ceux des relevés citent des numéros de contrat.
+  (`highlights.text`) sont **inventés**, car ceux des relevés citent des numéros de contrat ;
+- `search-elargie.json` : `date` (heure du relevé) retiré aussi ; ses deux extraits par décision
+  sont **inventés**, car ceux du relevé citent une société, une partie et l'adresse d'un bien ; ils
+  ne surlignent, comme le relevé, que le mot trouvé.
 
 Aucun jeton, aucun identifiant de compte : seulement des identifiants publics de Judilibre
 (24 caractères hexadécimaux) et des numéros d'affaire.

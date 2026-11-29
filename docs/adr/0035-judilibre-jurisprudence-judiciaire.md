@@ -7,6 +7,7 @@
 - **Amendements** : AM-103 (00 §14).
   - Applique la décision 7 d'[ADR-0004](0004-piste-puis-dila.md) (« derrière le même port ou un port distinct justifié ») : le port est distinct, et le code va dans l'adapter PISTE, qui sert déjà ce portail.
   - Rien ne change dans les ADR du BOFiP ni dans [ADR-0033](0033-service-public-fiches-pratiques.md).
+- **Note du 2026-11-29** (sans réécrire ce qui suit) : [ADR-0036](0036-judilibre-recherche-elargie-et-lecture-des-parties.md) précise les décisions 4 et 5 (AM-104). Une recherche `all` ou `exact` que Judilibre a relancée élargie, faute de résultat (`relaxed`), est rendue sans résultat, avec une note (V-243). Une partie demandée sans `detail` se lit en texte, et un résumé qui n'est que le début du texte le dit (V-244).
 
 ## Contexte
 
@@ -175,8 +176,8 @@
   - `lf-adapter-piste` grossit ;
   - 8 caractères de marge sous le plafond des instructions ;
   - recherche lente quand elle est limitée aux motifs.
-- **À surveiller** (09 §2.24) : **NON VÉRIFIÉ** [V-236 · judilibre-quotas], [V-239 · judilibre-adresse-publique], [V-243 · judilibre-recherche-elargie], [V-244 · judilibre-debut-pris-pour-resume].
-  - V-240 consignée le 2026-11-29 par la mesure d'apport (T-MJ-44) : critère atteint, effet de Judilibre non démontré ; elle ouvre V-243 et V-244.
+- **À surveiller** (09 §2.24) : **NON VÉRIFIÉ** [V-236 · judilibre-quotas], [V-239 · judilibre-adresse-publique].
+  - V-240 consignée le 2026-11-29 par la mesure d'apport (T-MJ-44) : critère atteint, effet de Judilibre non démontré ; elle ouvre V-243 et V-244, que corrige [ADR-0036](0036-judilibre-recherche-elargie-et-lecture-des-parties.md) ; toutes deux levées le même jour.
   - Levées par les sondes : V-182, V-183, V-237 et V-238 ; V-241 le 2026-11-28 (les rapprochements gardent des identifiants Judilibre, et `cph` n'a pas été vu).
   - V-181 est levée par la lecture des CGU, V-242 le 2026-11-28 par leur relecture contre les réponses des deux outils.
 - **Tests qui la gardent** :

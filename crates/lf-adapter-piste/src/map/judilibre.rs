@@ -40,7 +40,8 @@ struct Head {
     summary: Option<String>,
 }
 
-/// Une page de recherche. Les résultats illisibles sont écartés et comptés.
+/// Une page de recherche. Les résultats illisibles sont écartés et comptés ; une recherche
+/// élargie par Judilibre le reste dans la page (`relaxed`), le cas d'usage en décide.
 #[expect(clippy::unnecessary_wraps, reason = "signature imposée par PisteCorpus::fetch_with")]
 pub(crate) fn page(dto: SearchDto, diags: &mut Diagnostics) -> Result<CaseLawPage, CorpusError> {
     let mut hits = Vec::with_capacity(dto.results.len());
@@ -50,7 +51,7 @@ pub(crate) fn page(dto: SearchDto, diags: &mut Diagnostics) -> Result<CaseLawPag
             None => diags.note_dropped_hit(),
         }
     }
-    Ok(CaseLawPage { total: dto.total, hits })
+    Ok(CaseLawPage { total: dto.total, hits, relaxed: dto.relaxed })
 }
 
 /// Un résultat de recherche : premier extrait surligné non vide, trois thèmes au plus.
@@ -245,6 +246,14 @@ mod tests {
         let mut diags = Diagnostics::default();
         let page = page(decode(&fixture(name), SEARCH).unwrap(), &mut diags).unwrap();
         (page, diags)
+    }
+
+    #[test]
+    fn a_widened_search_keeps_its_flag_in_the_page() {
+        // Réponse réelle d'une recherche `all` sans résultat, élargie par Judilibre (V-243).
+        let (widened, _) = page_of("search-elargie.json");
+        assert_eq!((widened.total, widened.relaxed, widened.hits.len()), (31_016, true, 2));
+        assert!(!page_of("search-cc.json").0.relaxed);
     }
 
     fn id(raw: &str) -> JudilibreId {
