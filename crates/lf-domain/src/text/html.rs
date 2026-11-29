@@ -756,7 +756,12 @@ mod tests {
     use super::*;
     use pretty_assertions::assert_eq;
     use proptest::prelude::*;
-    use std::{fmt::Write as _, sync::mpsc, thread, time::Duration};
+    use std::{
+        fmt::Write as _,
+        sync::mpsc,
+        thread,
+        time::{Duration, Instant},
+    };
 
     use Block::{Br, Other, P};
     use Event::{Break, Cell, Text};
@@ -1179,20 +1184,42 @@ mod tests {
         assert_eq!(strip_invisible("\u{200c}\u{200d}"), (String::new(), 2));
     }
 
-    /// Plafond de chaque entrée de 1 Mio. Un passage linéaire prend quelques dizaines de
-    /// millisecondes, même instrumenté ; un passage quadratique, des minutes. Le travail
-    /// tourne dans un fil et le test n'attend pas sa fin : un mutant quadratique échoue au
-    /// bout de 2 s au lieu de dépasser le délai de cargo-mutants (TIMEOUT).
-    const BUDGET: Duration = Duration::from_secs(2);
     const MIB: usize = 1 << 20;
+    /// Tailles des deux entrées que compare [`is_linear`] : la grande est 8 fois la petite.
+    const SMALL: usize = 32 << 10;
+    const LARGE: usize = 8 * SMALL;
+    /// Attente d'un passage. Un passage linéaire de 256 Kio prend quelques dizaines de
+    /// millisecondes, même instrumenté et sous la charge de tous les tests ; un passage
+    /// quadratique, des minutes. Le travail tourne dans un fil et le test n'attend pas sa fin :
+    /// un mutant qui boucle ou devient quadratique échoue au bout de 5 s, bien avant la borne de
+    /// nextest (20 s pour lf-domain) et le délai de cargo-mutants (TIMEOUT).
+    const CAP: Duration = Duration::from_secs(5);
 
-    fn finishes_within_budget(input: String, work: fn(&str)) {
+    /// Durée de `work(input)`, mesurée dans un fil ; échoue au-delà de [`CAP`].
+    fn timed(input: String, work: fn(&str)) -> Duration {
         let (done, wait) = mpsc::channel();
         thread::spawn(move || {
+            let started = Instant::now();
             work(&input);
-            let _ = done.send(());
+            let _ = done.send(started.elapsed());
         });
-        assert_eq!(wait.recv_timeout(BUDGET), Ok(()));
+        let elapsed = wait.recv_timeout(CAP);
+        assert!(elapsed.is_ok(), "no pass within {CAP:?}: a loop, or not linear");
+        elapsed.unwrap()
+    }
+
+    /// Garde relative, comme `head_before_is_bounded_and_linear` (grammaire de la Cour de
+    /// cassation) : l'entrée de [`LARGE`] octets ne coûte pas plus de 32 fois celle de [`SMALL`]
+    /// octets (huit fois plus longue : un coût linéaire donne 8, un coût quadratique 64). Les
+    /// deux mesures subissent la même charge de la machine : le rapport reste stable sous la
+    /// mesure de couverture, avec tous les tests en parallèle, où l'ancien plafond fixe de 2 s
+    /// par Mio était dépassé (PT9). Chaque mesure est la meilleure de trois, avec un plancher de
+    /// 1 ms contre le bruit ; `make(size)` construit une entrée d'environ `size` octets.
+    fn is_linear(make: impl Fn(usize) -> String, work: fn(&str)) {
+        let best = |size| (0..3).map(|_| timed(make(size), work)).min().unwrap();
+        let large = best(LARGE);
+        let small = best(SMALL).max(Duration::from_millis(1));
+        assert!(large <= 32 * small, "{LARGE} bytes: {large:?}, {SMALL} bytes: {small:?}");
     }
 
     fn scan_all(html: &str) {
@@ -1219,32 +1246,40 @@ mod tests {
             "<a x=\"y\" ",
         ];
         for unit in units {
-            finishes_within_budget(unit.repeat(MIB / unit.len()), scan_all);
+            is_linear(|size| unit.repeat(size / unit.len()), scan_all);
         }
         // Noms distincts sans fermante, puis des fermantes d'autres noms.
-        let mut distinct = String::new();
-        for i in 0..40_000 {
-            write!(distinct, "<RECH_{i}>").unwrap();
-        }
-        for i in 0..40_000 {
-            write!(distinct, "</RECH_X{i}>").unwrap();
-        }
-        finishes_within_budget(distinct, scan_all);
+        is_linear(
+            |size| {
+                let mut distinct = String::new();
+                for i in 0..size / 24 {
+                    write!(distinct, "<RECH_{i}>").unwrap();
+                }
+                for i in 0..size / 24 {
+                    write!(distinct, "</RECH_X{i}>").unwrap();
+                }
+                distinct
+            },
+            scan_all,
+        );
         // Ouvrant supprimable sans fermante, puis des blocs : rien n'est retenu, tout est rendu.
-        finishes_within_budget(format!("<script>{}", "a<br>".repeat(MIB / 5)), scan_all);
+        is_linear(|size| format!("<script>{}", "a<br>".repeat(size / 5)), scan_all);
         // Zone supprimée qui court jusqu'à une fermante finale.
-        finishes_within_budget(format!("<script>{}</script>", "a<br>".repeat(MIB / 5)), scan_all);
+        is_linear(|size| format!("<script>{}</script>", "a<br>".repeat(size / 5)), scan_all);
         // Ouvrant sans `=` que rien ne ferme : `<` littéral, le reste relu une fois.
-        finishes_within_budget(format!("x <y {}", "z ".repeat(MIB / 2)), scan_all);
+        is_linear(|size| format!("x <y {}", "z ".repeat(size / 2)), scan_all);
     }
 
     #[test]
     fn decoding_and_stripping_are_linear() {
         for unit in ["&", "&#", "&#x1", "&amp", "&amp;", "&#173;", "\u{200b}"] {
-            finishes_within_budget(unit.repeat(MIB / unit.len()), |text| {
-                let (visible, _) = strip_invisible(&decode_entities(text));
-                assert!(visible.len() <= text.len());
-            });
+            is_linear(
+                |size| unit.repeat(size / unit.len()),
+                |text| {
+                    let (visible, _) = strip_invisible(&decode_entities(text));
+                    assert!(visible.len() <= text.len());
+                },
+            );
         }
     }
 
