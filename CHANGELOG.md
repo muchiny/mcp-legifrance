@@ -15,7 +15,11 @@ Rubriques (`docs/plan/06-qualite.md` §13.3) : `Added`, `Changed`, `Deprecated`,
 
 ## [Unreleased]
 
-Jalon MK (ADR-0037, AM-105) : six skills de base, livrées par un plugin Claude Code, puis servies par le serveur lui-même (extension `io.modelcontextprotocol/skills`, SEP-2640).
+Rien depuis `1.7.0`.
+
+## [1.7.0] - 2026-12-01
+
+Jalon MK (ADR-0037, AM-105) : six skills de base, livrées par un plugin Claude Code, puis servies par le serveur lui-même (extension `io.modelcontextprotocol/skills`, SEP-2640) ; PR #127, #128 et #129. Essais du 2026-12-01 : Claude Code charge les skills du serveur (V-245), un client legacy ignore l'extension (V-246), la bonne skill se déclenche sur 14 demandes sur 14 (V-247). `lock-descriptors --compare v1.6.2` relève des ajouts, d'où une version mineure.
 
 ### Added
 
@@ -648,7 +652,8 @@ Verrou des descripteurs `tests/tools.lock.json` (format 1, version du serveur `0
 
 - Domaine seulement, visible par un client à partir de M4 : citation du Conseil constitutionnel sans « - objet » (P-035), plus de `eli_uri` (P-031, P-039), sentinelle de date omise (P-030).
 
-[Unreleased]: https://github.com/muchiny/mcp-legifrance/compare/v1.6.2...HEAD
+[Unreleased]: https://github.com/muchiny/mcp-legifrance/compare/v1.7.0...HEAD
+[1.7.0]: https://github.com/muchiny/mcp-legifrance/compare/v1.6.2...v1.7.0
 [1.6.2]: https://github.com/muchiny/mcp-legifrance/compare/v1.6.1...v1.6.2
 [1.6.1]: https://github.com/muchiny/mcp-legifrance/compare/v1.6.0...v1.6.1
 [1.6.0]: https://github.com/muchiny/mcp-legifrance/compare/v1.5.0...v1.6.0

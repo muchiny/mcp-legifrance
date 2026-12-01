@@ -2028,7 +2028,7 @@ Six skills, écrites une seule fois dans `plugin/skills/<nom>/SKILL.md` (ADR-003
   - `skills/get` : une entrée, par URI, pour toute skill servie ; `-32602` pour une URI inconnue.
   - `resources/read` d'une `skill://` : le texte du fichier (`text/markdown`), octet pour octet. La lecture passe par la table des skills, **avant** le `LegalService` : aucune requête vers une source. Les URI `legifrance://` sont servies comme au §8.2 ; `resources/list` et `resources/templates/list` ne listent pas les skills.
 - **Cache.** `ttlMs` 3 600 000 et `cacheScope` `public` (Q8), posés par la fonction `cached` aux seuls pairs modernes, sur `ListSkillsResult`, `GetSkillResult` et `ReadResourceResult` (§2.3).
-- **Ère legacy.** Les capacités sont identiques dans les deux ères (C-18) : l'extension est déclarée aussi à un client en 2025-11-25 ou plus ancien. rmcp 3.9.0 retire seulement `resultType` aux pairs legacy et ne pose ni `ttlMs` ni `cacheScope` pour eux ; un client qui ne connaît pas l'extension ne devrait pas lire `capabilities.extensions` : **NON VÉRIFIÉ** [V-246 · skills-ere-legacy], levée par l'essai réel (07 T-MK-21).
+- **Ère legacy.** Les capacités sont identiques dans les deux ères (C-18) : l'extension est déclarée aussi à un client en 2025-11-25 ou plus ancien. rmcp 3.9.0 retire seulement `resultType` aux pairs legacy et ne pose ni `ttlMs` ni `cacheScope` pour eux ; un client qui ne connaît pas l'extension ne lit pas `capabilities.extensions` : **vérifié le 2026-12-01** [V-246 · skills-ere-legacy] avec un client de test JSON-RPC et MCP Inspector 1.0.5 (07 T-MK-21).
 - **Montage avec rmcp 3.9.0** (déjà épinglé ; vérifié dans ses sources, sous `rmcp-3.9.0/src/`, sans dépendance ni feature de plus : `sha2` n'est pas optionnel, `Cargo.toml:884`) :
 
 | Besoin | API de rmcp 3.9.0 | Source |
@@ -2052,7 +2052,7 @@ Six skills, écrites une seule fois dans `plugin/skills/<nom>/SKILL.md` (ADR-003
   - transcriptions `modern_skills` et `legacy_skills` ;
   - section `skills` du verrou (§9).
 
-  V-245 et V-246 restent ouvertes jusqu'à l'essai réel (07 T-MK-20, T-MK-21).
+  V-245 et V-246 ont été levées le 2026-12-01 par l'essai réel (07 T-MK-20, T-MK-21) : Claude Code charge les six skills du serveur sous `legifrance:<skill>`, et un client legacy ignore l'extension.
 
 ---
 

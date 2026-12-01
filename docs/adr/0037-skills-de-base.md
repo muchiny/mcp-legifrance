@@ -1,10 +1,10 @@
 # ADR-0037 — Skills de base : six méthodes de lecture, livrées par un plugin puis par le serveur
 
-- **Statut** : **Proposé** (2026-12-01) ; accepté par la fusion de sa PR de documents. Choix du propriétaire du 2026-12-01 : « 1 », soit Q46 = 1 (deux canaux) et Q47 = 1 (six skills).
+- **Statut** : **Accepté** (2026-12-01, fusion de la PR #127), en 1.7.0. Choix du propriétaire du 2026-12-01 : « 1 », soit Q46 = 1 (deux canaux) et Q47 = 1 (six skills).
 - **Date** : 2026-12-01
 - **Jalons concernés** : MK (Skills de base, 07 §2.14), en deux PR de code après cette PR de documents. Le serveur ne change qu'à la seconde : ajout d'une capacité et de ressources, donc version mineure, **1.7.0** proposée.
 - **Questions liées** : Q46 (canal de livraison : plugin puis serveur) et Q47 (jeu de six skills), toutes deux décidées le 2026-12-01 (réponse « 1 »).
-- **Vérifications** : V-245, V-246 et V-247 (09 §2.25), ouvertes par cette PR. V-245 et V-246 sont levées par l'essai réel qui sépare les deux PR de code.
+- **Vérifications** : V-245, V-246 et V-247 (09 §2.25), ouvertes par cette PR. V-245 et V-246 sont levées par l'essai réel qui sépare les deux PR de code. **Levées toutes trois le 2026-12-01** (09 §2.20, 07 T-MK-20 à T-MK-22).
 - **Amendements** : AM-105 (00 §14). Amende 00 §6 et 05 §2.2 (« jamais d'`extensions` ») : une seule extension est permise. Aucune décision d'ADR-0001 à ADR-0036 ne change.
 
 ## Contexte
@@ -54,9 +54,9 @@
 
 ### À surveiller
 
-- **NON VÉRIFIÉ** [V-245 · skills-chargement-claude-code] : Claude Code charge-t-il les skills d'un serveur stdio en révision 2026-07-28 et les affiche-t-il sous `<serveur>:<skill>` ? La documentation ne le dit que pour un serveur qui parle 2026-07-28 ou plus ; seul un essai le tranche.
-- **NON VÉRIFIÉ** [V-246 · skills-ere-legacy] : un client en 2025-11-25 ou plus ancien ignore-t-il l'extension sans erreur ? `rmcp` 3.9.0 la sert déjà aux deux ères.
-- **NON VÉRIFIÉ** [V-247 · skills-declenchement] : les descriptions déclenchent-elles la bonne skill sur des demandes ordinaires, sans se déclencher partout ?
+- **Vérifié le 2026-12-01** [V-245 · skills-chargement-claude-code] : Claude Code charge les skills de ce serveur en stdio, en révision 2026-07-28, et les affiche sous `legifrance:<skill>` ; une skill invoquée charge son texte (essai du propriétaire, binaire de la PR 2 ; 07 T-MK-20).
+- **Vérifié le 2026-12-01** [V-246 · skills-ere-legacy] : un client en 2025-11-25 ignore l'extension sans erreur ; `initialize`, les outils, les prompts et les modèles de resources fonctionnent (client de test JSON-RPC et MCP Inspector 1.0.5 ; 07 T-MK-21).
+- **Vérifié le 2026-12-01** [V-247 · skills-declenchement] : 14 demandes sur 14, la bonne skill sur deux demandes par skill (une de profane, une de professionnel), aucune sur deux demandes hors champ (07 T-MK-22). Un seul essai, avec un seul modèle : à refaire si une description change.
 - Si le plugin et le serveur portent le même nom (`legifrance`), les skills des deux canaux s'affichent sous la même forme `legifrance:<skill>`. La décision 8 en tient compte ; l'essai réel vérifie ce que Claude Code montre.
 - La spécification dit que les digests ne prouvent que la cohérence avec le manifeste, pas la confiance (page citée) : le verrou par sha256 reste la seule garantie de contenu.
 
