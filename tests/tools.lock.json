@@ -1,6 +1,9 @@
 {
   "capabilities": {
     "completions": {},
+    "extensions": {
+      "io.modelcontextprotocol/skills": {}
+    },
     "prompts": {},
     "resources": {},
     "tools": {}
@@ -109,7 +112,93 @@
     "instructions_chars": 3992,
     "tools_list_bytes": 57287
   },
-  "surface_sha256": "ecc52726ce7ceac825921a0aa3b0f11674806650195af1eb10327f4147bc7f32",
+  "skills": {
+    "doctrine-fiscale": {
+      "descriptor": {
+        "description": "Répondre à une question d'impôt français en lisant la loi fiscale puis la position publiée de l'administration fiscale (BOFiP). À charger quand la réponse dépend de ce que l'administration admet ou précise, par exemple « que dit l'administration fiscale sur… », « y a-t-il une tolérance », « un exemple de calcul », « l'administration m'a répondu que… », « peut-on s'appuyer sur la doctrine » ou les garanties des articles L. 80 A et L. 80 B du livre des procédures fiscales, ainsi que pour toute question de pénalités, d'intérêts de retard ou de délais de reprise fiscaux. Ne pas charger pour lire un article de loi fiscale (taux, seuil, abattement) sans question de doctrine, pour un impôt étranger, pour une décision de justice, pour vérifier les références d'un document, ni pour une aide ou une démarche à accomplir.",
+        "files": {
+          "SKILL.md": {
+            "sha256": "992778abfe7470da2fdbcef9ab4057b3c0cc9a753b0c982fb5bec54ed4e46887",
+            "size": 9162
+          }
+        },
+        "name": "doctrine-fiscale",
+        "uri": "skill://doctrine-fiscale/SKILL.md"
+      },
+      "sha256": "65473a333572cfd051540c806ca841b6306af448457cd5b64c3dd2db1c6390c7"
+    },
+    "droit-a-une-date": {
+      "descriptor": {
+        "description": "À charger pour savoir quelle règle de droit français s'appliquait, ou s'appliquera, à une date précise : « quelle règle s'appliquait le… », « qu'est-ce qui a changé au 1er janvier », « depuis quand ce texte s'applique-t-il », « ce texte a-t-il été modifié ou abrogé depuis », « une réforme s'applique-t-elle à un fait passé » (décès, vente, acte, année de revenus), « qu'est-ce qui a changé dans cet article ». Lit la version d'un texte à la date du fait et compare deux versions. Ne pas charger pour une question sur le droit d'aujourd'hui seul (que dit la loi, est-ce légal, ce texte est-il en vigueur), pour contrôler les références d'un document, pour chercher des décisions de justice, pour la doctrine fiscale ni pour une aide ou une démarche.",
+        "files": {
+          "SKILL.md": {
+            "sha256": "9d9cd82ef8cc54e476aa40d9a88549bb7db8a03dd563e673074439a1b92bcb57",
+            "size": 11037
+          }
+        },
+        "name": "droit-a-une-date",
+        "uri": "skill://droit-a-une-date/SKILL.md"
+      },
+      "sha256": "8cb8991d18bfdbda8d436aaa56508e8c591a5f8f6247e22002cb892e64acced7"
+    },
+    "droits-et-demarches": {
+      "descriptor": {
+        "description": "Aider à trouver ses droits et ses démarches en France avec les fiches officielles de Service-Public, puis vérifier le point précis dans la loi qu'elles citent. À charger pour « ai-je droit à une aide, un congé, une allocation », « peut-on cumuler cette aide avec… », « quelle démarche, quelles pièces, quel formulaire », « comment déclarer, demander, contester une décision administrative », « comment créer, déclarer ou fermer mon activité », en matière de logement, de travail, de famille, de papiers ou d'entreprise. La fiche est un guide, le texte qu'elle cite prime. À ne pas charger pour une question de droit général sans démarche ni aide (que dit la loi, est-ce légal, quel délai, quelle sanction), pour une règle à une date passée, pour vérifier un contrat ou un courrier, pour la jurisprudence ou un risque devant un tribunal, pour un droit hors de France, ni pour la position de l'administration fiscale.",
+        "files": {
+          "SKILL.md": {
+            "sha256": "aa170fa309254119bfae95ad0502fdc8755511bfbd5c64841f034ce8079c865d",
+            "size": 8091
+          }
+        },
+        "name": "droits-et-demarches",
+        "uri": "skill://droits-et-demarches/SKILL.md"
+      },
+      "sha256": "84bc4356e1f59eb06cc40f9e14c6692b501c634c484d2e2c3703263cce32566a"
+    },
+    "lire-la-jurisprudence": {
+      "descriptor": {
+        "description": "Chercher, lire et citer des décisions de justice françaises avec le serveur MCP legifrance. À charger quand l'utilisateur veut savoir comment les juges ont tranché ou tranchent une question - « y a-t-il une jurisprudence sur… », « que disent les tribunaux », « les juges ont-ils déjà tranché », « quelle indemnité les juges accordent-ils en pratique » - ou veut lire ou analyser un arrêt, un jugement ou une délibération de la CNIL (Cour de cassation, cours d'appel, tribunaux, prud'hommes, Conseil d'État, Conseil constitutionnel, CNIL, numéro de pourvoi, ECLI). Lit d'abord le texte qui prévoit la sanction ou le délai d'action, puis les décisions. Ne pas charger pour une question sur ce que dit la loi ou ce que l'on risque selon la loi (sanction, amende, délai), pour une règle à une date passée, pour vérifier les citations d'un document, pour l'impôt, ni pour une démarche ou un recours administratif à accomplir. Ne sert jamais à évaluer un juge ou un greffier.",
+        "files": {
+          "SKILL.md": {
+            "sha256": "1af7b46af15158b075c0d4d4b97bd140d2768652277a552631132851114bc041",
+            "size": 10453
+          }
+        },
+        "name": "lire-la-jurisprudence",
+        "uri": "skill://lire-la-jurisprudence/SKILL.md"
+      },
+      "sha256": "a7aac3b8998ba46b7e099aaa1aec6cde699a824a9f4752737aab408cc64155ac"
+    },
+    "verifier-des-citations": {
+      "descriptor": {
+        "description": "Contrôler les références juridiques françaises déjà écrites dans un document ou une réponse (contrat, courrier, brouillon, réponse à relire). À charger pour « vérifie les articles cités dans ce contrat, ce courrier, ce brouillon, cette réponse », « ces articles existent-ils », « le bailleur, l'employeur, l'assureur, l'avocat ou l'administration cite tel article, est-ce exact », « cette convention collective dit-elle bien cela ». Extrait les références (articles, lois, décisions, BOI), vérifie qu'elles existent et qu'elles sont en vigueur, puis lit chaque texte pour voir s'il dit ce qu'on lui prête. Ne contrôle pas la validité d'une clause. Ne pas charger quand aucune référence n'est écrite ou qu'il faut juger le fond (« que dit la loi sur », « est-ce légal », « cette clause est-elle valable », « quel délai »), ni pour une décision de justice à analyser, ni pour une aide ou une démarche.",
+        "files": {
+          "SKILL.md": {
+            "sha256": "46f867f172fbb423bee5c1d8cec650630297c3171f9f6aa9387246545ce78f56",
+            "size": 9918
+          }
+        },
+        "name": "verifier-des-citations",
+        "uri": "skill://verifier-des-citations/SKILL.md"
+      },
+      "sha256": "239fb229b23ed6002a1eee62bafe75ba7a3b4edcb82823281264f0667e16f2fe"
+    },
+    "verifier-une-regle-de-droit": {
+      "descriptor": {
+        "description": "Lire le texte en vigueur d'une loi ou d'un code avant d'affirmer une règle de droit français, avec les outils du serveur legifrance. À charger quand la réponse repose sur un montant, un seuil, une sanction, une amende, un délai, une condition, une exception ou un cumul - « que dit la loi sur… », « est-ce légal », « quel délai », « quelle sanction », « que risque-t-on » (sanction prévue par la loi), « peut-on cumuler » - ou pour contrôler l'affirmation d'un professionnel, d'un site ou d'un article de presse qui ne cite aucun article précis. À ne pas charger pour le droit à une date passée ou un changement de loi, pour vérifier des références déjà écrites (contrat, courrier, article cité par un tiers), pour la jurisprudence, pour une aide, un congé, une allocation ou une démarche à accomplir, ni pour les pénalités, les intérêts de retard et les délais de reprise en matière d'impôt.",
+        "files": {
+          "SKILL.md": {
+            "sha256": "dc2693d880a98fd9c1b0aecb34491c2f174d117e3d2f7bc6a2ff99ea6a046cfb",
+            "size": 10946
+          }
+        },
+        "name": "verifier-une-regle-de-droit",
+        "uri": "skill://verifier-une-regle-de-droit/SKILL.md"
+      },
+      "sha256": "777f5a942b0f7d29d59cf2e8f4011f2af023a3833ddd2e4abb41c9dfd9d7a190"
+    }
+  },
+  "surface_sha256": "12f3c1fa5399170ca9cad85c6a3f969d8d23306d6189f9e83ade076889c67369",
   "tools": {
     "fr_coverage": {
       "descriptor": {

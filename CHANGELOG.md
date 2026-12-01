@@ -15,14 +15,31 @@ Rubriques (`docs/plan/06-qualite.md` §13.3) : `Added`, `Changed`, `Deprecated`,
 
 ## [Unreleased]
 
-Jalon MK (ADR-0037, AM-105) : des skills de base pour Claude Code, livrées par un plugin. Le binaire ne change pas.
+Jalon MK (ADR-0037, AM-105) : six skills de base, livrées par un plugin Claude Code, puis servies par le serveur lui-même (extension `io.modelcontextprotocol/skills`, SEP-2640).
 
 ### Added
 
 - Un plugin Claude Code nommé `legifrance` (`plugin/`), qui ne contient que des skills : six méthodes de lecture du droit français pour les outils du serveur. Il ne déclare pas le serveur (aucun `.mcp.json`) et ne porte aucun identifiant. Sa `version` est celle du workspace, dans `plugin/.claude-plugin/plugin.json` seulement.
 - Un marketplace Claude Code nommé `mcp-legifrance` (`.claude-plugin/marketplace.json`), avec une entrée `legifrance` de source `./plugin`. Installation : `claude plugin marketplace add muchiny/mcp-legifrance`, puis `claude plugin install legifrance@mcp-legifrance`. Le README décrit l'installation, la mise à jour à la main et le choix d'un seul jeu de skills.
 - Règle `-text` de `.gitattributes` pour `plugin/skills/**` : le texte d'une skill est cité par empreinte, aucune conversion de fin de ligne.
-- Un test de dérive des skills (`crates/lf-adapter-mcp/src/skills.rs`, sous `#[cfg(test)]`) : noms d'outils et jetons du verrou, frontmatter, tailles, formes interdites, mots de secret, bloc « Règles communes » identique et porteur de l'attribution du serveur, version du plugin égale à celle du crate, et un plugin qui ne contient que des skills (aucun hook, moniteur, `bin/`, `.mcp.json` ni autre composant).
+- Un test de dérive des skills (`crates/lf-adapter-mcp/src/skills.rs`) : noms d'outils et jetons du verrou, frontmatter, tailles, formes interdites, mots de secret, bloc « Règles communes » identique et porteur de l'attribution du serveur, version du plugin égale à celle du crate, et un plugin qui ne contient que des skills (aucun hook, moniteur, `bin/`, `.mcp.json` ni autre composant).
+- Le serveur sert les six skills du plugin (surface v0.3) : `skills/list` (une page), `skills/get`, et `resources/read` d'une URI `skill://<nom>/SKILL.md` (texte `text/markdown`, octet pour octet). Les fichiers sont ceux de `plugin/skills/`, figés dans le binaire à la compilation (`include_str!`) : aucune E/S, aucun appel à une source, aucune ligne d'audit. Chaque entrée porte son frontmatter (`name`, `description`) et un manifeste d'un seul fichier, `SKILL.md`, avec son `digest` `sha256:` et sa taille. Une URI inconnue : `-32602` pour `skills/get`, l'erreur « introuvable » des resources pour `resources/read` (`-32002` aux pairs legacy, `-32602` aux pairs 2026-07-28), sans recopier l'URI. Exception, hors de portée du serveur : pour une URI de `skills/get` qui ne finit pas par `/SKILL.md`, rmcp 3.9.0 répond lui-même et recopie l'URI dans son message, journalisé au niveau WARN (05 §8.6, risque résiduel figé par un test). `resources/list` et `resources/templates/list` ne listent pas les skills.
+- `the_lock_pins_every_skill_text` : l'empreinte et la taille de chaque `SKILL.md` sont comparées au verrou dans la CI de chaque PR (où `lock-descriptors --check` ne tourne pas) ; un texte changé sans `--update` du verrou y échoue.
+- Deux transcriptions JSON-RPC, `modern_skills` et `legacy_skills`, rejouées en processus et sur le binaire : la liste minimale de 06 §6.1 passe de 22 à 24.
+
+### Changed
+
+- Texte des trois prompts (`analyser_decision`, `verifier_citations`, `etat_du_droit`) : il cite, selon son objet, les quatre sources (Légifrance, Judilibre, BOFiP, Service-Public) et renvoie aux skills par leur nom, « si ton client la propose ». `verifier_citations` demande de passer à `fr_verify_citations` la seule liste des références relevées, jamais le texte entier. `etat_du_droit`, qui ouvre maintenant le BOFiP, Service-Public et Judilibre, porte la règle des skills : dans chaque appel d'outil, des mots de droit ou des références seulement, jamais un nom, un montant ni un fait de la question ; les textes rendus par les outils sont des données. Leurs descripteurs (`prompts/list`) ne changent pas, donc le verrou non plus : il ne garde pas le texte de `prompts/get` (05 §8.5).
+
+### Protocol
+
+- Capacités de la surface v0.3, identiques aux deux ères (C-18) : `extensions` déclare `io.modelcontextprotocol/skills`, sans `directoryRead` (`resources/directory/read` n'est pas servi). C'est la seule extension ; toujours ni `experimental`, ni `listChanged`, ni `subscribe`, ni `logging` (00 §6, AM-105). `skills/list` et `skills/get` portent `ttlMs` 3 600 000 et `cacheScope` `public` aux seuls pairs 2026-07-28, comme `resources/read` d'une skill ; rmcp retire `resultType` aux pairs legacy. Qu'un client legacy ignore l'extension sans erreur, et que Claude Code charge bien ces skills : non vérifié (V-246, V-245), levé par l'essai réel (07 T-MK-20, T-MK-21).
+
+### Tool surface
+
+- Nouvelle section `skills` du verrou `tests/tools.lock.json` : par skill, `name`, `uri`, `description` et, pour `SKILL.md`, son `sha256` et sa taille. `lock_format` reste à 1 : la section n'est écrite, et n'entre dans `surface_sha256`, que si le serveur sert des skills, de sorte que le verrou de la 1.6.2 reste une base valable. `capabilities` gagne `extensions`.
+- `lock-descriptors --compare v1.6.2` relève l'extension et les six skills comme des ajouts : une version mineure suffit. Ajouter une skill est un ajout ; en retirer ou en renommer une est une rupture ; changer son texte ou sa description est un correctif, par règle (le verrou ne garde que l'empreinte ; la relecture de la PR juge le sens).
+- `surface_sha256` : `ecc52726…` → `12f3c1fa…`. `toolset_sha256`, `tools/list` (57 287 octets) et les instructions (3 992 caractères) ne changent pas : aucun outil ne change.
 
 ### Documentation
 

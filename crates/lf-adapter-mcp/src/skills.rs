@@ -1,9 +1,23 @@
-//! Les six skills de base du jalon MK (ADR-0037, 07 §2.14), lues dans `plugin/skills/`.
+//! Les six skills de base du jalon MK (ADR-0037, 05 §8.6), lues dans `plugin/skills/`.
 //!
-//! En PR 1, le module n'existe que pour les tests (`#[cfg(test)]` dans `lib.rs`) : il fige les
-//! six fichiers par `include_str!` et garde leur dérive contre le verrou des descripteurs
+//! Le serveur sert les fichiers du plugin, figés à la compilation par `include_str!` : le texte qui
+//! guide le modèle est dans le binaire attesté, sans E/S de plus. Le module donne les entrées de
+//! `skills/list` et `skills/get` (extension `io.modelcontextprotocol/skills`, SEP-2640) et le texte
+//! de `resources/read` pour une URI `skill://<nom>/SKILL.md`. Il ne lit que sa table : aucune
+//! source n'est appelée, et rien n'est audité (comme les prompts, 05 §8.2).
+//!
+//! Ses tests gardent aussi la dérive des six fichiers contre le verrou des descripteurs
 //! (`tests/tools.lock.json`), comme `instructions_drift` le fait pour les instructions du serveur
-//! (05 §4.3). La PR 2 le réutilise pour servir les mêmes textes et retire le `cfg`.
+//! (05 §4.3) : vocabulaire des outils, et empreinte de chaque texte (`the_lock_pins_every_skill_text`,
+//! qui tourne dans la CI de chaque PR, quand `lock-descriptors --check` n'y tourne pas).
+
+use rmcp::{
+    ErrorData,
+    model::{
+        ReadResourceResult, ResourceContents, Skill, SkillFrontmatter, SkillResource,
+        SkillResources,
+    },
+};
 
 /// Les six skills embarquées : nom du dossier, puis texte de `SKILL.md` lu à l'octet.
 const SKILLS: [(&str, &str); 6] = [
@@ -24,6 +38,79 @@ const SKILLS: [(&str, &str); 6] = [
     ),
 ];
 
+/// Préfixe des URI de skills : une URI qui le porte est servie par la table, jamais par le
+/// service (05 §8.6).
+pub(crate) const SCHEME: &str = "skill://";
+
+/// Type MIME du texte d'une skill.
+const MIME_TYPE: &str = "text/markdown";
+
+/// Message de `-32602` pour une URI de `skills/get` qui ne désigne aucune skill servie. Il ne
+/// recopie pas l'URI : rmcp journalise l'erreur entière, et l'URI est du texte libre du client.
+/// rmcp, lui, recopie l'URI dans son propre refus d'une URI qui ne finit pas par `/SKILL.md`, émis
+/// avant d'appeler le serveur : risque résiduel (05 §8.6), figé par
+/// `skill_uri_outside_the_set_is_not_found`.
+const UNKNOWN_SKILL: &str = "No skill matches this URI; use skills/list.";
+
+/// L'URI du `SKILL.md` d'une skill.
+fn uri(name: &str) -> String {
+    format!("{SCHEME}{name}/SKILL.md")
+}
+
+/// La `description` du frontmatter : la ligne `description: …`, sans les guillemets doubles qui
+/// l'entourent. Le test de dérive garantit la forme du frontmatter (deux lignes `clé: valeur`,
+/// un scalaire sans guillemet ni barre oblique inverse à l'intérieur) ; une forme inattendue
+/// donne une description vide.
+fn description(text: &str) -> &str {
+    let frontmatter = text
+        .strip_prefix("---\n")
+        .and_then(|rest| rest.split_once("\n---\n"))
+        .map_or("", |(frontmatter, _)| frontmatter);
+    frontmatter.lines().find_map(|line| line.strip_prefix("description: ")).map_or("", unquote)
+}
+
+/// Un scalaire YAML sans ses guillemets doubles, s'il en a.
+fn unquote(raw: &str) -> &str {
+    raw.strip_prefix('"').and_then(|inner| inner.strip_suffix('"')).unwrap_or(raw)
+}
+
+/// L'entrée d'une skill : son URI, son frontmatter (`name`, `description`) et son manifeste, un
+/// seul fichier, `SKILL.md`, avec l'empreinte et la taille des octets servis.
+fn entry(name: &str, text: &str) -> Skill {
+    let uri = uri(name);
+    let file = SkillResource::from_bytes(uri.clone(), text.as_bytes());
+    Skill::new(
+        uri,
+        SkillFrontmatter::new(name, description(text)),
+        SkillResources::Files(vec![file]),
+    )
+}
+
+/// La skill dont `uri` est le `SKILL.md`, si le serveur la sert.
+fn find(uri: &str) -> Option<(&'static str, &'static str)> {
+    SKILLS.iter().find(|(name, _)| self::uri(name) == uri).copied()
+}
+
+/// `skills/list` : les six entrées, dans l'ordre de la table.
+pub(crate) fn list() -> Vec<Skill> {
+    SKILLS.iter().map(|&(name, text)| entry(name, text)).collect()
+}
+
+/// `skills/get` : l'entrée de la skill d'URI `uri`, ou `-32602` si le serveur ne la sert pas.
+pub(crate) fn get(uri: &str) -> Result<Skill, ErrorData> {
+    find(uri)
+        .map(|(name, text)| entry(name, text))
+        .ok_or_else(|| ErrorData::invalid_params(UNKNOWN_SKILL, None))
+}
+
+/// `resources/read` d'une URI `skill://` : le texte du `SKILL.md`, octet pour octet, ou
+/// l'erreur « introuvable » des resources (05 §8.3 : `-32002` aux pairs legacy, réécrit en
+/// `-32602` par rmcp aux pairs modernes), sans `data` puisque l'URI est du texte libre du client.
+pub(crate) fn read(uri: &str) -> Result<ReadResourceResult, ErrorData> {
+    let (_, text) = find(uri).ok_or_else(|| ErrorData::resource_not_found(UNKNOWN_SKILL, None))?;
+    Ok(ReadResourceResult::new(vec![ResourceContents::text(text, uri).with_mime_type(MIME_TYPE)]))
+}
+
 #[cfg(test)]
 mod tests {
     use std::{
@@ -36,7 +123,9 @@ mod tests {
     use pretty_assertions::assert_eq;
     use serde_json::{Value, json};
 
-    use super::SKILLS;
+    use rmcp::model::{ErrorCode as RpcCode, Skill, sha256_digest, validate_skills};
+
+    use super::{SKILLS, description, get, list, read};
 
     /// Le verrou des descripteurs : outils, schémas d'entrée et de sortie (05 §9.3).
     const LOCK: &str = include_str!("../../../tests/tools.lock.json");
@@ -512,5 +601,111 @@ mod tests {
         for word in STATUS_WORDS {
             assert!(real.lock_text.contains(word), "{word}");
         }
+    }
+
+    #[test]
+    fn skills_list_matches_the_files() {
+        let listed = list();
+        assert_eq!(listed.len(), SKILLS.len());
+        for (skill, (name, text)) in listed.iter().zip(SKILLS) {
+            let uri = format!("skill://{name}/SKILL.md");
+            let wanted: Vec<(&str, &str)> = fields(split_frontmatter(text).0)
+                .into_iter()
+                .map(|(key, raw)| (key, scalar(raw).unwrap_or(raw)))
+                .collect();
+            let served = serde_json::to_value(skill).unwrap();
+            assert_eq!(served["uri"], json!(uri), "{name}");
+            assert_eq!(
+                served["frontmatter"],
+                Value::Object(
+                    wanted.iter().map(|&(key, value)| (key.to_owned(), json!(value))).collect()
+                ),
+                "{name}"
+            );
+            // Le manifeste ne liste qu'un fichier, le `SKILL.md` lui-même.
+            assert_eq!(served["resources"].as_array().map(Vec::len), Some(1), "{name}");
+            assert_eq!(served["resources"][0]["uri"], json!(uri), "{name}");
+            assert_eq!(get(&uri), Ok(skill.clone()), "{name}");
+        }
+    }
+
+    #[test]
+    fn skill_digests_match_the_bytes_read() {
+        for (skill, (_, file)) in list().into_iter().zip(SKILLS) {
+            let read = read(&skill.uri).expect("a served skill is readable");
+            let contents = serde_json::to_value(&read.contents).unwrap();
+            assert_eq!(
+                contents,
+                json!([{"uri": skill.uri, "mimeType": "text/markdown", "text": file}]),
+                "{}",
+                skill.uri
+            );
+            // L'empreinte et la taille du manifeste sont celles des octets lus.
+            let bytes = contents[0]["text"].as_str().unwrap().as_bytes();
+            let manifest = serde_json::to_value(&skill.resources).unwrap();
+            assert_eq!(
+                manifest,
+                json!([{"uri": skill.uri, "digest": sha256_digest(bytes), "size": bytes.len()}]),
+                "{}",
+                skill.uri
+            );
+        }
+    }
+
+    #[test]
+    fn the_lock_pins_every_skill_text() {
+        let lock: Value = serde_json::from_str(LOCK).unwrap();
+        let pinned: BTreeSet<&str> =
+            lock["skills"].as_object().unwrap().keys().map(String::as_str).collect();
+        let embedded: BTreeSet<&str> = SKILLS.iter().map(|(name, _)| *name).collect();
+        assert_eq!(pinned, embedded);
+        // Un texte changé sans `cargo xtask lock-descriptors --update` échoue ici, dans la CI de
+        // la PR : le texte d'une skill est une instruction donnée au modèle (05 §8.6).
+        for (name, text) in SKILLS {
+            let file = &lock["skills"][name]["descriptor"]["files"]["SKILL.md"];
+            let digest = sha256_digest(text.as_bytes());
+            let hex = digest.trim_start_matches("sha256:");
+            assert_eq!(file["sha256"], json!(hex), "{name}: lock-descriptors --update");
+            assert_eq!(file["size"], json!(text.len()), "{name}: lock-descriptors --update");
+        }
+    }
+
+    #[test]
+    fn skills_pass_validate_skills() {
+        let listed = list();
+        assert_eq!(validate_skills(&listed), Ok(()));
+        let checked: Vec<_> = listed.iter().map(Skill::validate).collect();
+        assert_eq!(checked, vec![Ok(()); SKILLS.len()]);
+    }
+
+    #[test]
+    fn unknown_skill_uris_are_refused_without_echo() {
+        for uri in ["skill://inconnue/SKILL.md", "skill://", "skill://doctrine-fiscale"] {
+            let refused = get(uri).expect_err("not a served skill");
+            assert_eq!(refused.code, RpcCode::INVALID_PARAMS, "{uri}");
+            let missing = read(uri).expect_err("not a served skill");
+            assert_eq!(missing.code, RpcCode::RESOURCE_NOT_FOUND, "{uri}");
+            for error in [refused, missing] {
+                assert!(!error.message.contains(uri), "{uri}: {error:?}");
+                assert_eq!(error.data, None, "{uri}");
+            }
+        }
+    }
+
+    #[test]
+    fn description_reads_the_frontmatter_line() {
+        assert_eq!(
+            description("---\nname: a\ndescription: Plain text.\n---\n# A\n"),
+            "Plain text."
+        );
+        assert_eq!(
+            description("---\nname: a\ndescription: \"Quoted: text.\"\n---\n"),
+            "Quoted: text."
+        );
+        // Une forme inattendue donne une description vide, que `validate_skills` laisse passer
+        // et que le test de dérive refuse en amont.
+        assert_eq!(description("# No frontmatter\n"), "");
+        assert_eq!(description("---\nname: a\n---\n"), "");
+        assert_eq!(description("---\ndescription: never closed\n"), "");
     }
 }

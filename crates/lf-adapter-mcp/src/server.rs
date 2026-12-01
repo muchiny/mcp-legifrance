@@ -21,9 +21,13 @@
 //!   rmcp ne répond rien à la requête, qui reste pendue côté client (`spikes/rmcp-stdio`).
 //! - Les resources, les prompts et les complétions (v0.3, M7) sont écrits à la main aussi
 //!   (`resources.rs`, `prompts.rs`, `completions.rs`) : `#[prompt_handler]` poserait `ttlMs: 0` et
-//!   remplacerait ces méthodes. Les cinq résultats cachables (`tools/list`, `prompts/list`,
-//!   `resources/list`, `resources/templates/list`, `resources/read`) portent `ttlMs` et
-//!   `cacheScope` aux seuls pairs modernes ([`cached`], Q8, 05 §2.3).
+//!   remplacerait ces méthodes. Les sept résultats cachables (`tools/list`, `prompts/list`,
+//!   `resources/list`, `resources/templates/list`, `resources/read`, `skills/list`,
+//!   `skills/get`) portent `ttlMs` et `cacheScope` aux seuls pairs modernes ([`cached`], Q8,
+//!   05 §2.3).
+//! - Les skills (v0.3, MK) : l'extension `io.modelcontextprotocol/skills` est déclarée avec
+//!   `resources` ; `skills/list`, `skills/get` et la lecture d'une URI `skill://` sont servis par
+//!   la table de `skills.rs`, sans appel au service (05 §8.6).
 
 use std::{
     any::Any,
@@ -48,17 +52,18 @@ use rmcp::{
     handler::server::{router::tool::ToolRouter, tool::ToolCallContext},
     model::{
         CacheScope, CallToolRequestParams, CallToolResponse, CompleteRequestParams, CompleteResult,
-        DiscoverResult, GetPromptRequestParams, GetPromptResponse, Implementation,
-        ListPromptsResult, ListResourceTemplatesResult, ListResourcesResult, ListToolsResult,
-        PaginatedRequestParams, ProtocolVersion, ReadResourceRequestParams, ReadResourceResponse,
-        ReadResourceResult, ServerCapabilities, ServerConfig, SubscriptionFilter,
+        DiscoverResult, GetPromptRequestParams, GetPromptResponse, GetSkillRequestParams,
+        GetSkillResult, Implementation, ListPromptsResult, ListResourceTemplatesResult,
+        ListResourcesResult, ListSkillsResult, ListToolsResult, PaginatedRequestParams,
+        ProtocolVersion, ReadResourceRequestParams, ReadResourceResponse, ReadResourceResult,
+        ServerCapabilities, ServerConfig, SubscriptionFilter,
     },
     service::RequestContext,
 };
 use rmcp_macros::tool_handler;
 
 use crate::{
-    completions, prompts, resources,
+    completions, prompts, resources, skills,
     text::{SURFACE, Surface},
     versions::SUPPORTED,
 };
@@ -179,13 +184,15 @@ impl<C: LegalCorpus, A: AuditLog, K: Clock, D: TaxDoctrine, G: PublicGuidance, J
 }
 
 /// Capacités de la surface (05 §2.2) : les outils seuls en v0.1 et v0.2, plus les resources, les
-/// prompts et les complétions en v0.3. Jamais `listChanged`, `subscribe`, `logging`,
-/// `extensions` ni `experimental`.
+/// prompts, les complétions et l'extension des skills en v0.3 (sans `directoryRead`, 05 §8.6).
+/// Jamais `listChanged`, `subscribe`, `logging`, `experimental` ni une autre extension.
 fn capabilities(surface: Surface) -> ServerCapabilities {
     let tools = ServerCapabilities::builder().enable_tools();
     match surface {
         Surface::V01 | Surface::V02 => tools.build(),
-        Surface::V03 => tools.enable_resources().enable_prompts().enable_completions().build(),
+        Surface::V03 => {
+            tools.enable_resources().enable_prompts().enable_completions().enable_skills().build()
+        }
     }
 }
 
@@ -217,7 +224,8 @@ trait Cacheable: Sized {
     fn with_cache_hints(self, ttl_ms: u64, scope: CacheScope) -> Self;
 }
 
-/// Les cinq résultats cachables du serveur (05 §2.3) ; tous ont les mêmes deux constructeurs.
+/// Les sept résultats cachables du serveur (05 §2.3, §8.6) ; tous ont les mêmes deux
+/// constructeurs.
 macro_rules! cacheable {
     ($($result:ty),+ $(,)?) => {
         $(impl Cacheable for $result {
@@ -234,6 +242,8 @@ cacheable!(
     ListResourcesResult,
     ListResourceTemplatesResult,
     ReadResourceResult,
+    ListSkillsResult,
+    GetSkillResult,
 );
 
 /// `result` avec les indications de cache de Q8 (`ttlMs` d'une heure, `cacheScope` public) si le
@@ -367,13 +377,17 @@ impl<C: LegalCorpus, A: AuditLog, K: Clock, D: TaxDoctrine, G: PublicGuidance, J
 
     /// `resources/read` : la lecture auditée sous `resource:<gabarit>` ; introuvable en `-32002`
     /// (legacy) ou `-32602` (moderne, réécrit par rmcp), URI ou identifiant invalide en `-32602`
-    /// (05 §8.3).
+    /// (05 §8.3). Une URI `skill://` est lue dans la table des skills, avant le service : ni
+    /// requête ni audit (05 §8.6).
     async fn read_resource(
         &self,
         request: ReadResourceRequestParams,
         context: RequestContext<RoleServer>,
     ) -> Result<ReadResourceResponse, ErrorData> {
         let uri = request.uri;
+        if uri.starts_with(skills::SCHEME) {
+            return Ok(ReadResourceResponse::from(cached(skills::read(&uri)?, &context)));
+        }
         // Boxé : la lecture, qui embarque les cas d'usage de lecture, grossit sinon de plus de
         // 20 kio le futur de `serve_stdio` (clippy::large_futures).
         let reading = self.service.read_resource(resources::call(&uri), context.ct.cancelled());
@@ -398,6 +412,25 @@ impl<C: LegalCorpus, A: AuditLog, K: Clock, D: TaxDoctrine, G: PublicGuidance, J
         _context: RequestContext<RoleServer>,
     ) -> Result<GetPromptResponse, ErrorData> {
         prompts::get(&request.name, request.arguments.as_ref()).map(GetPromptResponse::from)
+    }
+
+    /// `skills/list` : les six skills, une seule page (05 §8.6). rmcp contrôle la liste
+    /// (`validate_skills`) avant de la rendre.
+    async fn list_skills(
+        &self,
+        _request: Option<PaginatedRequestParams>,
+        context: RequestContext<RoleServer>,
+    ) -> Result<ListSkillsResult, ErrorData> {
+        Ok(cached(ListSkillsResult::with_all_items(skills::list()), &context))
+    }
+
+    /// `skills/get` : l'entrée d'une skill servie, `-32602` sinon (05 §8.6).
+    async fn get_skill(
+        &self,
+        request: GetSkillRequestParams,
+        context: RequestContext<RoleServer>,
+    ) -> Result<GetSkillResult, ErrorData> {
+        Ok(cached(GetSkillResult::new(skills::get(&request.uri)?), &context))
     }
 
     /// `completion/complete` : les slugs de codes de la variable `code`, jamais une erreur ni un
@@ -427,7 +460,7 @@ mod tests {
     };
     use lf_domain::date::CivilDate;
     use pretty_assertions::assert_eq;
-    use serde_json::json;
+    use serde_json::{Value, json};
     use std::time::Duration;
 
     use super::*;
@@ -457,6 +490,18 @@ mod tests {
 
     fn server() -> TestServer {
         server_on(SURFACE)
+    }
+
+    /// Les capacités de la v0.3 (05 §2.2, §8.6) : outils, resources, prompts, complétions et la
+    /// seule extension servie, les skills, sans `directoryRead`.
+    fn v03_capabilities() -> Value {
+        json!({
+            "tools": {},
+            "resources": {},
+            "prompts": {},
+            "completions": {},
+            "extensions": {"io.modelcontextprotocol/skills": {}},
+        })
     }
 
     #[test]
@@ -492,11 +537,9 @@ mod tests {
         let tools_only = json!({"tools": {}});
         assert_eq!(serde_json::to_value(capabilities(Surface::V01)).unwrap(), tools_only);
         assert_eq!(serde_json::to_value(capabilities(Surface::V02)).unwrap(), tools_only);
-        // v0.3 : resources, prompts et complétions, sans `listChanged` ni `subscribe` (05 §2.2).
-        assert_eq!(
-            serde_json::to_value(capabilities(Surface::V03)).unwrap(),
-            json!({"tools": {}, "resources": {}, "prompts": {}, "completions": {}})
-        );
+        // v0.3 : resources, prompts, complétions et skills, sans `listChanged` ni `subscribe`
+        // (05 §2.2, §8.6).
+        assert_eq!(serde_json::to_value(capabilities(Surface::V03)).unwrap(), v03_capabilities());
         assert_eq!(
             serde_json::to_value(server().get_info().capabilities).unwrap(),
             serde_json::to_value(capabilities(SURFACE)).unwrap()
@@ -627,16 +670,13 @@ mod tests {
             let info = client.peer_info().expect("le serveur s'est présenté");
             assert_eq!(info.server_info.as_ref().unwrap().name, "mcp-legifrance");
             assert_eq!(info.server_info.as_ref().unwrap().version, env!("CARGO_PKG_VERSION"));
-            // Surface complète (v0.3) : outils, resources, prompts et complétions, sans
-            // `listChanged` ni `subscribe` (05 §2.2).
+            // Surface complète (v0.3) : outils, resources, prompts, complétions et skills, sans
+            // `listChanged` ni `subscribe` (05 §2.2, §8.6).
             assert!(info.capabilities.tools.is_some());
             assert!(info.capabilities.resources.is_some());
             assert!(info.capabilities.prompts.is_some());
             assert!(info.capabilities.completions.is_some());
-            assert_eq!(
-                serde_json::to_value(&info.capabilities).unwrap(),
-                json!({"tools": {}, "resources": {}, "prompts": {}, "completions": {}})
-            );
+            assert_eq!(serde_json::to_value(&info.capabilities).unwrap(), v03_capabilities());
         }
 
         #[tokio::test]
@@ -669,11 +709,7 @@ mod tests {
             let mut modern = Wire::serve(server());
             let discovered = modern_discover(&mut modern).await;
             assert_eq!(initialized["capabilities"], discovered["capabilities"]);
-            assert_eq!(
-                discovered["capabilities"],
-                json!({"tools": {}, "resources": {}, "prompts": {}, "completions": {}}),
-                "{discovered}"
-            );
+            assert_eq!(discovered["capabilities"], v03_capabilities(), "{discovered}");
         }
 
         #[tokio::test]
@@ -934,7 +970,7 @@ mod tests {
 
         #[tokio::test]
         async fn v03_announces_resources_prompts_and_completions_in_both_eras() {
-            let all = json!({"tools": {}, "resources": {}, "prompts": {}, "completions": {}});
+            let all = v03_capabilities();
             let mut legacy = Wire::serve(v03_server(&Fixture::default()));
             let initialized = legacy_initialize(&mut legacy).await;
             assert_eq!(initialized["capabilities"], all, "{initialized}");
@@ -1220,6 +1256,149 @@ mod tests {
                 }
                 // Un prompt n'est pas un outil : ni port, ni audit.
                 assert_eq!((fixture.corpus.calls(), fixture.audit.records().len()), (0, 0));
+            }
+        }
+
+        /// L'URI de la première skill servie et son texte, tels que la table les donne.
+        fn first_skill() -> (String, Value) {
+            let skill = skills::list().into_iter().next().unwrap();
+            let uri = skill.uri.clone();
+            (uri, serde_json::to_value(skill).unwrap())
+        }
+
+        /// Aucun port appelé, aucune ligne d'audit.
+        fn untouched(fixture: &Fixture) -> [usize; 5] {
+            [
+                fixture.corpus.calls(),
+                fixture.doctrine.calls(),
+                fixture.guidance.calls(),
+                fixture.case_law.calls(),
+                fixture.audit.records().len(),
+            ]
+        }
+
+        #[tokio::test]
+        async fn skills_capability_same_in_both_eras() {
+            let mut legacy = Wire::serve(v03_server(&Fixture::default()));
+            let initialized = legacy_initialize(&mut legacy).await;
+            let mut modern = Wire::serve(v03_server(&Fixture::default()));
+            let discovered = modern_discover(&mut modern).await;
+            // L'extension est déclarée aux deux ères, sans `directoryRead` (C-18, 05 §8.6).
+            for capabilities in [&initialized["capabilities"], &discovered["capabilities"]] {
+                assert_eq!(
+                    capabilities["extensions"],
+                    json!({"io.modelcontextprotocol/skills": {}}),
+                    "{capabilities}"
+                );
+                assert_eq!(capabilities["resources"], json!({}), "{capabilities}");
+            }
+        }
+
+        #[tokio::test]
+        async fn skills_over_the_wire_in_both_eras() {
+            let (uri, entry) = first_skill();
+            for modern in [false, true] {
+                let fixture = Fixture::default();
+                let mut wire = peer(&fixture, modern).await;
+
+                let listed = ask(&mut wire, 2, "skills/list", json!({}), modern).await;
+                let served = serde_json::to_value(skills::list()).unwrap();
+                assert_eq!(listed["result"]["skills"], served, "{listed}");
+                assert!(listed["result"].get("nextCursor").is_none(), "{listed}");
+
+                let got = ask(&mut wire, 3, "skills/get", json!({"uri": uri}), modern).await;
+                assert_eq!(got["result"]["skill"], entry, "{got}");
+
+                let read = ask(&mut wire, 4, "resources/read", read_params(&uri), modern).await;
+                let contents = &read["result"]["contents"];
+                assert_eq!(contents.as_array().map(Vec::len), Some(1), "{read}");
+                assert_eq!(contents[0]["uri"], json!(uri), "{read}");
+                assert_eq!(contents[0]["mimeType"], json!("text/markdown"), "{read}");
+                let text = contents[0]["text"].as_str().unwrap();
+                let file = &entry["resources"][0];
+                assert_eq!(file["size"], json!(text.len()), "{read}");
+                assert_eq!(file["digest"], json!(rmcp::model::sha256_digest(text.as_bytes())));
+            }
+        }
+
+        #[tokio::test]
+        async fn skill_uri_outside_the_set_is_not_found() {
+            let unknown = "skill://inconnue/SKILL.md";
+            for (modern, not_found) in [(false, -32002), (true, -32602)] {
+                let fixture = Fixture::default();
+                let mut wire = peer(&fixture, modern).await;
+
+                // `skills/get` : `-32602` pour une skill non servie, sans recopier l'URI. Pour une
+                // URI qui ne désigne pas un `SKILL.md`, la garde de rmcp répond avant le serveur et
+                // recopie l'URI (risque résiduel, 05 §8.6) : figé ici pour qu'une montée de rmcp
+                // qui le change soit remarquée.
+                let cases = [(unknown, false), ("skill://doctrine-fiscale/README.md", true)];
+                for (id, (wanted, echoed)) in (2..).zip(cases) {
+                    let params = json!({"uri": wanted});
+                    let response = ask(&mut wire, id, "skills/get", params, modern).await;
+                    assert_eq!(response["error"]["code"], json!(-32602), "{response}");
+                    let message = response["error"]["message"].as_str().unwrap();
+                    assert_eq!(message.contains(wanted), echoed, "{response}");
+                    assert!(response.get("result").is_none(), "{response}");
+                }
+
+                // `resources/read` : l'erreur « introuvable » des resources (05 §8.3), sans
+                // recopier l'URI, et jamais `contents: []`.
+                for (id, wanted) in (10..).zip([unknown, "skill://", "skill://doctrine-fiscale"]) {
+                    let response =
+                        ask(&mut wire, id, "resources/read", read_params(wanted), modern).await;
+                    assert_eq!(response["error"]["code"], json!(not_found), "{response}");
+                    assert!(response["error"].get("data").is_none(), "{response}");
+                    assert!(response.get("result").is_none(), "{response}");
+                }
+                assert_eq!(untouched(&fixture), [0; 5]);
+            }
+        }
+
+        #[tokio::test]
+        async fn skills_results_carry_cache_hints_modern_only() {
+            let (uri, _) = first_skill();
+            let cacheable: [(&str, Value); 3] = [
+                ("skills/list", json!({})),
+                ("skills/get", json!({"uri": uri})),
+                ("resources/read", read_params(&uri)),
+            ];
+            for modern in [true, false] {
+                let fixture = Fixture::default();
+                let mut wire = peer(&fixture, modern).await;
+                for (id, (method, params)) in (2..).zip(&cacheable) {
+                    let response = ask(&mut wire, id, method, params.clone(), modern).await;
+                    let result = response["result"].as_object().unwrap();
+                    if modern {
+                        assert_eq!(result["ttlMs"], json!(3_600_000), "{method}: {response}");
+                        assert_eq!(result["cacheScope"], json!("public"), "{method}: {response}");
+                        assert_eq!(result["resultType"], json!("complete"), "{method}: {response}");
+                    } else {
+                        for key in ["ttlMs", "cacheScope", "resultType"] {
+                            assert!(!result.contains_key(key), "{method} {key}: {response}");
+                        }
+                    }
+                }
+            }
+        }
+
+        #[tokio::test]
+        async fn reading_a_skill_makes_no_request() {
+            for modern in [false, true] {
+                let fixture = Fixture::default();
+                let mut wire = peer(&fixture, modern).await;
+                let mut id = 2;
+                for skill in skills::list() {
+                    let params = read_params(&skill.uri);
+                    let read = ask(&mut wire, id, "resources/read", params, modern).await;
+                    assert!(read["result"]["contents"][0]["text"].is_string(), "{read}");
+                    let params = json!({"uri": skill.uri});
+                    let got = ask(&mut wire, id + 1, "skills/get", params, modern).await;
+                    assert_eq!(got["result"]["skill"]["uri"], json!(skill.uri), "{got}");
+                    id += 2;
+                }
+                // Une skill n'est pas un outil : ni port, ni audit (05 §8.6).
+                assert_eq!(untouched(&fixture), [0; 5]);
             }
         }
 

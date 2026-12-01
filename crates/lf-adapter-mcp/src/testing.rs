@@ -1508,7 +1508,7 @@ mod tests {
         );
     }
 
-    // ---- les 22 transcriptions de la liste minimale (06 §6.1) -------------------------------------
+    // ---- les 24 transcriptions de la liste minimale (06 §6.1) -------------------------------------
 
     fn transcript(name: &str) -> Transcript {
         Transcript::load(transcripts_dir().join(format!("{name}.jsonl"))).unwrap()
@@ -1568,20 +1568,22 @@ mod tests {
         interleaved_two_conversations,
         mrtr_fields_tolerated,
         results_carry_server_info,
+        modern_skills,
+        legacy_skills,
     }
 
     /// Rejouée sur le binaire seulement (T-M4-08).
     const BINARY_ONLY: &[&str] = &["eof_with_open_listen"];
 
     #[test]
-    fn the_minimal_list_of_twenty_two_transcriptions_is_versioned() {
+    fn the_minimal_list_of_twenty_four_transcriptions_is_versioned() {
         let found: Vec<String> = Transcript::load_all(transcripts_dir())
             .unwrap()
             .iter()
             .map(|transcript| transcript.name().to_owned())
             .collect();
         let mut expected: Vec<&str> = [REPLAYED, BINARY_ONLY].concat();
-        assert_eq!(expected.len(), 22);
+        assert_eq!(expected.len(), 24);
         expected.sort_unstable();
         assert_eq!(found, expected);
         // Seule `eof_with_open_listen` est réservée au binaire ; seules deux demandent un amont lent.

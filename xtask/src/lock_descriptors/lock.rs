@@ -37,11 +37,15 @@ fn text_digest(text: &str) -> String {
 /// # Errors
 ///
 /// Un nombre flottant dans un descripteur, ou des instructions absentes.
+#[expect(
+    clippy::indexing_slicing,
+    reason = "écriture dans un `serde_json::Value` construit ici : un objet, sans panique"
+)]
 pub(crate) fn build(surface: &Surface) -> Result<Value, String> {
     let instructions = surface.instructions.as_deref().ok_or("the surface has no instructions")?;
     surface.reject_floats()?;
     let tools = as_object(&surface.tools);
-    let surface_sha256 = digest(&json!({
+    let mut hashed = json!({
         "tools": tools,
         "prompts": as_object(&surface.prompts),
         "resources": as_object(&surface.resources),
@@ -49,15 +53,20 @@ pub(crate) fn build(surface: &Surface) -> Result<Value, String> {
         "instructions": instructions,
         "capabilities": surface.capabilities,
         "supported_versions": surface.protocol_versions,
-    }));
+    });
+    // Sans skill, ni la section ni son entrée dans l'empreinte : le verrou d'une version d'avant
+    // 1.7.0 se relit à l'identique, `lock_format` reste à 1 (05 §9.2 point 7, §9.3).
+    if !surface.skills.is_empty() {
+        hashed["skills"] = as_object(&surface.skills);
+    }
     let chars = instructions.chars().count();
-    Ok(json!({
+    let mut lock = json!({
         "lock_format": LOCK_FORMAT,
         "server_version": surface.server_version,
         "protocol_versions": surface.protocol_versions,
         "eras_identical": true,
         "toolset_sha256": digest(&tools),
-        "surface_sha256": surface_sha256,
+        "surface_sha256": digest(&hashed),
         "sizes": {"tools_list_bytes": tools_list_bytes(surface), "instructions_chars": chars},
         "capabilities": surface.capabilities,
         "instructions": {"sha256": text_digest(instructions), "chars": chars, "text": instructions},
@@ -65,7 +74,11 @@ pub(crate) fn build(surface: &Surface) -> Result<Value, String> {
         "prompts": entries(&surface.prompts),
         "resources": entries(&surface.resources),
         "resource_templates": entries(&surface.resource_templates),
-    }))
+    });
+    if !surface.skills.is_empty() {
+        lock["skills"] = entries(&surface.skills);
+    }
+    Ok(lock)
 }
 
 /// Relit un verrou. Un verrou vide, sans outil, d'un autre format, ou dont les empreintes, tailles
@@ -113,7 +126,7 @@ pub(crate) fn baseline(text: Option<&str>, what: &str) -> Result<Value, String> 
 mod tests {
     use super::*;
     use crate::lock_descriptors::{
-        fixtures::{VERSION, surface},
+        fixtures::{VERSION, VERSIONS, capture, skill, skill_text, surface, tool},
         json::pretty,
     };
     use pretty_assertions::assert_eq;
@@ -163,6 +176,111 @@ mod tests {
 
     /// Altération d'un verrou.
     type Tamper = Box<dyn Fn(&mut Value)>;
+
+    /// Surface de deux outils et de deux skills, ères identiques.
+    fn surface_with_skills() -> Surface {
+        let tools = [tool("fr_search"), tool("fr_coverage")];
+        let mut modern = capture("discover 2026-07-28", &tools);
+        modern.supported_versions = Some(VERSIONS.map(str::to_owned).to_vec());
+        modern.skills = vec![skill("droit-a-une-date"), skill("doctrine-fiscale")];
+        Surface::from_captures(&[modern]).unwrap()
+    }
+
+    #[test]
+    fn a_lock_without_skills_is_still_a_valid_baseline() {
+        let lock = build(&surface()).unwrap();
+        // Ni section ni entrée dans l'empreinte : l'empreinte de la 1.6.2 se recalcule à l'identique.
+        assert_eq!(lock.get("skills"), None);
+        let tools = json!({
+            "fr_coverage": lock["tools"]["fr_coverage"]["descriptor"],
+            "fr_search": lock["tools"]["fr_search"]["descriptor"],
+        });
+        let before_1_7 = digest(&json!({
+            "tools": tools,
+            "prompts": {},
+            "resources": {},
+            "resource_templates": {},
+            "instructions": lock["instructions"]["text"],
+            "capabilities": lock["capabilities"],
+            "supported_versions": lock["protocol_versions"],
+        }));
+        assert_eq!(lock["surface_sha256"], before_1_7);
+        assert_eq!(parse(&pretty(&lock)).unwrap(), lock);
+        assert_eq!(baseline(Some(&pretty(&lock)), "v1.6.2").unwrap(), lock);
+        assert!(Surface::from_lock(&lock).unwrap().skills.is_empty());
+        // Une section vide n'est pas ce que `build` écrit : le verrou serait incohérent.
+        let mut empty_section = lock;
+        empty_section["skills"] = json!({});
+        let error = parse(&empty_section.to_string()).unwrap_err();
+        assert!(error.starts_with("lock file is inconsistent"), "{error}");
+        assert!(error.ends_with("/skills"), "{error}");
+    }
+
+    #[test]
+    fn the_skills_section_has_the_shape_of_the_other_families() {
+        let lock = build(&surface_with_skills()).unwrap();
+        let entry = &lock["skills"]["droit-a-une-date"];
+        assert_eq!(entry["sha256"], digest(&entry["descriptor"]));
+        let text = skill_text("droit-a-une-date");
+        assert_eq!(
+            entry["descriptor"],
+            json!({
+                "name": "droit-a-une-date",
+                "uri": "skill://droit-a-une-date/SKILL.md",
+                "description": "Use droit-a-une-date.",
+                "files": {"SKILL.md": {"sha256": text_digest(&text), "size": text.len()}},
+            })
+        );
+        assert_eq!(
+            lock["skills"].as_object().unwrap().keys().collect::<Vec<_>>(),
+            ["doctrine-fiscale", "droit-a-une-date"]
+        );
+        // Les outils ne bougent pas, la surface si.
+        let without = build(&surface()).unwrap();
+        assert_eq!(lock["toolset_sha256"], without["toolset_sha256"]);
+        assert_eq!(lock["sizes"]["tools_list_bytes"], without["sizes"]["tools_list_bytes"]);
+        assert_ne!(lock["surface_sha256"], without["surface_sha256"]);
+        assert_eq!(parse(&pretty(&lock)).unwrap(), lock);
+        assert_eq!(Surface::from_lock(&lock).unwrap().skills.len(), 2);
+    }
+
+    #[test]
+    fn skills_text_changes_move_the_lock() {
+        let base = build(&surface_with_skills()).unwrap();
+        let mutations: [Mutation; 4] = [
+            // Le texte du fichier : empreinte et taille.
+            Box::new(|s| {
+                let file = &mut s.skills.get_mut("droit-a-une-date").unwrap()["files"]["SKILL.md"];
+                file["sha256"] = json!("0".repeat(64));
+                file["size"] = json!(1);
+            }),
+            // Un seul octet de plus, même taille.
+            Box::new(|s| {
+                s.skills.get_mut("droit-a-une-date").unwrap()["files"]["SKILL.md"]["sha256"] =
+                    json!("1".repeat(64));
+            }),
+            Box::new(|s| {
+                s.skills.get_mut("droit-a-une-date").unwrap()["description"] = json!("Reworded.");
+            }),
+            Box::new(|s| {
+                s.skills.remove("doctrine-fiscale");
+            }),
+        ];
+        for (index, patch) in mutations.iter().enumerate() {
+            let mut other = surface_with_skills();
+            patch(&mut other);
+            let lock = build(&other).unwrap();
+            assert_ne!(lock["surface_sha256"], base["surface_sha256"], "patch {index}");
+            assert_ne!(lock["skills"], base["skills"], "patch {index}");
+            assert_eq!(lock["toolset_sha256"], base["toolset_sha256"], "patch {index}");
+            assert_eq!(parse(&pretty(&lock)).unwrap(), lock, "patch {index}");
+        }
+        // Un verrou dont une empreinte de skill ne suit pas son descripteur est refusé.
+        let mut tampered = base;
+        tampered["skills"]["droit-a-une-date"]["descriptor"]["description"] = json!("Edited.");
+        let error = parse(&tampered.to_string()).unwrap_err();
+        assert!(error.contains("/skills/droit-a-une-date/sha256"), "{error}");
+    }
 
     #[test]
     fn the_surface_hash_covers_every_part_of_the_surface() {

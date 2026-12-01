@@ -16,7 +16,7 @@ use super::{
 };
 
 /// Familles de descripteurs du verrou.
-const FAMILIES: [&str; 4] = ["tools", "prompts", "resources", "resource_templates"];
+const FAMILIES: [&str; 5] = ["tools", "prompts", "resources", "resource_templates", "skills"];
 
 /// Annotations de sûreté (05 §5.0.1) : nom, valeur sûre, valeur par défaut de MCP quand elle manque.
 const SAFETY_HINTS: [(&str, bool, bool); 4] = [
@@ -207,7 +207,7 @@ fn versions(old: &Value, new: &Value, sink: &mut Sink<'_>) {
     }
 }
 
-/// Descripteur d'un outil, d'un prompt, d'une resource ou d'un gabarit.
+/// Descripteur d'un outil, d'un prompt, d'une resource, d'un gabarit ou d'une skill.
 fn descriptor(path: &str, old: &Value, new: &Value, sink: &mut Sink<'_>) {
     let empty = Map::new();
     let (before, after) = (old.as_object().unwrap_or(&empty), new.as_object().unwrap_or(&empty));
@@ -223,6 +223,7 @@ fn descriptor(path: &str, old: &Value, new: &Value, sink: &mut Sink<'_>) {
             ("inputSchema", Some(l), Some(r)) => schema(Side::Input, &child, l, r, sink),
             ("outputSchema", Some(l), Some(r)) => schema(Side::Output, &child, l, r, sink),
             ("arguments", Some(l), Some(r)) => prompt_arguments(&child, l, r, sink),
+            ("files", Some(l), Some(r)) => skill_files(&child, l, r, sink),
             _ => sink.push(Class::Breaking, &child, "field changed"),
         }
     }
@@ -282,6 +283,26 @@ fn prompt_arguments(path: &str, old: &Value, new: &Value, sink: &mut Sink<'_>) {
             }
             (None, _) => sink.push(Class::Addition, &child, "optional argument added"),
             (Some(left), Some(right)) => argument(&child, left, right, sink),
+        }
+    }
+}
+
+/// Fichiers d'une skill (05 §9.5) : un changement de texte est un correctif **par règle** (le
+/// verrou ne garde que l'empreinte et la taille, il ne juge pas le sens ; la relecture de la PR le
+/// fait) ; un fichier retiré est une rupture, un fichier ajouté un ajout.
+fn skill_files(path: &str, old: &Value, new: &Value, sink: &mut Sink<'_>) {
+    let empty = Map::new();
+    let (before, after) = (old.as_object().unwrap_or(&empty), new.as_object().unwrap_or(&empty));
+    for key in before.keys().chain(after.keys()).collect::<BTreeSet<_>>() {
+        let (left, right) = (before.get(key), after.get(key));
+        if left == right {
+            continue;
+        }
+        let child = format!("{path}/{}", escape_token(key));
+        match (left, right) {
+            (Some(_), None) => sink.push(Class::Breaking, &child, "skill file removed"),
+            (None, Some(_)) => sink.push(Class::Addition, &child, "skill file added"),
+            _ => sink.push(Class::Fix, &child, "skill text changed"),
         }
     }
 }
@@ -552,7 +573,7 @@ pub(crate) fn check_version_jump(
 mod tests {
     use super::*;
     use crate::lock_descriptors::{
-        fixtures::{capture, surface, tool},
+        fixtures::{VERSIONS, capture, skill, surface, tool},
         lock::build,
         surface::Surface,
     };
@@ -975,6 +996,114 @@ mod tests {
         assert_eq!(
             classify(&lock, &other).iter().map(|c| c.class).collect::<Vec<_>>(),
             [Fix, Breaking]
+        );
+    }
+
+    /// Verrou du serveur à deux outils qui sert les skills `names`, modifiées par `patch`.
+    fn lock_with_skills(names: &[&str], patch: impl FnOnce(&mut Surface)) -> Value {
+        let tools = [tool("fr_search"), tool("fr_coverage")];
+        let mut modern = capture("discover 2026-07-28", &tools);
+        modern.supported_versions = Some(VERSIONS.map(str::to_owned).to_vec());
+        modern.skills = names.iter().map(|name| skill(name)).collect();
+        let mut surface = Surface::from_captures(&[modern]).unwrap();
+        patch(&mut surface);
+        build(&surface).unwrap()
+    }
+
+    #[test]
+    fn skills_are_a_family_of_the_lock_diff() {
+        use Class::{Addition, Breaking, Fix};
+        let classes = |old: &Value, new: &Value| {
+            classify(old, new).into_iter().map(|c| (c.class, c.path)).collect::<Vec<_>>()
+        };
+        let base = lock_with_skills(&["a", "b"], |_| {});
+        assert_eq!(classify(&base, &base), Vec::new());
+
+        // Un verrou sans section `skills` (1.6.2) face au même serveur avec ses skills : ajouts.
+        let old = build(&surface()).unwrap();
+        let added = classify(&old, &lock_with_skills(&["a"], |_| {}));
+        assert_eq!(overall(&added), Some(Addition));
+        assert_eq!(
+            added.iter().map(|c| (c.class, c.path.as_str())).collect::<Vec<_>>(),
+            [(Addition, "/skills/a")]
+        );
+        // Ajout d'une skill : mineure.
+        let more = lock_with_skills(&["a", "b", "c"], |_| {});
+        assert_eq!(classes(&base, &more), [(Addition, "/skills/c".to_owned())]);
+        // Retrait : rupture.
+        assert_eq!(classes(&more, &base), [(Breaking, "/skills/c".to_owned())]);
+        // Renommage : un retrait et un ajout, donc une rupture.
+        let renamed = lock_with_skills(&["a", "z"], |_| {});
+        let changes = classify(&base, &renamed);
+        assert_eq!(overall(&changes), Some(Breaking));
+        assert_eq!(
+            changes.iter().map(|c| (c.class, c.path.as_str())).collect::<Vec<_>>(),
+            [(Breaking, "/skills/b"), (Addition, "/skills/z")]
+        );
+        // Texte ou description : correctif, par règle.
+        let text = lock_with_skills(&["a", "b"], |s| {
+            let file = &mut s.skills.get_mut("a").unwrap()["files"]["SKILL.md"];
+            file["sha256"] = json!("0".repeat(64));
+            file["size"] = json!(9);
+        });
+        assert_eq!(classes(&base, &text), [(Fix, "/skills/a/files/SKILL.md".to_owned())]);
+        let reworded = lock_with_skills(&["a", "b"], |s| {
+            s.skills.get_mut("a").unwrap()["description"] = json!("Reworded.");
+        });
+        assert_eq!(classes(&base, &reworded), [(Fix, "/skills/a/description".to_owned())]);
+        // Un fichier retiré ou ajouté dans le manifeste, un autre inchangé.
+        let with_extra = lock_with_skills(&["a", "b"], |s| {
+            let files = s.skills.get_mut("a").unwrap()["files"].as_object_mut().unwrap();
+            files.insert("notes.md".into(), json!({"sha256": "1".repeat(64), "size": 1}));
+        });
+        assert_eq!(
+            classes(&base, &with_extra),
+            [(Addition, "/skills/a/files/notes.md".to_owned())]
+        );
+        assert_eq!(
+            classes(&with_extra, &base),
+            [(Breaking, "/skills/a/files/notes.md".to_owned())]
+        );
+        // Un fichier inchangé à côté d'un fichier modifié n'est pas signalé.
+        let both = lock_with_skills(&["a", "b"], |s| {
+            let files = s.skills.get_mut("a").unwrap()["files"].as_object_mut().unwrap();
+            files.insert("notes.md".into(), json!({"sha256": "2".repeat(64), "size": 1}));
+        });
+        assert_eq!(classes(&with_extra, &both), [(Fix, "/skills/a/files/notes.md".to_owned())]);
+        // L'URI ou le nom change sans changer de clé : champ changé, donc rupture.
+        let moved = lock_with_skills(&["a", "b"], |s| {
+            s.skills.get_mut("a").unwrap()["uri"] = json!("skill://x/a/SKILL.md");
+        });
+        assert_eq!(classes(&base, &moved), [(Breaking, "/skills/a/uri".to_owned())]);
+        let no_files = lock_with_skills(&["a", "b"], |s| {
+            s.skills.get_mut("a").unwrap().as_object_mut().unwrap().remove("files");
+        });
+        assert_eq!(classes(&base, &no_files), [(Breaking, "/skills/a/files".to_owned())]);
+        // L'extension déclarée est une nouvelle capacité : un ajout.
+        let declared = lock_with_skills(&["a", "b"], |s| {
+            s.capabilities =
+                json!({"tools": {}, "extensions": {"io.modelcontextprotocol/skills": {}}});
+        });
+        assert_eq!(classes(&base, &declared), [(Addition, "/capabilities/extensions".to_owned())]);
+    }
+
+    #[test]
+    fn the_check_report_lists_the_skills_added_removed_and_changed() {
+        let base = lock_with_skills(&["a", "b"], |_| {});
+        let edited = lock_with_skills(&["a", "c"], |_| {});
+        assert_eq!(
+            report(&base, &edited),
+            ["skills added: c", "skills removed: b", "other fields changed: /surface_sha256"]
+        );
+        let reworded = lock_with_skills(&["a", "b"], |s| {
+            s.skills.get_mut("a").unwrap()["description"] = json!("Reworded.");
+        });
+        assert_eq!(
+            report(&base, &reworded),
+            [
+                "skills changed: a (/descriptor/description, /sha256)",
+                "other fields changed: /surface_sha256"
+            ]
         );
     }
 
