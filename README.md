@@ -32,14 +32,15 @@ Ce qu'il fait en plus de chercher et de lire un texte :
 2. [Avant d'installer : une application PISTE](#avant-dinstaller--une-application-piste)
 3. [Installation par canal](#installation-par-canal)
 4. [Configuration des clients](#configuration-des-clients)
-5. [Variables d'environnement](#variables-denvironnement)
-6. [Mode hors ligne (index local DILA)](#mode-hors-ligne-index-local-dila)
-7. [Hôtes contactés](#hôtes-contactés)
-8. [Attribution, licence des données et non-affiliation](#attribution-licence-des-données-et-non-affiliation)
-9. [Migrer depuis fr-eli-mcp](#migrer-depuis-fr-eli-mcp)
-10. [Confidentialité et sécurité](#confidentialité-et-sécurité)
-11. [Ce qui n'est pas encore vérifié](#ce-qui-nest-pas-encore-vérifié)
-12. [Développer et contribuer](#développer-et-contribuer)
+5. [Skills : un plugin pour Claude Code](#skills--un-plugin-pour-claude-code)
+6. [Variables d'environnement](#variables-denvironnement)
+7. [Mode hors ligne (index local DILA)](#mode-hors-ligne-index-local-dila)
+8. [Hôtes contactés](#hôtes-contactés)
+9. [Attribution, licence des données et non-affiliation](#attribution-licence-des-données-et-non-affiliation)
+10. [Migrer depuis fr-eli-mcp](#migrer-depuis-fr-eli-mcp)
+11. [Confidentialité et sécurité](#confidentialité-et-sécurité)
+12. [Ce qui n'est pas encore vérifié](#ce-qui-nest-pas-encore-vérifié)
+13. [Développer et contribuer](#développer-et-contribuer)
 
 ## Ce que fait le serveur
 
@@ -355,6 +356,55 @@ Le client pose les variables sur le processus `docker`, qui les transmet au cont
 
 Les adresses de production (`oauth.piste.gouv.fr`, `api.piste.gouv.fr`) ont été exercées à la main par le mainteneur à partir du 2026-11-02 (test de bout en bout de la 1.1.0, voir le [CHANGELOG](CHANGELOG.md)). La CI ne les appelle jamais : ses tests live ne jouent que le bac à sable.
 
+## Skills : un plugin pour Claude Code
+
+Le dépôt contient un plugin Claude Code nommé `legifrance`. Il ne contient que des **skills**, c'est-à-dire des méthodes de lecture écrites en français : vérifier une règle de droit, lire le droit à une date, vérifier des citations, lire la jurisprudence, lire la doctrine fiscale, trouver ses droits et démarches. Chaque skill dit au modèle quels outils du serveur appeler, dans quel ordre, et quand lire le texte entier avant de citer. Elle ne contient aucun chiffre de loi, aucune donnée personnelle et aucun script.
+
+Le plugin ne déclare pas le serveur et ne contient aucun identifiant : **installez d'abord le serveur** et son application PISTE (voir [Installation par canal](#installation-par-canal) et [Claude Code](#claude-code)). Les skills supposent un binaire **1.6.2 ou plus** : elles citent les dix-neuf outils de cette version, dont ceux du BOFiP, de Service-Public et de Judilibre.
+
+### Installer le plugin
+
+Dans le shell :
+
+```sh
+claude plugin marketplace add muchiny/mcp-legifrance
+claude plugin install legifrance@mcp-legifrance
+```
+
+Dans une session Claude Code :
+
+```text
+/plugin marketplace add muchiny/mcp-legifrance
+/plugin install legifrance@mcp-legifrance
+```
+
+En session, la seconde commande n'installe pas tout de suite : elle ouvre le panneau `/plugin` sur le plugin, où vous choisissez la portée (pour vous, pour le dépôt, ou pour vous dans ce dépôt seulement). Dans le shell, la portée par défaut est la vôtre, tous projets confondus (`--scope project` ou `--scope local` pour changer). Les skills du plugin s'appellent `/legifrance:<skill>`. `claude plugin details legifrance` les liste.
+
+Sans `#ref`, le marketplace suit la branche par défaut du dépôt : vous recevez les skills de `main`, qui peuvent être en avance sur le binaire que vous avez installé. Une fois qu'une release contiendra le plugin, `/plugin marketplace add muchiny/mcp-legifrance#v<version>` épinglera les skills sur cette release. Un marketplace déjà ajouté sans `#ref` porte le même nom, `mcp-legifrance`, et Claude Code n'en garde qu'un par nom : retirez-le d'abord (`claude plugin marketplace remove mcp-legifrance`, qui désinstalle aussi le plugin), puis ajoutez la release et réinstallez le plugin. La release 1.6.2 ne contient pas le plugin : n'épinglez pas `#v1.6.2`.
+
+### Mettre à jour
+
+Les mises à jour ne sont pas automatiques pour un marketplace tiers comme celui-ci. À la main :
+
+```sh
+claude plugin marketplace update mcp-legifrance
+claude plugin update legifrance@mcp-legifrance
+```
+
+La version du plugin suit celle du binaire (`plugin.json`, relevée à chaque version publiée) : tant qu'elle ne change pas, Claude Code garde la copie installée.
+
+### Où le plugin sert
+
+Le plugin sert partout où Claude Code charge les plugins déjà installés : `claude -p` (installez-le avant, dans le shell), l'Agent SDK (par l'option `plugins` du SDK), les sessions cloud si le plugin est ajouté à votre compte claude.ai ou activé au niveau du projet, et les comptes Team ou Enterprise (dans les limites de la politique de plugins de l'organisation). Dans GitHub Actions, ce n'est pas vérifié.
+
+### Un seul jeu de skills
+
+La version 1.6.2 du serveur ne sert aucune skill : le plugin est le seul jeu. Si une version ultérieure du serveur en sert, un client qui les lit pourrait voir deux jeux. Gardez-en un seul. Pour couper celui d'un serveur, Claude Code accepte la règle de refus `Skill(mcp__<serveur>__*)`, où `<serveur>` est le nom du serveur côté client (`legifrance` ici).
+
+### Autres clients
+
+Un autre client que Claude Code ne lit pas ce plugin : les fichiers `plugin/skills/<nom>/SKILL.md` sont du texte ordinaire, qu'un client qui sait charger des skills peut lire.
+
 ## Variables d'environnement
 
 La configuration vient **uniquement** de l'environnement (aucun fichier, aucune configuration distante). Elle est lue une fois au démarrage : après toute modification, redémarrez le serveur. Une variable vide ou blanche compte comme absente.
@@ -543,6 +593,7 @@ Le projet note ses incertitudes plutôt que de les taire. Pour la 1.6.2 :
 - La **production** PISTE n'est exercée qu'à la main par le mainteneur (test de bout en bout de la 1.1.0, le 2026-11-02) : la CI ne joue que le bac à sable, et seulement une partie des tests live chaque semaine.
 - La syntaxe de configuration de chaque client est tirée de sa documentation ; elle n'a pas été éprouvée sur une installation réelle (priorité : Claude Code et VS Code). Les formats de Cursor et l'emplacement des fichiers de Claude Desktop sont à confirmer.
 - Le bundle MCPB n'a pas encore été essayé dans Claude Desktop sous macOS et Windows.
+- **Plugin de skills** : l'installation par `claude plugin marketplace add` n'a été relue que contre la documentation de Claude Code ; la bonne skill se déclenche-t-elle sur des demandes ordinaires sans se déclencher partout ? Ce n'est pas vérifié (V-247, `docs/plan/09-risques-et-questions.md`).
 - `cargo install --git` n'a pas encore été essayé sous macOS et Windows.
 - Le chemin par défaut du journal d'audit sous Windows, ses permissions, la prise en compte d'un proxy et le comportement de VS Code face à `openWorldHint` ne sont pas mesurés.
 - Le bac à sable PISTE renvoie parfois d'autres données que la production.

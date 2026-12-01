@@ -14,3 +14,7 @@ docs/plan/annexes/donnees/** -text
 # Licences tierces générées par cargo-about : un texte de licence contient des CRLF, que la régénération
 # (cargo about generate about.hbs) reproduit à l'octet près.
 THIRD_PARTY_LICENSES.md -text
+# Texte des skills (plugin/skills/) : cité par empreinte et servi à l'octet (ADR-0037, 07 T-MK-11).
+# Aucune conversion de fin de ligne, comme pour les fixtures : le job `test` tourne aussi sur
+# windows-2022, et un CRLF changerait l'empreinte. Le test de dérive refuse tout `\r` dans un SKILL.md.
+plugin/skills/** -text

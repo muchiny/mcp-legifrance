@@ -114,6 +114,18 @@ Chaque nom de la liste doit être soit lu par `lf-app`, soit une variable hérit
 tableau de migration, soit un nom de variable d'un autre outil cité tel quel
 (`HTTPS_PROXY`). Le nom du fichier des licences tierces ne s'écrit jamais dans le README.
 
+## Modifier une skill
+
+Les skills du plugin Claude Code vivent dans `plugin/skills/<nom>/SKILL.md` (ADR-0037, jalon MK de `docs/plan/07-feuille-de-route.md` §2.14). Le texte d'une skill est une instruction donnée au modèle : il se relit comme du code.
+
+- **Une seule copie.** Le plugin, le test de dérive et, à partir de la PR 2 du jalon, le serveur lisent ces mêmes fichiers. Ne copiez jamais une skill ailleurs.
+- **Forme.** Frontmatter `name` (égal au nom du dossier) et `description` seulement. Moins de 150 lignes. Ni `!`, ni `@`, ni script, ni `allowed-tools`, ni fin de ligne CRLF (`plugin/skills/**` est en `-text` dans `.gitattributes` : n'y convertissez rien).
+- **Contenu.** De la méthode seulement : aucun chiffre de loi (taux, montant, durée), aucune donnée personnelle, aucun domaine privé, aucune phrase à la première personne. Chaque nom d'outil, de paramètre, de valeur d'énumération et de champ de sortie cité doit exister dans `tests/tools.lock.json` ; les règles du serveur sont reprises à l'identique de ses instructions.
+- **Test de dérive.** `lf-adapter-mcp` (`skills.rs`) lit les fichiers et échoue sur un nom d'outil inconnu, un jeton hors du verrou, un frontmatter invalide, une taille hors plafond ou une forme interdite. Lancez-le avant la PR (`cargo nextest run -p lf-adapter-mcp skills`, un seul `cargo` à la fois sur WSL).
+- **Version du plugin.** `plugin/.claude-plugin/plugin.json` porte la `version` du workspace (`Cargo.toml`), et elle seule : jamais dans `.claude-plugin/marketplace.json`. Elle se relève à chaque PR de version. Tant qu'elle ne change pas, Claude Code garde la copie installée chez les utilisateurs : une skill corrigée n'atteint personne avant la version suivante.
+- **Verrou.** À partir de la PR 2 du jalon, le serveur verrouille chaque skill par `sha256` dans `tests/tools.lock.json` : tout changement de texte ou de description passe par `cargo xtask lock-descriptors --update`, un diff relu et la rubrique « Tool surface » du CHANGELOG. Avant la PR 2, le verrou ne les connaît pas.
+- **Validation.** `claude plugin validate .` à la racine (marketplace), puis `claude plugin validate ./plugin`. Les deux doivent finir sur « Validation passed ».
+
 ## Sur WSL
 
 `/tmp` est un tmpfs en RAM. Ne lancer `cargo mutants` que par `make mutants`

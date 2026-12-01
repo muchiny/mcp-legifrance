@@ -1,0 +1,15 @@
+{
+  "name": "mcp-legifrance",
+  "description": "Skills pour le serveur MCP mcp-legifrance (droit français, lecture seule).",
+  "owner": {
+    "name": "muchiny",
+    "url": "https://github.com/muchiny"
+  },
+  "plugins": [
+    {
+      "name": "legifrance",
+      "source": "./plugin",
+      "description": "Six méthodes de lecture du droit français pour le serveur MCP mcp-legifrance. Le plugin ne contient que des skills : le serveur s'installe à part."
+    }
+  ]
+}

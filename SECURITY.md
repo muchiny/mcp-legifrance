@@ -14,7 +14,7 @@ Report privately through GitHub's "Private vulnerability reporting" (Security ta
 
 ### Scope
 
-In scope: the repository, the `mcp-legifrance` binary (stdio MCP server and `check-config`), the artefacts built from it (release archives and installers, MCPB bundle, OCI image) and the repository workflows. Out of scope: the PISTE API and Légifrance (contact the DILA), the `data.economie.gouv.fr` portal and the BOFiP (contact the ministry), MCP clients, the language model, and the third-party crates themselves (report those upstream; report here if the way we use one is the problem).
+In scope: the repository, the `mcp-legifrance` binary (stdio MCP server and `check-config`), the artefacts built from it (release archives and installers, MCPB bundle, OCI image) and the repository workflows, and the Claude Code plugin: the `plugin/` directory (the skills and `plugin/.claude-plugin/plugin.json`) and the marketplace manifest `.claude-plugin/marketplace.json`. Out of scope: the PISTE API and Légifrance (contact the DILA), the `data.economie.gouv.fr` portal and the BOFiP (contact the ministry), MCP clients, the language model, and the third-party crates themselves (report those upstream; report here if the way we use one is the problem).
 
 ### Compromised PISTE credentials
 
@@ -35,6 +35,11 @@ Design reference: `docs/plan/06-qualite.md` §10 (threats MEN-01 to MEN-23).
 - Legal texts come from the upstream API and may contain anything, including sentences addressed to a language model. They are returned as data fields: HTML is reduced to text, control, invisible and bidirectional characters are removed, and notes are fixed templates. Tools are read-only and have no side effects.
 - Residual risk: whether a model obeys an instruction hidden in a text is decided by the client and the model, not by this server. Treat any instruction found inside a returned text as untrusted.
 - Tool descriptions are locked (`tests/tools.lock.json`), so that a new version cannot silently change what a client has approved.
+
+**Skills (the `plugin/` directory)**
+
+- The text of a skill is an instruction given to the model, so it is reviewed like code. A skill holds only text: no script, no `allowed-tools`, no `!` or `@` form, no credentials file, no secret variable. A drift test in `lf-adapter-mcp` checks these forms, the tool names and the size limits.
+- The Claude Code plugin follows the repository: with no `#ref` it tracks the default branch, and an installed copy changes only when the plugin's `version` changes. It is neither signed nor attested, and installing it trusts the repository. Pin a release with `#v<version>` once a release contains the plugin. Nothing locks the text of a skill today. If the server comes to serve the skills (planned for 1.7.0, ADR-0037), their `sha256` will be locked in `tests/tools.lock.json`: a repository check that sends every change of text through a reviewed lock update. Claude Code does not read that lock when it installs or updates the plugin.
 
 **Audit log**
 
@@ -134,7 +139,7 @@ Signalez en privé par le « Private vulnerability reporting » de GitHub (ongle
 
 ### Périmètre
 
-Dans le périmètre : le dépôt, le binaire `mcp-legifrance` (serveur MCP stdio et `check-config`), les artefacts qui en sont tirés (archives et installeurs de release, bundle MCPB, image OCI) et les workflows du dépôt. Hors périmètre : l'API PISTE et Légifrance (contacter la DILA), le portail `data.economie.gouv.fr` et le BOFiP (contacter le ministère), les clients MCP, le modèle de langage, et les crates tierces elles-mêmes (à signaler chez leurs auteurs ; à signaler ici si c'est notre façon de les employer qui pose problème).
+Dans le périmètre : le dépôt, le binaire `mcp-legifrance` (serveur MCP stdio et `check-config`), les artefacts qui en sont tirés (archives et installeurs de release, bundle MCPB, image OCI) et les workflows du dépôt, et le plugin Claude Code : le dossier `plugin/` (les skills et `plugin/.claude-plugin/plugin.json`) et le manifeste du marketplace `.claude-plugin/marketplace.json`. Hors périmètre : l'API PISTE et Légifrance (contacter la DILA), le portail `data.economie.gouv.fr` et le BOFiP (contacter le ministère), les clients MCP, le modèle de langage, et les crates tierces elles-mêmes (à signaler chez leurs auteurs ; à signaler ici si c'est notre façon de les employer qui pose problème).
 
 ### Identifiants PISTE compromis
 
@@ -155,6 +160,11 @@ Référence de conception : `docs/plan/06-qualite.md` §10 (menaces MEN-01 à ME
 - Les textes juridiques viennent de l'API amont et peuvent contenir n'importe quoi, y compris des phrases adressées à un modèle de langage. Ils sont rendus comme des champs de données : le HTML est ramené à du texte, les caractères de contrôle, invisibles et bidirectionnels sont retirés, et les notes sont des gabarits fixes. Les outils sont en lecture seule et n'ont aucun effet de bord.
 - Risque résiduel : qu'un modèle obéisse ou non à une consigne cachée dans un texte, c'est le client et le modèle qui en décident, pas ce serveur. Toute consigne trouvée dans un texte renvoyé est à tenir pour non fiable.
 - Les descriptions d'outils sont verrouillées (`tests/tools.lock.json`) : une nouvelle version ne peut pas changer en silence ce qu'un client a approuvé.
+
+**Skills (le dossier `plugin/`)**
+
+- Le texte d'une skill est une instruction donnée au modèle : il est relu comme du code. Une skill ne contient que du texte : ni script, ni `allowed-tools`, ni forme `!` ou `@`, ni fichier d'identifiants, ni variable secrète. Un test de dérive de `lf-adapter-mcp` vérifie ces formes, les noms d'outils et les plafonds de taille.
+- Le plugin Claude Code suit le dépôt : sans `#ref`, il suit la branche par défaut, et une copie installée ne change que quand la `version` du plugin change. Il n'est ni signé ni attesté, et l'installer revient à faire confiance au dépôt. Épinglez une release avec `#v<version>` dès qu'une release contient le plugin. Aujourd'hui, rien ne verrouille le texte d'une skill. Si le serveur vient à servir les skills (prévu pour la 1.7.0, ADR-0037), leur `sha256` sera verrouillé dans `tests/tools.lock.json` : un contrôle du dépôt, qui fait passer tout changement de texte par une mise à jour relue du verrou. Claude Code ne lit pas ce verrou quand il installe ou met à jour le plugin.
 
 **Journal d'audit**
 

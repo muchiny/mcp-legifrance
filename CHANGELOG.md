@@ -15,7 +15,18 @@ Rubriques (`docs/plan/06-qualite.md` §13.3) : `Added`, `Changed`, `Deprecated`,
 
 ## [Unreleased]
 
-Rien depuis `1.6.2`.
+Jalon MK (ADR-0037, AM-105) : des skills de base pour Claude Code, livrées par un plugin. Le binaire ne change pas.
+
+### Added
+
+- Un plugin Claude Code nommé `legifrance` (`plugin/`), qui ne contient que des skills : six méthodes de lecture du droit français pour les outils du serveur. Il ne déclare pas le serveur (aucun `.mcp.json`) et ne porte aucun identifiant. Sa `version` est celle du workspace, dans `plugin/.claude-plugin/plugin.json` seulement.
+- Un marketplace Claude Code nommé `mcp-legifrance` (`.claude-plugin/marketplace.json`), avec une entrée `legifrance` de source `./plugin`. Installation : `claude plugin marketplace add muchiny/mcp-legifrance`, puis `claude plugin install legifrance@mcp-legifrance`. Le README décrit l'installation, la mise à jour à la main et le choix d'un seul jeu de skills.
+- Règle `-text` de `.gitattributes` pour `plugin/skills/**` : le texte d'une skill est cité par empreinte, aucune conversion de fin de ligne.
+- Un test de dérive des skills (`crates/lf-adapter-mcp/src/skills.rs`, sous `#[cfg(test)]`) : noms d'outils et jetons du verrou, frontmatter, tailles, formes interdites, mots de secret, bloc « Règles communes » identique et porteur de l'attribution du serveur, version du plugin égale à celle du crate, et un plugin qui ne contient que des skills (aucun hook, moniteur, `bin/`, `.mcp.json` ni autre composant).
+
+### Documentation
+
+- README : section « Skills : un plugin pour Claude Code » (installation, mise à jour à la main, épinglage par `#v<version>`, un seul jeu de skills, autres clients) et une limite non vérifiée (V-247). `SECURITY.md` (anglais et français) : le plugin entre dans le périmètre ; puce « Skills » du modèle de menace (texte relu comme du code, plugin ni signé ni attesté). `CONTRIBUTING.md` : section « Modifier une skill ». `docs/plan/06-qualite.md` : D-43 cite les tests de dérive des skills.
 
 ## [1.6.2] - 2026-11-29
 
