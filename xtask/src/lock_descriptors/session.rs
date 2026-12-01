@@ -6,7 +6,7 @@
 
 use serde_json::{Value, json};
 
-use super::surface::Capture;
+use super::surface::{Capture, SKILLS_EXTENSION};
 
 /// Version de l'ère moderne (`server/discover`, `_meta` sur chaque requête).
 pub(crate) const MODERN_VERSION: &str = "2026-07-28";
@@ -197,6 +197,11 @@ fn play(transport: &mut dyn Transport, kind: SessionKind) -> Result<Capture, Str
     let capabilities = opening.get("capabilities").cloned().ok_or("`capabilities` is missing")?;
     let base = if modern { modern_params(json!({})) } else { json!({}) };
     let declared = |name: &str| capabilities.get(name).is_some();
+    // Les skills ne sont pas une capacité de premier niveau : l'extension se déclare sous
+    // `extensions` (SEP-2640), et un client ne les demande qu'après l'avoir lue (05 §8.6).
+    let skills_declared = capabilities
+        .get("extensions")
+        .is_some_and(|extensions| extensions.get(SKILLS_EXTENSION).is_some());
     let tools = client.list("tools/list", "tools", &base)?;
     let prompts = if declared("prompts") {
         client.list("prompts/list", "prompts", &base)?
@@ -211,6 +216,8 @@ fn play(transport: &mut dyn Transport, kind: SessionKind) -> Result<Capture, Str
     } else {
         (Vec::new(), Vec::new())
     };
+    let skills =
+        if skills_declared { client.list("skills/list", "skills", &base)? } else { Vec::new() };
     Ok(Capture {
         label: kind.label(),
         server_name,
@@ -222,13 +229,16 @@ fn play(transport: &mut dyn Transport, kind: SessionKind) -> Result<Capture, Str
         prompts,
         resources,
         resource_templates,
+        skills,
     })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::lock_descriptors::fixtures::{FakeServer, VERSION, VERSIONS, tool};
+    use crate::lock_descriptors::fixtures::{
+        FakeServer, VERSION, VERSIONS, skill, skills_capabilities, tool,
+    };
     use pretty_assertions::assert_eq;
     use std::collections::VecDeque;
 
@@ -566,6 +576,59 @@ mod tests {
                 format!("discover 2026-07-28: {method}: the server closed its output")
             );
         }
+    }
+
+    #[test]
+    fn the_skills_are_listed_only_when_the_extension_is_declared() {
+        for kind in [SessionKind::Modern, SessionKind::Legacy("2025-11-25")] {
+            let mut declared = server();
+            declared.capabilities = skills_capabilities();
+            declared.skills = vec![skill("a"), skill("b"), skill("c")];
+            declared.page = 2;
+            let mut link = Loopback::new(declared);
+            let capture = run_session(&mut link, kind).unwrap();
+            let methods = link.methods();
+            assert_eq!(methods.iter().filter(|method| **method == "skills/list").count(), 2);
+            assert_eq!(
+                capture.skills.iter().map(|s| s["frontmatter"]["name"].clone()).collect::<Vec<_>>(),
+                ["a", "b", "c"]
+            );
+            assert_eq!(capture.capabilities, skills_capabilities());
+            // Sans l'extension (ou avec d'autres), `skills/list` n'est jamais demandé.
+            for capabilities in [
+                json!({"tools": {}}),
+                json!({"tools": {}, "extensions": {}}),
+                json!({"tools": {}, "extensions": {"io.example/other": {}}}),
+                // Un `skills` de premier niveau n'est pas l'extension.
+                json!({"tools": {}, "skills": {}}),
+            ] {
+                let mut other = server();
+                other.capabilities = capabilities;
+                other.skills = vec![skill("a")];
+                let mut link = Loopback::new(other);
+                let capture = run_session(&mut link, kind).unwrap();
+                assert!(!link.methods().contains(&"skills/list"));
+                assert_eq!(capture.skills, Vec::<Value>::new());
+            }
+        }
+    }
+
+    #[test]
+    fn a_skills_list_that_fails_names_its_method() {
+        let info = json!({"name": "mcp-legifrance", "version": "0.1.0"});
+        let opening = answer(
+            1,
+            json!({
+                "supportedVersions": ["2026-07-28"],
+                "capabilities": skills_capabilities(),
+                "_meta": {SERVER_INFO_META: info},
+            }),
+        );
+        let mut script = Scripted::replying(vec![opening, answer(2, json!({"tools": []}))]);
+        assert_eq!(
+            run_session(&mut script, SessionKind::Modern).unwrap_err(),
+            "discover 2026-07-28: skills/list: the server closed its output"
+        );
     }
 
     #[test]

@@ -1,6 +1,6 @@
 //! Le binaire `mcp-legifrance` réel sur stdio, deux ères (T-M4-08, 06 §2.7 et §6.1).
 //!
-//! - Les 22 transcriptions JSON-RPC de `lf-adapter-mcp` (`tests/jsonrpc/`) sont rejouées sur le
+//! - Les 24 transcriptions JSON-RPC de `lf-adapter-mcp` (`tests/jsonrpc/`) sont rejouées sur le
 //!   processus par [`common::replay_on_child`], dont `eof_with_open_listen`, qui ne l'est que
 //!   sur le binaire (V-35). Lèvent V-30 (aucun message inattendu ne fait quitter le processus :
 //!   `garbage_and_batch`, `premature_notification`, `modern_removed_methods`, suivies d'un
@@ -57,12 +57,14 @@ mod transcripts {
         interleaved_two_conversations,
         legacy_2025_06_18,
         legacy_2025_11_25,
+        legacy_skills,
         legacy_then_modern,
         modern_discover,
         modern_envelope_legacy_version,
         modern_listen,
         modern_meta_incomplete,
         modern_removed_methods,
+        modern_skills,
         modern_tools_call,
         modern_tools_list,
         modern_unsupported_version,
@@ -72,7 +74,7 @@ mod transcripts {
         unknown_method_lifecycle,
     );
 
-    /// La liste minimale de 06 §6.1 est complète : 22 transcriptions, toutes rejouées sur le
+    /// La liste minimale de 06 §6.1 est complète : 24 transcriptions, toutes rejouées sur le
     /// binaire, et aucun fichier de `tests/jsonrpc/` n'est laissé de côté.
     #[test]
     fn every_transcript_file_is_replayed_on_the_binary() {
@@ -81,14 +83,14 @@ mod transcripts {
             .iter()
             .map(|transcript| transcript.name().to_owned())
             .collect();
-        assert_eq!(on_disk.len(), 22, "{on_disk:?}");
+        assert_eq!(on_disk.len(), 24, "{on_disk:?}");
         let mut replayed: Vec<&str> = REPLAYED.to_vec();
         replayed.sort_unstable();
         assert_eq!(replayed, on_disk, "a transcript is missing from replay_every_transcript!");
     }
 }
 
-/// Le rejeu sur le binaire doit refuser ce qui s'écarte de la transcription : sinon les 22 verts
+/// Le rejeu sur le binaire doit refuser ce qui s'écarte de la transcription : sinon les 24 verts
 /// ci-dessus ne prouveraient rien.
 #[cfg(test)]
 mod harness {

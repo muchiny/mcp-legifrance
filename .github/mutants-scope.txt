@@ -132,3 +132,4 @@ crates/lf-adapter-mcp/src/views/search_judilibre.rs
 crates/lf-adapter-mcp/src/views/get_judilibre.rs
 crates/lf-adapter-mcp/src/tools/search_judilibre.rs
 crates/lf-adapter-mcp/src/tools/get_judilibre.rs
+crates/lf-adapter-mcp/src/skills.rs

@@ -12,6 +12,7 @@ use serde_json::{Value, json};
 
 use super::{
     process::Launch,
+    sha256,
     surface::{Capture, SERVER_NAME, Surface},
 };
 
@@ -64,7 +65,30 @@ pub(crate) fn capture(label: &str, tools: &[Value]) -> Capture {
         prompts: Vec::new(),
         resources: Vec::new(),
         resource_templates: Vec::new(),
+        skills: Vec::new(),
     }
+}
+
+/// Texte servi pour la skill `name` : les octets que le manifeste empreint.
+pub(crate) fn skill_text(name: &str) -> String {
+    format!("---\nname: {name}\ndescription: Use {name}.\n---\n\nSynthetic skill.\n")
+}
+
+/// Entrée de `skills/list` pour la skill `name` (SEP-2640) : une seule ressource, `SKILL.md`.
+pub(crate) fn skill(name: &str) -> Value {
+    let uri = format!("skill://{name}/SKILL.md");
+    let text = skill_text(name);
+    let digest = sha256::hex(&sha256::sha256(text.as_bytes()));
+    json!({
+        "uri": uri,
+        "frontmatter": {"name": name, "description": format!("Use {name}.")},
+        "resources": [{"uri": uri, "digest": format!("sha256:{digest}"), "size": text.len()}],
+    })
+}
+
+/// Déclaration de l'extension des skills, comme le serveur la fait aux deux ères.
+pub(crate) fn skills_capabilities() -> Value {
+    json!({"tools": {}, "extensions": {"io.modelcontextprotocol/skills": {}}})
 }
 
 /// Surface de deux outils, ères identiques.
@@ -83,6 +107,7 @@ pub(crate) struct FakeServer {
     pub prompts: Vec<Value>,
     pub resources: Vec<Value>,
     pub templates: Vec<Value>,
+    pub skills: Vec<Value>,
     pub capabilities: Value,
     pub version: String,
     /// Éléments par page de liste (0 : une seule page).
@@ -96,6 +121,7 @@ impl FakeServer {
             prompts: Vec::new(),
             resources: Vec::new(),
             templates: Vec::new(),
+            skills: Vec::new(),
             capabilities: json!({"tools": {}}),
             version: VERSION.to_owned(),
             page: 0,
@@ -155,6 +181,7 @@ impl FakeServer {
             "resources/templates/list" => {
                 self.list(&self.templates, "resourceTemplates", params, modern)
             }
+            "skills/list" => self.list(&self.skills, "skills", params, modern),
             other => {
                 let error =
                     json!({"code": -32601, "message": format!("method not found: {other}")});

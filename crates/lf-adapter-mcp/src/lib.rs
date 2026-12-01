@@ -4,9 +4,9 @@
 //! d'outils (V1 à V3) complètent :
 //!
 //! - [`LegifranceServer`] est le serveur : il additionne les routeurs des 13 outils (`tools`),
-//!   sert les resources, les prompts et les complétions (`resources`, `prompts`, `completions`,
-//!   vides jusqu'à M7) ; les paramètres (`params`) et les vues (`views`) des outils sont décrits
-//!   par `schemars` ;
+//!   sert les resources, les prompts, les complétions et les skills (`resources`, `prompts`,
+//!   `completions`, `skills`) ; les paramètres (`params`) et les vues (`views`) des outils
+//!   sont décrits par `schemars` ;
 //! - [`serve_stdio`] sert un serveur MCP sur stdin et stdout, derrière un filtre de cycle de vie
 //!   (`lifecycle`) qui écarte les messages reçus avant toute ère, et se termine avec le code 0
 //!   à l'EOF en moins d'une seconde ([`ServeOutcome`], [`ServeError`]) ;
@@ -35,7 +35,6 @@ mod prompts;
 mod resources;
 mod schema;
 mod server;
-#[cfg(test)]
 mod skills;
 mod stdio;
 mod text;
