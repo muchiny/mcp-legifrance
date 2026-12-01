@@ -170,6 +170,54 @@ Les deux délais externes les plus longs, l'application PISTE de production et l
 
 Sans identifiants PISTE, M2 ne peut pas être **accepté** (V-66, V-68, V-76 et V-96 bloquantes), mais M3, M4 et l'essentiel de M5 avancent sur `FakeCorpus` et sur les fixtures de la référence.
 
+### 1.5 Apport mesuré
+
+Les mesures d'apport portent sur les 13 questions de droit patrimonial du test du 2026-11-02 (trois seulement, Q09 à Q11, pour Judilibre), dont les thèmes ne sont publiés nulle part. Chaque réponse est jugée à l'aveugle par une autre instance de Claude, sur quatre critères notés de 0 à 10 (exactitude, fraîcheur, sources, complétude), soit 40 points ; aucun juriste ne relit. Les mesures ne se comparent pas entre elles : outils, budgets d'appels et jurys diffèrent.
+
+| Date | Ce qui est comparé | Résultat sur 40 | Détail |
+|---|---|---|---|
+| 2026-11-02 | aucun outil, puis le serveur 1.1.0 | 21, puis 33 | test de bout en bout de la 1.1.0 ; 28 appels par réponse en médiane |
+| 2026-11-15 et 2026-11-17 | le serveur sans le BOFiP, puis avec | écart +0,3, puis +0,85 : pas d'effet visible | §2.11 (T-MB-44, G10) |
+| 2026-11-29 | le serveur sans Judilibre, puis avec (3 questions) | écart +2,3 : critère atteint, effet de Judilibre non démontré | §2.13 (T-MJ-44) ; 09 §2.24 (V-240) |
+| 2026-11-29 au 2026-12-01 | la recherche web seule, puis la recherche web et le serveur 1.6.2 | 29,5, puis 33,65 (écart +4,15) ; +3,0 avec des juges qui ne vérifient que sur le web | ci-dessous ; 09 §2.20 |
+
+**Mesure A/B avec et sans le serveur (2026-11-29 au 2026-12-01).** La question : le serveur apporte-t-il quelque chose à Claude, qui a déjà la recherche web ? C'est la situation ordinaire d'un utilisateur de Claude. Le protocole, le critère et le coût ont été écrits avant tout appel, et la mesure lancée sur accord du propriétaire. Elle tourne en production, aux règles d'AM-88 (un serveur à la fois, une requête par seconde, lanceur `legifrance-run`), avec le binaire `x86_64-unknown-linux-gnu` de la release v1.6.2 (somme et attestation vérifiées).
+
+- **Montage.**
+  - Deux camps : Claude avec la recherche web (S) ; Claude avec la recherche web et le serveur, ses quatre sources actives (A).
+  - Deux réponses par question et par camp, soit 52 réponses. Même modèle (Sonnet) et même budget dans les deux camps : 20 appels d'outil par réponse, dont 16 au plus au serveur dans le camp A.
+  - 26 juges notent chacun une paire (S, A) d'une même question, sans savoir quelle réponse vient de quel camp. Ils ont les mêmes outils pour vérifier les deux : 6 appels au serveur et 6 appels web.
+- **Critère fixé d'avance** : un écart moyen A − S d'au moins +2 points sur 40, sans plus d'erreurs graves dans le camp A.
+- **Résultat : 29,5 / 40 sans le serveur, 33,65 / 40 avec.** Écart moyen +4,15 (intervalle à 95 % par rééchantillonnage des questions : 3,2 à 5,1 ; médiane +5) ; erreurs graves 1 puis 0 : **critère atteint.**
+  - La réponse avec le serveur est préférée 22 fois, l'autre 1 fois, avec 3 égalités.
+  - Avec ce jury, les 13 questions ont toutes un écart moyen positif ; sans l'une d'elles, l'écart reste entre +3,9 et +4,4.
+- **D'où vient l'écart** (sur 10, sans puis avec le serveur) :
+  - sources 5,8 et 8,7 ;
+  - exactitude 7,65 et 8,7, soit +1,0 (intervalle 0,8 à 1,3) ;
+  - fraîcheur 7,9 et 8,2 ;
+  - complétude 8,1 et 8,0.
+
+  Sans le critère des sources, l'écart est de +1,2 sur 30, dont +1,0 d'exactitude. Les juges relèvent 12 sources citées qui n'existent pas ou ne disent pas ce qu'on leur prête sans le serveur, contre 1 avec, et 62 erreurs en tout contre 43. D'après ces juges, le serveur sert surtout à citer des sources exactes ; il améliore un peu le fond.
+- **Contre-vérification** (choix du propriétaire du 2026-12-01, lecture fixée avant de la lancer).
+  - Pourquoi : les premiers juges ont surtout vérifié avec le serveur (149 vérifications, contre 49 sur le web), ce qui peut avantager le camp A.
+  - Montage : 26 nouveaux juges notent les mêmes paires avec la seule recherche web (12 appels chacun) ; ordre des réponses et juges tirés à nouveau.
+  - Résultat : 29,85 puis 32,85, écart +3,0 (intervalle 1,9 à 4,0), exactitude +0,65. La réponse avec le serveur est préférée 19 fois, l'autre 2 fois, avec 5 égalités. Erreurs graves 1 puis 0 ; sources citées à tort 9 puis 4 ; erreurs en tout 72 puis 54. Deux questions sur 13 ont un écart moyen nul ou négatif avec ce jury.
+  - Lecture : l'avantage tient sur la moyenne (+3,0 pour un seuil de +2), mais l'intervalle descend à 1,9, un peu sous le seuil. L'écart baisse de 1,15 point quand les juges ne vérifient plus avec le serveur ; les juges étant d'autres tirages, c'est un ordre de grandeur, pas une cause démontrée. Les deux jurys désignent la même meilleure réponse pour 19 paires sur 26 (corrélation des écarts : 0,75).
+- **Usage du serveur** par les 26 réponses du camp A : 334 appels (Légifrance 233, BOFiP 68, Judilibre 19, Service-Public 14). Judilibre a peu servi.
+- **Limites.**
+  - Le modèle est Sonnet, pour les réponses comme pour les juges (même famille), et aucun juriste n'a relu. Un modèle plus fort, qui en sait plus de mémoire, pourrait moins profiter du serveur.
+  - Les réponses avaient 20 appels d'outil au plus, alors qu'il n'y a pas de limite en usage réel.
+  - Le bruit est de 3 à 4 points par réponse : le seuil de +2 est une règle de lecture, pas une preuve statistique.
+  - Les 13 questions sont celles du test du 2026-11-02, d'où sont partis plusieurs correctifs du serveur ; rien n'est mesuré sur des questions nouvelles.
+  - Le site du BOFiP refuse la lecture automatique (`403`) : sans le serveur, Claude ne lit la doctrine fiscale que par d'autres sites. C'est l'état réel du web pour Claude, pris tel quel dans les deux camps.
+  - L'anonymat est partiel : les identifiants et les liens de Légifrance trahissent souvent le camp A.
+  - Le critère des sources note mieux les sources officielles, que le serveur apporte justement ; d'où l'exactitude, rapportée à part.
+  - Les appels web sont déclarés par les agents, sans contrôle. Trois réponses du camp A ont dépassé le budget de 20 appels (21 et 22) ; elles sont gardées, et l'écart vaut +4,0 sans elles.
+  - La limite d'usage de Claude a coupé la deuxième vague le 2026-11-29 : ses 8 agents, interrompus sans avoir écrit de réponse, sont refaits le 2026-12-01 sous de nouveaux identifiants, avec la même date annoncée aux agents ; leurs 40 appels au serveur comptent dans le coût. Le serveur a donc eu deux vies, jamais en même temps.
+  - Le journal de recherche de chaque réponse (`impasses`) trahissait le camp S (pages refusées, PDF illisibles) : il est retiré avant tout jugement, dans les deux camps.
+  - Pendant la contre-vérification, le budget de recherches web de la session de Claude s'est épuisé : 9 juges ont fini en lisant directement des pages (+3,3 pour eux, +2,8 pour les autres : trop peu de paires pour conclure).
+- **Coût** : 378 appels d'outil vers PISTE en production (environ 800 requêtes, à 2,13 requêtes par appel), sur 572 approuvés ; 97 requêtes au portail du BOFiP ; aucun refus `429`. Protocole, journal, réponses et jugements gardés hors dépôt (`/var/tmp/lf-ab/`).
+
 ---
 
 ## 2. Jalons
