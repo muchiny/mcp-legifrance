@@ -20,7 +20,7 @@
 5. [Catalogue des outils v0.1 → v0.3](#5-catalogue-des-outils-v01--v03)
 6. [Rendu et budgets](#6-rendu-et-budgets)
 7. [Erreurs](#7-erreurs)
-8. [Resources, templates, completions et prompts (M7)](#8-resources-templates-completions-et-prompts-m7)
+8. [Resources, templates, completions et prompts (M7)](#8-resources-templates-completions-et-prompts-m7) ; [8.6 Skills (MK, 1.7.0)](#86-skills-mk-170)
 9. [Descriptor lock et politique de version de la surface](#9-descriptor-lock-et-politique-de-version-de-la-surface)
 10. [Mode HTTP (M8) et compatibilité des clients](#10-mode-http-m8-et-compatibilité-des-clients)
 11. [Critères d'acceptation par jalon](#11-critères-dacceptation-par-jalon)
@@ -128,8 +128,9 @@ Source : documentation « Connect Claude Code to tools via MCP », lue le 2026-1
 | M6 | v0.2.0 | `{"tools": {}}` | idem (2 outils de plus) |
 | M7 | v0.3.0 | `{"tools": {}, "resources": {}, "prompts": {}, "completions": {}}` | `resources/list`, `resources/templates/list`, `resources/read`, `prompts/list`, `prompts/get`, `completion/complete` |
 | M8 | v0.4.0 | identiques à M7 | transport Streamable HTTP en plus de stdio |
+| MK | 1.7.0 | celles de M7, plus `"extensions": {"io.modelcontextprotocol/skills": {}}` (sans `directoryRead`) | `skills/list`, `skills/get`, et `resources/read` d'URI `skill://` (§8.6) |
 
-- Jamais de `listChanged` (listes statiques pour un binaire donné), ni de `subscribe`, ni de `logging`, ni d'`extensions`, ni d'`experimental` (recherche 08 §4.4).
+- Jamais de `listChanged` (listes statiques pour un binaire donné), ni de `subscribe`, ni de `logging`, ni d'`experimental` (recherche 08 §4.4). **Une seule extension est permise**, `io.modelcontextprotocol/skills` (SEP-2640), depuis la 1.7.0 et sur la surface qui a `resources` (v0.3) : l'extension l'exige (§8.6). Aucune autre (`io.modelcontextprotocol/tasks`, `ui`, etc.). Les capacités restent identiques dans `DiscoverResult` et `InitializeResult`, dans les deux ères (annexe D C-18, ADR-0037).
 - `serverInfo` : `Implementation::new("mcp-legifrance", <version du crate>)` avec `title` « Légifrance (PISTE) » et `websiteUrl` du dépôt (dépôt renommé `mcp-legifrance`, Q1 décidée le 2026-10-16, 00 §0). Jamais `Implementation::from_build_env()`, qui renvoie l'identité de rmcp (`model.rs:1556-1565`, recherche 04 §2.3). La version vient de `lf-app` par `ServerIdentity` (02 §3.6).
 - `instructions` : texte du §4, identique dans `DiscoverResult` et `InitializeResult`.
 - `subscriptions/listen` (00 §6) : en ère moderne, accusé minimal (`accepted_subscription_filter` → filtre vide ; premier message `notifications: {}`), puis aucune notification jusqu'à l'annulation ; en ère legacy, `-32601` (ni `resources/subscribe` ni `listChanged`). Critère M4 : un EOF de stdin avec un `listen` ouvert termine le processus (code 0) en moins d'une seconde (**NON VÉRIFIÉ** [V-35 · rmcp-listen-cloture], V-35 ; §11). Aucun effet sur les outils.
@@ -144,6 +145,7 @@ En ère moderne, les résultats « cachables » DOIVENT porter `ttlMs` et `cache
 | `tools/list` | 3 600 000 | `public` | M4 | Q8 ; identique pour tous les utilisateurs |
 | `prompts/list`, `resources/list`, `resources/templates/list` | 3 600 000 | `public` | M7 | Q8 ; `list_prompts` écrit à la main, sans `#[prompt_handler]` qui poserait `ttlMs: 0` (§3.6) |
 | `resources/read` | 3 600 000 | `public` | M7 | Q8 ; données publiques identiques pour tous ; mises à jour de Légifrance quotidiennes (recherche 08 §17 question 4) |
+| `skills/list`, `skills/get` ; `resources/read` d'une `skill://` | 3 600 000 | `public` | MK | Q8 ; texte identique pour tous, fixé par le binaire (§8.6) ; poser les valeurs par la fonction `cached`, aux seuls pairs modernes |
 | `tools/call`, `prompts/get`, `completion/complete` | — | — | — | non cachables (`schema.ts:1634-1640`, recherche 06 §4.4) |
 
 Mise en œuvre : rmcp remplit `ttl_ms: 0` et `cache_scope: Public` dans le `list_tools` généré par `#[tool_handler]`, et `0`/`Private` pour toute indication manquante (`tool_handler.rs:71-81`, `model.rs:4830-4854`, recherche 09 §3.5). On écrit donc `list_tools` et `discover` à la main (§3.2), comme `list_prompts` en M7, et l'on pose les valeurs seulement si `ctx.protocol_version() >= 2026-07-28`. La lecture du code (annexe D §3.4) tranche les deux questions qui restaient ouvertes : pour un pair legacy, rmcp ne retire que `resultType` (`model.rs:4788-4801`), d'où la pose conditionnelle ; `DiscoverResult` et `ListToolsResult` ont bien `with_ttl_ms` et `with_cache_scope`. Confirmation à l'exécution par les tests (b) et (f) de M4 (§11) : **NON VÉRIFIÉ** [V-33 · rmcp-ttl-legacy] (V-33).
@@ -290,7 +292,7 @@ impl<C: LegalCorpus, A: AuditLog, K: Clock> ServerHandler for LegifranceServer<C
 }
 
 fn server_config(id: &ServerIdentity) -> ServerConfig {
-    ServerConfig::new(ServerCapabilities::builder().enable_tools().build()) // M7 : + enable_resources/prompts/completions
+    ServerConfig::new(ServerCapabilities::builder().enable_tools().build()) // M7 : + enable_resources/prompts/completions ; MK (1.7.0) : + enable_skills (v0.3 seulement, §8.6)
         .with_protocol_version(ProtocolVersion::V_2025_11_25)   // repli explicite d'initialize, indépendant de LATEST (C-12)
         .with_server_info(Implementation::new(id.name, id.version)        // jamais from_build_env()
             .with_title("Légifrance (PISTE)")
@@ -2000,7 +2002,44 @@ Démarche :
 Réponds en distinguant la loi et la jurisprudence, avec des citations exactes (`citation` et `source_url`), puis vérifie ta réponse avec `fr_verify_citations` avant de la donner.
 ```
 
-Les noms d'outils cités dans les prompts sont soumis au test de dérive (§4.3) ; les textes sont verrouillés (§9.1).
+Les noms d'outils cités dans les prompts sont soumis au test de dérive (§4.3). Le verrou ne couvre que les descripteurs de `prompts/list` (nom, titre, description, arguments : §9.1, `xtask` ne lance pas `prompts/get`) : le texte des messages ci-dessus n'est pas verrouillé, et un changement de ce texte se dit dans le CHANGELOG. À la 1.7.0, le texte des trois prompts (`analyser_decision`, `verifier_citations`, `etat_du_droit`) cite, selon son objet, les quatre sources et renvoie aux skills (§8.6) ; leurs descripteurs ne changent pas.
+
+### 8.6 Skills (MK, 1.7.0)
+
+Six skills, écrites une seule fois dans `plugin/skills/<nom>/SKILL.md` (ADR-0037, décision 1) : elles servent le plugin Claude Code (PR 1 du jalon MK) et le serveur (PR 2, 1.7.0). Le serveur embarque les mêmes fichiers (`include_str!` depuis `lf-adapter-mcp`) : le texte qui guide le modèle est dans le binaire attesté, sans E/S de plus. Le jalon, ses tâches et ses garanties : [07 §2.14](07-feuille-de-route.md).
+
+| Skill | URI |
+|---|---|
+| `verifier-une-regle-de-droit` | `skill://verifier-une-regle-de-droit/SKILL.md` |
+| `droit-a-une-date` | `skill://droit-a-une-date/SKILL.md` |
+| `verifier-des-citations` | `skill://verifier-des-citations/SKILL.md` |
+| `lire-la-jurisprudence` | `skill://lire-la-jurisprudence/SKILL.md` |
+| `doctrine-fiscale` | `skill://doctrine-fiscale/SKILL.md` |
+| `droits-et-demarches` | `skill://droits-et-demarches/SKILL.md` |
+
+- **Déclaration** (spécification SEP-2640, révision 2026-07-28) : le serveur déclare `resources` **et** `extensions["io.modelcontextprotocol/skills"]` ; l'objet vide veut dire « sans `directoryRead` » (`resources/directory/read` n'est pas servi). Un client n'émet `skills/list` et `skills/get` qu'après avoir lu cette déclaration.
+- **Méthodes.**
+  - `skills/list` : les six entrées, une seule page. Chaque entrée porte `uri`, `frontmatter` (`name` et `description`, comme dans le fichier) et `resources`, le manifeste : un seul fichier, `SKILL.md`, avec son `digest` (`sha256:` et 64 caractères hexadécimaux) et sa taille en octets, calculés sur les octets servis.
+  - `skills/get` : une entrée, par URI, pour toute skill servie ; `-32602` pour une URI inconnue.
+  - `resources/read` d'une `skill://` : le texte du fichier (`text/markdown`), octet pour octet. La lecture passe par la table des skills, **avant** le `LegalService` : aucune requête vers une source. Les URI `legifrance://` sont servies comme au §8.2 ; `resources/list` et `resources/templates/list` ne listent pas les skills.
+- **Cache.** `ttlMs` 3 600 000 et `cacheScope` `public` (Q8), posés par la fonction `cached` aux seuls pairs modernes, sur `ListSkillsResult`, `GetSkillResult` et `ReadResourceResult` (§2.3).
+- **Ère legacy.** Les capacités sont identiques dans les deux ères (C-18) : l'extension est déclarée aussi à un client en 2025-11-25 ou plus ancien. rmcp 3.9.0 retire seulement `resultType` aux pairs legacy et ne pose ni `ttlMs` ni `cacheScope` pour eux ; un client qui ne connaît pas l'extension ne devrait pas lire `capabilities.extensions` : **NON VÉRIFIÉ** [V-246 · skills-ere-legacy], levée par l'essai réel (07 T-MK-21).
+- **Montage avec rmcp 3.9.0** (déjà épinglé ; vérifié dans ses sources, sous `rmcp-3.9.0/src/`, sans dépendance ni feature de plus : `sha2` n'est pas optionnel, `Cargo.toml:884`) :
+
+| Besoin | API de rmcp 3.9.0 | Source |
+|---|---|---|
+| déclarer l'extension | `ServerCapabilities::builder()…enable_resources().enable_skills()` (`enable_skills_with_directory_read` n'est pas utilisée) ; identifiant `SKILLS_EXTENSION_ID` | `model/capabilities.rs:459-474`, `model/skill.rs:19` |
+| lister et lire une entrée | `ServerHandler::list_skills` et `get_skill` (par défaut `-32601`), résultats `ListSkillsResult` (`with_all_items`, `with_ttl_ms`, `with_cache_scope`) et `GetSkillResult::new` | `handler/server.rs:699-721`, `model.rs:4753`, `model/skill.rs:443-465` |
+| décrire une skill | `Skill::new(uri, SkillFrontmatter::new(nom, description), SkillResources::Files(vec![…]))`, `SkillResource::from_bytes(uri, octets)` pour le `digest` et la taille (les types sont `#[non_exhaustive]` : constructeurs seulement) | `model/skill.rs:73-92`, `:158-166`, `:182`, `:244-256` |
+| contrôler | `validate_skills` (URI en `/SKILL.md`, nom égal au dernier segment, manifeste contenant `SKILL.md`, empreintes bien formées, pas de doublon) ; rmcp l'appelle sur la liste rendue et `Skill::validate` sur `skills/get` | `model/skill.rs:270-306`, `:384`, `handler/server.rs:274-298` |
+
+- **Gardes de rmcp** : `-32601` si l'extension n'est pas déclarée, `-32603` si `resources` manque, `-32602` pour une URI de `skills/get` qui ne finit pas par `/SKILL.md` ; `-32603` si l'entrée rendue par `get_skill` ne porte pas l'URI demandée ou ne passe pas `Skill::validate` (`handler/server.rs:50-73`, `invalid_handler_result` et le routage de `skills/get`). La déclaration n'étant faite que sur la surface qui a `resources` (v0.3), les surfaces v0.1 et v0.2 restent sans extension.
+- **Rejeté.** `SkillCatalog` et la feature `skills-fs`, apparues en rmcp 3.10.0 (non 3.11) : il lit un dossier sur disque, ce qui ajoute des E/S et sort du binaire attesté le texte qui guide le modèle. `directoryRead` : inutile pour des skills d'un seul fichier.
+- **Limites.** Spécification : 512 fichiers et 16 Mio par skill au plus. Claude Code : 100 skills par serveur au plus. Les plafonds de 100 Ko par fichier et 400 Ko par skill sont ceux des skills scannées (certains connecteurs), pas d'un serveur ajouté par `claude mcp add` ; le projet les respecte quand même (mcp.md, « MCP skill limitations » et « Security scanning for MCP skills »). Pour une skill de serveur, Claude Code ignore dans le frontmatter `allowed-tools`, `disallowed-tools`, `hooks`, `model`, `effort`, `context`, `agent`, `background`, `shell`, `paths` et `metadata` ; les commandes `!` ne s'exécutent pas, les références `@` ne joignent aucun fichier, `${CLAUDE_PROJECT_DIR}` et `${CLAUDE_SESSION_ID}` ne sont pas remplacés (skills.md, « Skills from MCP servers », lue le 2026-12-01). Le projet n'écrit que `name` et `description` par choix : la spécification demande au serveur de garder tous les champs du fichier servi, et ces fichiers n'en ont que deux. Les six skills n'ont qu'un fichier chacune, de moins de 150 lignes.
+- **Côté Claude Code** (documentation, section « Use skills from MCP servers » ; bêta publique ; 2.1.332 ou plus, la documentation disant 2.1.331) : la skill s'appelle `<serveur>:<skill>` ; elle n'est pas prise en charge par `claude -p`, l'Agent SDK, les sessions cloud, GitHub Actions ni les serveurs de `claude_desktop_config.json`, et elle est coupée par défaut pour les comptes Team et Enterprise. Le serveur doit parler la révision 2026-07-28. Autres conditions de Claude Code : un modèle récent (Fable, ou Claude Opus 4.8, Sonnet 5, Haiku 5.5 ou plus) ; une connexion directe à Anthropic avec la récupération des indicateurs de fonctionnalités active (donc ni `DISABLE_TELEMETRY`, ni `ANTHROPIC_BASE_URL` personnalisé, `apiKeyHelper`, `ANTHROPIC_AUTH_TOKEN` ou fournisseur cloud) ; une organisation sans réglage HIPAA ni zéro rétention. Avec une clé d'API ou une connexion Console, les skills sont coupées pour l'instant (code.claude.com/docs/en/mcp.md, « Where MCP skills are supported » et « MCP skill availability », lue le 2026-12-01). Pour la couper : la règle de refus `Skill(mcp__<serveur>__*)`. Que Claude Code les charge bien depuis ce serveur : **NON VÉRIFIÉ** [V-245 · skills-chargement-claude-code], levée par l'essai réel (07 T-MK-20).
+- **Sécurité.** Le texte d'une skill est une instruction donnée au modèle : il est relu comme du code, verrouillé par `sha256` (§9) et ne change que par PR. Une skill ne cite jamais un fichier d'identifiants ni une variable secrète ; elle ne contient que du texte. Les `digest` établissent la cohérence avec le manifeste, pas la confiance dans le contenu (spécification).
+- **Audit.** Pas de ligne d'audit pour la lecture d'une skill : aucun cas d'usage d'outil n'est exécuté, comme pour les prompts (§8.2).
+- **Instructions du serveur** : inchangées (3 992 caractères sur 4 000), sans mention des skills : `skills/list` suffit à l'hôte.
 
 ---
 
@@ -2009,17 +2048,17 @@ Les noms d'outils cités dans les prompts sont soumis au test de dérive (§4.3)
 ### 9.1 Pourquoi et quoi
 
 - **Pourquoi** : ordre et contenu stables pour le cache du client et le cache de prompt du LLM (`tools.mdx:71-74`) ; protection contre le « rug pull » et compatibilité avec les clients qui épinglent les définitions (`local-server-security.mdx:96-100`, `:205-208`) ; une montée de rmcp ou de schemars peut changer les schémas sans changement de code (recherche 06 §8.1).
-- **Périmètre** (recherche 06 §8.3, étend la référence `test_descriptor_lock.py`, D-37) : tous les champs de chaque descripteur de `tools/list` (`name`, `title`, `description`, `inputSchema`, `outputSchema`, `annotations`, `_meta`) ; `prompts/list`, `resources/list`, `resources/templates/list` (M7) ; `instructions` ; `capabilities` ; `supportedVersions`. Hors périmètre : `resultType`, `ttlMs`, `cacheScope`, `nextCursor`, `_meta.serverInfo` (la version est vérifiée à part).
+- **Périmètre** (recherche 06 §8.3, étend la référence `test_descriptor_lock.py`, D-37) : tous les champs de chaque descripteur de `tools/list` (`name`, `title`, `description`, `inputSchema`, `outputSchema`, `annotations`, `_meta`) ; `prompts/list`, `resources/list`, `resources/templates/list` (M7) ; `instructions` ; `capabilities` ; `supportedVersions` ; depuis la 1.7.0, `skills/list` (nom, description et `sha256` de chaque fichier de chaque skill, §8.6). Hors périmètre : `resultType`, `ttlMs`, `cacheScope`, `nextCursor`, `_meta.serverInfo` (la version est vérifiée à part).
 
 ### 9.2 Algorithme
 
 1. `cargo xtask lock-descriptors` construit puis lance le **binaire** `mcp-legifrance serve` en stdio, avec un environnement vidé (pas d'identifiants : le démarrage ne fait aucune E/S réseau). C'est le chemin réel du protocole, indépendant du SDK (02 §12.3).
-2. **Ère moderne** : `server/discover`, puis `tools/list` (et, en M7, `prompts/list`, `resources/list`, `resources/templates/list`) avec `_meta` 2026-07-28 et `clientCapabilities: {}`.
+2. **Ère moderne** : `server/discover`, puis `tools/list` (et, en M7, `prompts/list`, `resources/list`, `resources/templates/list` ; depuis la 1.7.0, `skills/list`) avec `_meta` 2026-07-28 et `clientCapabilities: {}`.
 3. **Ère legacy** : nouveau processus ; `initialize` 2025-11-25, `notifications/initialized`, mêmes listes ; puis un troisième processus en 2025-06-18.
 4. **Normalisation** : retrait des champs hors périmètre ; aplatissement des pages (une seule attendue).
 5. **Égalité des ères** : chaque descripteur doit être identique dans les trois sessions, ainsi que `instructions` et `capabilities`. Toute différence fait échouer la commande (aucune n'est attendue : schémas compatibles avec les deux ères, §2.5).
 6. **JSON canonique** : clés triées récursivement par ordre des points de code ; séparateurs `,` et `:` sans espace ; UTF-8 brut (pas d'échappement `\uXXXX` hors caractères de contrôle) ; entiers tels quels ; **aucun nombre flottant** dans les descripteurs (échec sinon). Le résultat est identique, octet pour octet, à `json.dumps(sort_keys=True, ensure_ascii=False, separators=(",", ":"))` de la référence (recherche 01 §11.2), ce qui permet de recalculer les empreintes en Python.
-7. **Empreintes SHA-256** (crate `sha2`) : par élément ; `toolset_sha256` = empreinte de `{nom: descripteur}` ; `surface_sha256` = empreinte de `{tools, prompts, resources, resource_templates, instructions, capabilities, supported_versions}`.
+7. **Empreintes SHA-256** (crate `sha2`) : par élément ; `toolset_sha256` = empreinte de `{nom: descripteur}` ; `surface_sha256` = empreinte de `{tools, prompts, resources, resource_templates, instructions, capabilities, supported_versions}`, plus `skills` quand il y en a (1.7.0 : une surface sans skill garde l'empreinte qu'elle avait, et le verrou d'une version antérieure reste une base valable pour `--compare`).
 8. **Contrôles** appliqués en même temps (échec bloquant) : noms `^fr_[a-z_]{1,61}$` ; `title == annotations.title` ; annotations exactes (§5.0.1) ; racine `type: object` sans combinateur ni `$ref` externe ; aucune clé `$schema` (§2.5) ; propriétés de premier niveau `^[A-Za-z0-9_.-]{1,64}$` ; `additionalProperties: false` en entrée ; validité 2020-12 des schémas (crate `jsonschema`, dépendance de `xtask`, 02 §3.8) ; description de 3 à 6 phrases (heuristique, avertissement) et ≤ 1 000 caractères ; noms d'outils cités dans les descriptions ou les prompts tous enregistrés ; instructions ≤ 3 500 caractères ; budgets du §6.6 ; `serverInfo.name == "mcp-legifrance"` et `serverInfo.version` = version du crate. **L5-01** : un `format` hors liste standard et un `default: null` dans un `inputSchema` ou un `outputSchema` sont refusés (erreur) ; le parcours est conscient du schéma (il ne regarde que les sous-schémas : `properties`, `$defs`, `items`, `anyOf`, `oneOf`, `allOf`, `prefixItems`, `additionalProperties`, `not`, `if`/`then`/`else`, `contains`, `propertyNames`, `unevaluated*`, `patternProperties`, `dependentSchemas`), jamais `enum`, `const`, `default`, `examples`, ni une propriété nommée `format` ou `default`.
 
 ### 9.3 Fichier `tests/tools.lock.json`
@@ -2039,9 +2078,12 @@ Les noms d'outils cités dans les prompts sont soumis au test de dérive (§4.3)
     "fr_coverage": {"sha256": "…", "descriptor": {"name": "fr_coverage", "title": "Coverage and known gaps", "…": "…"}},
     "fr_search":   {"sha256": "…", "descriptor": {"…": "…"}}
   },
-  "prompts": {}, "resources": {}, "resource_templates": {}
+  "prompts": {}, "resources": {}, "resource_templates": {},
+  "skills": {"droit-a-une-date": {"sha256": "…", "descriptor": {"name": "droit-a-une-date", "uri": "skill://droit-a-une-date/SKILL.md", "description": "…", "files": {"SKILL.md": {"sha256": "…", "size": 0}}}}}
 }
 ```
+
+**Section `skills` (1.7.0).** Une entrée par skill, de la forme des autres familles : `sha256` (empreinte du descripteur) et `descriptor` (`name`, `uri`, `description` et, pour chaque fichier, son `sha256`, celui des octets servis, et sa taille) ; `Surface::from_lock` exige un `descriptor` par entrée (`xtask/src/lock_descriptors/surface.rs:188-200`). La section n'existe que si le serveur sert des skills. **`lock_format` reste à 1**, d'après le code de `xtask` : `parse` ne refuse qu'un `lock_format` différent de la constante `LOCK_FORMAT` et reconstruit tout verrou lu pour le comparer à lui-même (`xtask/src/lock_descriptors/lock.rs:14`, `:78-100`) ; le format ne change donc pas si la section et son entrée dans `surface_sha256` sont omises quand elles sont vides. Sans cela, le verrou de la 1.6.2, sans `skills`, serait refusé comme base (`--compare v1.6.2`) et il faudrait passer `lock_format` à 2 avec une lecture tolérante du format 1. `capabilities` inclut l'extension, et `surface_sha256` change à la 1.7.0 (`toolset_sha256` et les empreintes des outils, non). La lecture de `skills/list` par `session.rs` et le classement par `diff.rs` sont fixés par T-MK-32.
 
 Écrit en JSON indenté de 2 espaces, clés triées, saut de ligne final (diff lisible, comme la référence). Les snapshots `insta` des tests in-process (02 §12.1) restent un second filet, plus rapide, sur les mêmes données.
 
@@ -2063,9 +2105,9 @@ Classement d'une différence entre deux verrous (recherche 06 §8.4) :
 
 | Classe | Changements |
 |---|---|
-| **Rupture** | retrait ou renommage d'un outil, d'un paramètre, d'un champ de sortie ou d'un prompt ; nouveau paramètre requis ; type ou `enum` d'entrée restreint ; borne resserrée ; sens d'un champ changé ; annotation vers « moins sûr » (`readOnlyHint` false…) ; retrait d'une version de protocole servie |
-| **Ajout** | nouvel outil, prompt, template ou resource ; paramètre optionnel ; champ de sortie optionnel ; valeur d'`enum` d'entrée ; borne élargie ; nouvelle capacité ; nouvelle version de protocole servie |
-| **Correctif** | reformulation d'une description, d'un `title`, des `instructions` ou d'un prompt, à sens constant ; retrait d'un `format` hors vocabulaire standard (`uint32`…) ou d'un `default: null` ; côté sortie seulement, retrait de `"null"` d'un `type` en liste lorsqu'il reste au moins un type (`["string","null"]` vers `"string"`). Tout autre changement de `format` (dont le retrait d'un format standard comme `date`, ou uint32 vers uint64), de `default` (dont `null` vers valeur) ou de `type` reste une rupture ; en entrée, retirer `"null"` d'un type reste une rupture (restriction) (L5-01) |
+| **Rupture** | retrait ou renommage d'un outil, d'un paramètre, d'un champ de sortie, d'un prompt ou d'une skill ; nouveau paramètre requis ; type ou `enum` d'entrée restreint ; borne resserrée ; sens d'un champ changé ; annotation vers « moins sûr » (`readOnlyHint` false…) ; retrait d'une version de protocole servie |
+| **Ajout** | nouvel outil, prompt, template, resource ou skill ; paramètre optionnel ; champ de sortie optionnel ; valeur d'`enum` d'entrée ; borne élargie ; nouvelle capacité ; nouvelle version de protocole servie |
+| **Correctif** | reformulation d'une description, d'un `title`, des `instructions`, d'un prompt ou du texte d'une skill, à sens constant (pour une skill, c'est une règle : le verrou ne garde que l'empreinte, la relecture de la PR juge le sens) ; retrait d'un `format` hors vocabulaire standard (`uint32`…) ou d'un `default: null` ; côté sortie seulement, retrait de `"null"` d'un `type` en liste lorsqu'il reste au moins un type (`["string","null"]` vers `"string"`). Tout autre changement de `format` (dont le retrait d'un format standard comme `date`, ou uint32 vers uint64), de `default` (dont `null` vers valeur) ou de `type` reste une rupture ; en entrée, retirer `"null"` d'un type reste une rupture (restriction) (L5-01) |
 
 - **Avant 1.0** (convention Cargo) : une rupture fait passer de `0.x` à `0.(x+1).0` ; un ajout aussi (les jalons M6 et M7 ajoutent des outils : v0.2.0, v0.3.0) ; un correctif donne `0.x.(y+1)`.
 - **À partir de 1.0** : rupture = majeure ; ajout = mineure ; correctif = corrective.

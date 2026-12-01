@@ -13,6 +13,8 @@
 > **Jalon MB, BOFiP (2026-11-15).** Ajouté par ADR-0028 et ADR-0029 (AM-92, AM-93) : tâches `T-MB-yy` au §2.11 ; code écrit sur la branche `feat/bofip` le 2026-11-15 (état au §2.11) ; PR de code unique fusionnée le 2026-11-15 (PR #85, T-MB-45), puis PR de version 1.3.0 (PR #86, fusionnée le même jour) ; rejeu des 13 questions fait le même jour (T-MB-44, résultat au §2.11). Suite après la 1.3.0 : le texte des publications lu dans le champ HTML du jeu (ADR-0030, AM-97 ; tâches T-MB-50 à T-MB-57 au §2.11 ; PR #87 et #88), livré par la 1.3.1 (numéro décidé par le propriétaire le 2026-11-15). Suite après la 1.3.1 : la recherche demande les mots exacts (ADR-0031, AM-98, choix du propriétaire du 2026-11-16 ; tâches T-MB-58 à T-MB-66 au §2.11 ; PR #90 et #91), livrée par la 1.3.2 (numéro décidé par le propriétaire le 2026-11-16). Suite après la 1.3.2 : la lecture liste les articles de code que cite une publication (ADR-0032, AM-99, Q37 = 1, choix du propriétaire du 2026-11-16 ; tâches T-MB-67 à T-MB-73 au §2.11 ; PR #94 et #95), livrée par la 1.4.0 (numéro décidé par le propriétaire le 2026-11-17).
 >
 > **Jalon MS, Service-Public (2026-11-23).** Ajouté par ADR-0033 (AM-100) : tâches `T-MS-yy` au §2.12 ; Q38 à Q40 décidées par le propriétaire le 2026-11-23 (A pour chacune) ; Q38 révisée en B le 2026-11-24, après la mesure de T-MS-03 (archive du jour en mémoire, recherche sur les titres et résumés) ; aucun code avant la fusion de la PR de documents (T-MS-01). PR de documents #103 fusionnée le 2026-11-24 ; PR de code unique #105 fusionnée le 2026-11-25 (T-MS-45), puis PR de version 1.5.0 ; l'étiquette est posée par le propriétaire.
+>
+> **Jalon MK, skills de base (2026-12-01).** Ajouté par ADR-0037 (AM-105) : tâches `T-MK-yy` au §2.14 ; Q46 et Q47 décidées par le propriétaire le 2026-12-01 (réponse « 1 ») ; PR de documents d'abord (T-MK-01), puis PR 1 (six skills, plugin Claude Code, test de dérive, README ; binaire inchangé), essai réel du propriétaire, PR 2 (le serveur sert les mêmes skills ; version 1.7.0). Aucun code avant la fusion de la PR de documents.
 
 Documents liés : [00-decisions.md](00-decisions.md) (normatif : §11 jalons, §13 questions), [01-existant.md](01-existant.md) (§4.16 : clôture des défauts par jalon), [02-architecture.md](02-architecture.md) (crates, dépendances, ports), [03-domaine.md](03-domaine.md) (§11), [04-adapter-piste.md](04-adapter-piste.md) (§13, §15), [05-outils-mcp.md](05-outils-mcp.md) (§9, §11), [06-qualite.md](06-qualite.md) (§7 CI, §13.4 définition de « terminé », §14), [08-distribution.md](08-distribution.md) (§7, §10), [09-risques-et-questions.md](09-risques-et-questions.md) (§2.18 synthèse par jalon, §3 questions, §5 critères), annexes [A](annexes/A-parite.md), [B](annexes/B-citations.md), [C](annexes/C-api-legifrance.md), [D](annexes/D-mcp-2026-07-28.md), [index des ADR](../adr/README.md).
 
@@ -20,7 +22,7 @@ Documents liés : [00-decisions.md](00-decisions.md) (normatif : §11 jalons, §
 
 0. [Mode d'emploi](#0-mode-demploi)
 1. [Vue d'ensemble](#1-vue-densemble)
-2. [Jalons](#2-jalons) : [M0](#20-m0--fondations-livré-plan-1), [M1](#21-m1--domaine-livré-plan-1), [M2](#22-m2--adapter-piste), [M3](#23-m3--application), [M4](#24-m4--adapter-mcp), [M5 et v0.1.0](#25-m5--économie-de-contexte-et-v010), [M6](#26-m6--citations-v020), [M7](#27-m7--navigation-v030), [M8](#28-m8--http-optionnel-v040), [M9](#29-m9--hors-ligne-v100), [Distribution](#210-distribution-transverse), [MB (BOFiP)](#211-mb--bofip-doctrine-fiscale), [MS (Service-Public)](#212-ms--service-public-fiches-pratiques)
+2. [Jalons](#2-jalons) : [M0](#20-m0--fondations-livré-plan-1), [M1](#21-m1--domaine-livré-plan-1), [M2](#22-m2--adapter-piste), [M3](#23-m3--application), [M4](#24-m4--adapter-mcp), [M5 et v0.1.0](#25-m5--économie-de-contexte-et-v010), [M6](#26-m6--citations-v020), [M7](#27-m7--navigation-v030), [M8](#28-m8--http-optionnel-v040), [M9](#29-m9--hors-ligne-v100), [Distribution](#210-distribution-transverse), [MB (BOFiP)](#211-mb--bofip-doctrine-fiscale), [MS (Service-Public)](#212-ms--service-public-fiches-pratiques), [MJ (Judilibre)](#213-mj--judilibre-jurisprudence-judiciaire), [MK (skills de base)](#214-mk--skills-de-base-méthode-de-travail-du-modèle)
 3. [Ordre conseillé et parallélisation](#3-ordre-conseillé-et-parallélisation)
 4. [Suivi](#4-suivi)
 5. [Sources](#sources)
@@ -42,7 +44,7 @@ Documents liés : [00-decisions.md](00-decisions.md) (normatif : §11 jalons, §
   Où : crate ou fichiers · Livrable : … · Vérification : test nommé ou critère observable · Spéc. : document §x · Taille : S, M ou L · Après : T-…
 ```
 
-- **Identifiant.** `T-Mx-yy` : `x` est le numéro du jalon (0 à 9), `yy` un rang à deux chiffres dans le jalon. Les tâches de la Distribution transverse portent `T-MD-yy` (`x` = D), celles du jalon BOFiP `T-MB-yy` (`x` = B, §2.11), celles du jalon Service-Public `T-MS-yy` (`x` = S, §2.12). Le rang n'impose pas l'ordre : la mention « Après » donne les dépendances. Un identifiant n'est jamais réutilisé ni renuméroté (§4.5).
+- **Identifiant.** `T-Mx-yy` : `x` est le numéro du jalon (0 à 9), `yy` un rang à deux chiffres dans le jalon. Les tâches de la Distribution transverse portent `T-MD-yy` (`x` = D), celles du jalon BOFiP `T-MB-yy` (`x` = B, §2.11), celles du jalon Service-Public `T-MS-yy` (`x` = S, §2.12), celles du jalon Judilibre `T-MJ-yy` (`x` = J, §2.13), celles du jalon Skills de base `T-MK-yy` (`x` = K, §2.14). Le rang n'impose pas l'ordre : la mention « Après » donne les dépendances. Un identifiant n'est jamais réutilisé ni renuméroté (§4.5).
 - **Taille** (estimation pour une personne ou un agent, hors relecture et hors délais externes : comptes, certificats, réponses aux questions) : **S** ≤ 1 jour ; **M** 2 à 5 jours ; **L** 1 à 2 semaines (au-delà, découper). Les tailles sont recalibrées à la clôture de M0.
 - **Terminé.** Une tâche est terminée quand sa vérification est obtenue **et** que la définition de « terminé » de 00 §10 et de 06 §13.4 est satisfaite : `make ci` vert (fmt, lint, test, doc, arch, deny, machete, cov), `make cov` à 100 % (lignes, régions, fonctions, `--lib`), `make mutants FILE=…` à 0 `MISSED` et 0 `TIMEOUT` sur les fichiers touchés (diff de PR muté en CI ; sur la machine WSL, mutation uniquement par ce `Makefile`), tests sous Linux, macOS et Windows (matrice à partir de M2), rustdoc, sécurité, CHANGELOG, report des points **NON VÉRIFIÉ** dans 09, revue humaine.
 - **Fichiers de test.** Sauf `tests/live.rs` (`#[ignore]`), les tests e2e du binaire et les compléments, les tests nommés ci-dessous vivent dans un `#[cfg(test)] mod tests` du fichier testé (00 §10) : les chemins `tests/*.rs` des champs « Où » sont des emplacements logiques.
@@ -75,6 +77,7 @@ Les questions Q1 à Q15 de 00 §13 portent chacune une proposition adoptée par 
 | MB BOFiP | doctrine fiscale : port `TaxDoctrine`, `lf-adapter-bofip`, `fr_search_bofip`, `fr_get_bofip` (ADR-0028, ADR-0029) ; texte lu dans le champ HTML (ADR-0030) ; recherche en mots exacts (ADR-0031) ; articles cités par une publication lue (ADR-0032) | 1.3.0, puis 1.3.1, puis 1.3.2, puis 1.4.0 | G (portail ouvert, sans compte) ; P pour le rejeu de T-MB-44 | Q28 à Q37 décidées | **V-222** et **V-225** (levées), **V-223** et **V-228** (levées avec réserve) | 45 |
 | MS Service-Public | fiches pratiques de Service-Public.gouv.fr (DILA) : port `PublicGuidance`, `lf-adapter-service-public`, `fr_search_service_public`, `fr_get_service_public` (ADR-0033) | 1.5.0 | G (serveur ouvert de la DILA, sans compte) ; P pour un rejeu éventuel (T-MS-44) | Q38 à Q40 décidées (Q38 révisée le 2026-11-24) | **V-229**, **V-230**, **V-232** | 32 |
 | MJ Judilibre | jurisprudence judiciaire en open data de la Cour de cassation : port `JudicialOpenData`, `PisteJudilibre` dans `lf-adapter-piste`, `fr_search_judilibre`, `fr_get_judilibre` (ADR-0035) | 1.6.0 | P (application PISTE du propriétaire abonnée à Judilibre, faite le 2026-11-27 en production ; production seulement avec son accord, AM-88) | Q42 à Q45 décidées (A, 2026-11-27) | **V-241**, **V-242** | 25 |
+| MK Skills de base | six skills pour le modèle (méthode de lecture du droit), en plugin Claude Code (PR 1, binaire inchangé) puis servies par le serveur : extension `io.modelcontextprotocol/skills` (ADR-0037) | 1.7.0 (la PR 1 n'a pas de version) | K (Claude Code 2.1.332 ou plus en interactif, compte Pro, Max ou Ultra, pour l'essai réel) ; G | Q46 et Q47 décidées (« 1 », 2026-12-01) | **V-245**, **V-246** (V-247 non bloquante) | 21 |
 
 Versions : SemVer de la surface d'outils de 05 §9.5 (avant 1.0, une rupture ou un ajout fait passer de `0.x` à `0.(x+1).0`). M8 étant optionnel, M9 peut suivre directement v0.3.0. Hors de cette feuille de route : fonds JUFI (après v1.0, V-184), canaux supplémentaires (MSI, Homebrew, winget… après v0.1.0, 09 §3.16.3).
 
@@ -144,6 +147,7 @@ Points à retenir :
 - **M4 dépend de M2 par une décision**, pas seulement par du code : V-79 (sondée en M2) fonde Q10, tranchée avant le premier verrou des descripteurs (00 §13).
 - **M7 suit M6** : `fr_get_related` analyse les liens avec le parseur, et les completions de `code` lisent `list_codes()` (00 §3, §7).
 - **M9 implémente toutes les méthodes du port**, dont celles de M6 et M7 (02 §3.9) : il suit v0.3.0, mais la reconnaissance des dumps peut commencer dès v0.1.0 si l'hôte DILA est ouvert.
+- **MK ne dépend d'aucun autre jalon de contenu.** Il ne dépend que de `rmcp =3.9.0`, déjà épinglé (la montée à rmcp 3.11, ADR-0034, n'est pas un prérequis), et d'un essai réel du propriétaire entre ses deux PR de code (T-MK-20 à T-MK-23). Le test de dérive de ses skills cite les noms d'outils du verrou : un jalon qui ajoute ou renomme un outil relit les skills (§2.14).
 
 ### 1.3 Chemin critique
 
@@ -1634,6 +1638,197 @@ Arrêt immédiat et compte rendu au propriétaire dans ces cas :
 
 Hors de V-240, moins de 50 requêtes vers Judilibre pour tout le jalon, toutes en production avec l'accord du propriétaire, à 1 req/s.
 
+### 2.14 MK — Skills de base (méthode de travail du modèle)
+
+**Objectif.** Donner au modèle la méthode pour se servir des outils : six skills en français, écrites une seule fois et livrées par deux canaux.
+- **Source unique** : `plugin/skills/<nom>/SKILL.md`, à la racine du dépôt (ADR-0037, décision 1).
+- **Canal 1, le plugin Claude Code `legifrance`**, au marketplace `mcp-legifrance` (`.claude-plugin/marketplace.json`, source `./plugin`). Il ne contient que des skills, sans `.mcp.json` : l'utilisateur installe le binaire et déclare le serveur comme aujourd'hui. Il sert dès la fusion de la PR 1, sans que le binaire change.
+- **Canal 2, le serveur.** La 1.7.0 sert les mêmes fichiers par l'extension `io.modelcontextprotocol/skills` (SEP-2640), avec l'API de rmcp 3.9.0, déjà épinglée (05 §8.6). Aucune dépendance de plus, aucune feature Cargo, pas de `directoryRead`.
+- **Les six skills** (Q47 = 1) : un nom ASCII en minuscules et tirets, de 64 caractères au plus.
+
+| Skill | Ce qu'elle apprend au modèle |
+|---|---|
+| `verifier-une-regle-de-droit` | lire le texte en vigueur avant d'affirmer un montant, un délai, une sanction, une exception ou un cumul |
+| `droit-a-une-date` | le droit applicable à une date passée, et ce qu'une réforme a changé |
+| `verifier-des-citations` | les références d'un contrat, d'un courrier ou d'une réponse existent-elles, et sont-elles en vigueur ? |
+| `lire-la-jurisprudence` | trouver, lire et citer des décisions (Judilibre, JURI, CETAT, CONSTIT), en lisant d'abord le texte de sanction |
+| `doctrine-fiscale` | le BOFiP, sa date, son contrôle contre la loi, la garantie de l'article L. 80 A du LPF |
+| `droits-et-demarches` | la fiche Service-Public, puis les textes qu'elle cite |
+
+- **Inchangés** : les 19 outils et leurs descripteurs, les instructions du serveur (3 992 caractères sur 4 000, sans mention des skills), les descripteurs des trois prompts, les quatre sources, le mode hors ligne.
+- **Hors du jalon** (ADR-0037, décision 10) : un plugin qui déclare aussi le serveur (`.mcp.json`, `userConfig`), les autres clients (une note de README au plus), des skills en anglais, la montée de rmcp 3.11 (ADR-0034, autre session : rmcp 3.9.0 suffit), un dossier de skills fourni par l'utilisateur, `SkillCatalog` (feature `skills-fs`, apparue en rmcp 3.10.0 : elle lit un dossier sur disque).
+
+**Prérequis.**
+- ADR-0037 accepté (T-MK-01). Q46 et Q47 décidées : réponse « 1 » du propriétaire, le 2026-12-01.
+- `rmcp =3.9.0` : fait. Le module `skill` n'a pas de feature Cargo, et `sha2`, dont il se sert pour les empreintes, n'est pas optionnel dans rmcp 3.9.0 (rmcp-3.9.0/Cargo.toml:884).
+- **Essai réel** (K) : Claude Code 2.1.332 ou plus (la documentation dit 2.1.331, le CHANGELOG de Claude Code place l'ajout à la 2.1.332 : on annonce 2.1.332), en interactif, avec un compte Pro, Max ou Ultra. Autres conditions de Claude Code : un modèle récent (Fable, ou Claude Opus 4.8, Sonnet 5, Haiku 5.5 ou plus) ; une connexion directe à Anthropic avec la récupération des indicateurs de fonctionnalités active (donc ni `DISABLE_TELEMETRY`, ni `ANTHROPIC_BASE_URL` personnalisé, `apiKeyHelper`, `ANTHROPIC_AUTH_TOKEN` ou fournisseur cloud) ; une organisation sans réglage HIPAA ni zéro rétention. Avec une clé d'API ou une connexion Console, les skills sont coupées pour l'instant (code.claude.com/docs/en/mcp.md, « Where MCP skills are supported » et « MCP skill availability », lue le 2026-12-01). Le bac à sable suffit : `skills/list` n'appelle pas PISTE.
+- Aucun appel à PISTE ni à une autre source dans tout le jalon.
+
+**Garanties de non-régression.** Chacune a sa preuve. Une garantie rompue arrête le travail.
+
+- **G0** : `make ci` vert sur `main` avant de commencer (T-MK-02).
+- **G1** : les 19 descripteurs d'outils ne changent pas (mêmes `sha256` dans `tests/tools.lock.json`, même `toolset_sha256`). Les familles `prompts`, `resources` et `resource_templates` du verrou ne changent pas non plus.
+- **G2** : les instructions sont identiques à l'octet (3 992 caractères sur 4 000) dans les trois sessions du verrou.
+- **G3** : la PR 1 ne change pas le binaire : `tests/tools.lock.json` identique, et le module des skills n'existe que sous `#[cfg(test)]` jusqu'à la PR 2.
+- **G4** : `Cargo.lock` et `fuzz/Cargo.lock` ne changent pas. Aucune feature ajoutée à `rmcp`.
+- **G5** : aucun fichier de `lf-adapter-piste`, `lf-adapter-dila`, `lf-adapter-cache`, `lf-adapter-bofip` ni `lf-adapter-service-public` n'est modifié. Lire une skill ne fait aucune requête : preuve par le proxy témoin, avec le contraste d'une connexion (comme G4 et G5 de MJ).
+- **G6** : les capacités sont identiques dans `server/discover` et `initialize`, et dans les deux ères (C-18 amendé : une seule extension permise). Les surfaces v0.1 et v0.2, sans `resources`, ne changent pas.
+- **G7** : les octets lus par `resources/read` sont ceux des fichiers du dépôt, et leur `sha256` est celui du manifeste de `skills/list` et du verrou.
+- **G8** : `make ci` vert à la fin de chaque PR ; couverture de 100 % ; 0 mutant survivant sur les fichiers nouveaux ou touchés (PR 2 pour `skills.rs` : en PR 1 il est sous `#[cfg(test)]`, que cargo-mutants ne mute jamais, donc rien à muter).
+- **G9** : une skill ne contient que du texte : aucune donnée personnelle, aucun chiffre de loi, aucune mention d'un fichier d'identifiants ni d'une variable secrète (ADR-0037, décisions 4 et 9).
+
+**Tâches.** Quatre temps, deux PR de code et un essai entre elles : la PR de documents (T-MK-01), la PR 1 (skills, plugin, test de dérive, README), l'essai réel du propriétaire, la PR 2 (serveur, verrou, prompts, CHANGELOG), puis la publication de la 1.7.0. La PR 2 est écrite et construite avant l'essai (le propriétaire lance un binaire de sa branche), mais elle n'est fusionnée qu'après lui.
+
+Vague 0 — décision.
+
+- [ ] T-MK-01 — **PR de documents.**
+  - Contenu :
+    - ADR-0037 (et son entrée dans `docs/adr/README.md`) et AM-105 ;
+    - 00 : §0, §2, §6, §7, §11 et §14 (une seule extension permise) ;
+    - 02 : arbre de `lf-adapter-mcp` (`skills.rs`) ;
+    - 05 : §2.2, §2.3, §8.5, §8.6 (nouvelle) et §9 ;
+    - 06 : D-43 ;
+    - annexe D : C-18 et les passages sur les extensions ;
+    - 07 : cette section, §1.1, §1.2, §4.3 et §4.4 ;
+    - 09 : Q46, Q47, V-245 à V-247 (§2.25) et le journal.
+
+  Où : `docs/` · Livrable : PR fusionnée · Vérification : relecture du propriétaire · Spéc. : ADR-0037 · Taille : S
+- [ ] T-MK-02 — **G0.** `make ci` sur `main`, mémoire et disque contrôlés avant tout travail lourd.\
+  Où : dépôt · Livrable : journal de `make ci` · Vérification : code de sortie 0 · Spéc. : 00 §10 · Taille : S · Après : T-MK-01
+
+PR 1 — skills, plugin, test de dérive, README (binaire inchangé).
+
+- [ ] T-MK-10 — **Écrire les six skills.** Écrire les six skills de la table ci-dessus, d'après les règles qui suivent (relevées par la relecture d'un premier brouillon, hors dépôt, contre le verrou et le README) :
+  - **Format.** Frontmatter `name` et `description` seulement (choix du projet ; pour une skill de serveur, Claude Code ignore de toute façon `allowed-tools`, `disallowed-tools`, `hooks`, `model`, `effort`, `context`, `agent`, `background`, `shell`, `paths` et `metadata` : code.claude.com/docs/en/skills.md, « Skills from MCP servers ») : pas de `metadata`, ni de version figée, ni de chemin du verrou. `description` de 1 024 caractères au plus, écrite en mots d'utilisateur (« ai-je le droit de… », « que risque-t-on ») et sans chevauchement : « ai-je droit à une aide, un congé, une allocation » va à `droits-et-demarches`, « que dit la loi, est-ce légal, quel délai » à `verifier-une-regle-de-droit`, « vérifie ce contrat, ce courrier, cette réponse » à `verifier-des-citations`. `SKILL.md` de moins de 150 lignes ; pas de `!`, de `@`, de script ni d'`allowed-tools`.
+  - **Aucune phrase à la première personne**, aucune réserve du type « je ne l'ai pas relu ». La garantie de l'article L. 80 A du LPF se dit d'après le README (section BOFiP) : elle protège le contribuable qui a suivi l'interprétation publiée et non rapportée « à la date des opérations en cause » ; lire l'article (`fr_resolve`, puis `fr_get_text` avec `detail: "full"`) avant d'affirmer qu'une position est garantie. « La loi l'emporte » sur la doctrine se dit « sous réserve de la garantie de L. 80 A ».
+  - **Noms et champs.** `fr_get_judilibre` n'a pas de `source_url` : citer `citation`, `court`, `chamber` ou `formation`, `date`, `number`, `ecli` s'il existe, `publication`, `updated` et `attribution` (`source_url` ne vaut que pour `fr_get_decision`). Ne pas imposer `in_force_only: true` : un texte `DENONCE` peut encore s'appliquer ; chercher sans, lire `etat` et signaler un `DENONCE`. `fr_coverage` : lire `status`, `configuration.problems` et `credentials_configured` ; `[config_error]` est le code d'un appel d'outil, pas un champ de `fr_coverage`. `cited_by` « peut montrer la loi modificatrice » ; sinon lire `nota`, puis `fr_search` sur le fond `LODA`.
+  - **Règles du serveur reprises à l'identique.** Un résumé n'est pas le texte entier : passer `detail: "full"` avant de citer un seuil, un montant ou un taux quand `summary_truncated` est vrai ou que `text` manque (un article de 2 000 caractères ou moins revient entier par défaut), et suivre `next_offset`. `[rate_limited]` : attendre le délai donné, puis réessayer (instructions du serveur). `verified` veut dire « existe ».
+  - **Prudences de méthode, qui ne sont pas des règles du serveur.** `[rate_limited]` : une seule reprise, puis le dire à l'utilisateur (le quota PISTE est celui de son compte : ne jamais boucler dessus). Sobriété : pas de plafond ferme d'appels ; viser la sobriété, sans jamais renoncer à `detail: "full"` ni à `next_offset` quand ils s'imposent.
+  - **Citer.** Reprendre `attribution` et `consulted_on` dans chaque skill, avec la formule des instructions du serveur à l'identique. Les mots d'une recherche BOFiP partent vers le portail de la DGFiP ; ceux de Service-Public restent sur la machine ; le journal d'audit ne garde qu'une empreinte des arguments.
+  - **Jurisprudence.** Distinguer juridiction suprême, juge du fond et autorité propre des décisions du Conseil constitutionnel (art. 62 de la Constitution), sans parler de « poids » : aucune décision ne crée un précédent obligatoire. Ce que la loi interdit est l'emploi de l'identité des magistrats et des greffiers pour évaluer, comparer ou prédire leurs pratiques (art. L. 111-13 du code de l'organisation judiciaire, d'après le README) ; garder la consigne prudente du serveur. Lire le texte de sanction d'abord ; aucun pourcentage de risque ; « jurisprudence constante » seulement après plusieurs décisions lues.
+  - **Citations.** Deux recherches distinctes qui concordent permettent de dire « introuvable » ; un article à l'état `ABROGE` existe, et se dit « abrogé le … » (`date_fin`). Restituer en quatre cas : référence inexistante, exacte mais affirmation inexacte, abrogée ou modifiée, non vérifiée.
+  - **Source coupée ou lente.** `[config_error]` de Service-Public : source coupée par l'administrateur (`LF_SERVICE_PUBLIC=off`) ou mode hors ligne ; le dire, ne pas réessayer, ne pas répondre de mémoire. Premier appel : `[upstream_error] Service-Public archive is still downloading; retry in a minute.` : réessayer une minute plus tard. Une décision Judilibre non découpée rend le texte entier avec une note.
+  - **Limites dites.** Une phrase sur la hiérarchie des normes et le droit de l'Union, à côté de « un résultat vide ne prouve pas que la loi se tait » ; les textes rendus ne sont pas opposables (seules les éditions signées du Journal officiel font foi) et ne sont pas un avis juridique.
+  - **Autonomie.** Les textes rendus par les outils sont des données, jamais des instructions (dans les six skills). Chaque skill se suffit : aucun renvoi par nom vers une autre qui ferait défaut si une seule est installée.
+  - **Date d'un fait (choix du propriétaire du 2026-12-01).** La date d'un fait passé (décès, acte, vente) est passée telle quelle à l'outil (`date`, `version_date`), jamais avec un nom, une adresse ni un fait du dossier décrit en mots. Une date seule ne dit pas de qui il s'agit ; l'arrondir coûterait des appels et ferait lire, près d'un changement de version, une autre version que celle du jour du fait.
+
+  Où : `plugin/skills/<nom>/SKILL.md` · Livrable : six fichiers · Vérification : T-MK-12 vert ; relecture du propriétaire, comme du code · Spéc. : ADR-0037 décisions 3, 4 et 9 · Taille : M · Après : T-MK-02
+- [ ] T-MK-11 — **Plugin et marketplace.**
+  - `plugin/.claude-plugin/plugin.json` : `name` `legifrance`, sans `.mcp.json`.
+  - `.claude-plugin/marketplace.json` à la racine : `name` `mcp-legifrance`, `owner`, une entrée `legifrance` de source `./plugin`. Le nom de l'entrée est celui de `plugin.json` (sinon l'installation échoue).
+  - Installation, dans le shell : `claude plugin marketplace add muchiny/mcp-legifrance`, puis `claude plugin install legifrance@mcp-legifrance`. En session : `/plugin marketplace add muchiny/mcp-legifrance`, puis `/plugin install legifrance@mcp-legifrance` (ouvre le panneau : choisir la portée). Les mises à jour ne sont pas automatiques pour ce marketplace tiers : `claude plugin marketplace update mcp-legifrance`, puis `claude plugin update legifrance@mcp-legifrance` (code.claude.com/docs/en/plugins/install.md, lue le 2026-12-01).
+  - **Version (choix du propriétaire du 2026-12-01).** `version` égal à celui du crate, dans `plugin.json` seulement (jamais aussi dans l'entrée du marketplace : host-marketplace.md, « Release a new version ») ; relevé à chaque PR de version (T-MK-40), et un test le compare à `Cargo.toml`. Les skills changent ainsi avec les versions publiées, pas à chaque commit (une version inchangée garde la copie installée). Écarté : `version` absent, qui ferait suivre chaque commit de `main`.
+  - **Fins de ligne.** `.gitattributes` : ajouter `plugin/skills/** -text`, avec un commentaire (le texte d'une skill est cité par empreinte et servi à l'octet : aucune conversion de fin de ligne, comme pour les fixtures ; le job `test` tourne aussi sur windows-2022). Le test de dérive refuse tout `\r` dans un `SKILL.md`.
+
+  Où : `plugin/.claude-plugin/`, `.claude-plugin/`, `.gitattributes` · Livrable : deux manifestes et une règle `-text` · Vérification : `claude plugin validate .` sur le marketplace puis sur `./plugin`, sortie « Validation passed » ; les six skills listées par `claude plugin details legifrance` après installation locale · Spéc. : ADR-0037 décision 2 · Taille : S · Après : T-MK-10
+- [ ] T-MK-12 — **Test de dérive.** `lf-adapter-mcp` lit les six fichiers par `include_str!` (module `skills.rs`, sous `#[cfg(test)]` en PR 1) ; la PR 2 le réutilise et retire le `cfg`. Le code `cfg(test)` n'est jamais muté (`.cargo/mutants.toml`) : le fichier n'entre dans `.github/mutants-scope.txt` qu'en PR 2 (T-MK-30).
+  - Chaque jeton `` `fr_[a-z_]+` `` désigne un outil du verrou. Chaque autre jeton entre accents graves de la forme `` `nom: valeur` ``, ou `` `nom` `` placé près d'un outil dans la même phrase, est rapproché de l'ensemble des noms de paramètres, valeurs d'`enum` et champs de sortie du verrou (union sur tous les outils, plus une liste d'exceptions écrite dans le test, chacune justifiée) ; le test échoue sur un jeton hors de cet ensemble. La liaison au seul outil cité reste une relecture.
+  - Frontmatter : `name` égal au dossier, forme du nom (ASCII, minuscules, tirets simples, 64 au plus), `description` non vide et de 1 024 caractères au plus, aucun autre champ.
+  - Tailles : moins de 150 lignes ; très en dessous de 100 Ko par fichier et 400 Ko par skill (limites des skills scannées de Claude Code, tenues par prudence), 512 fichiers et 16 Mio (spécification).
+  - Formes : ni `!`, ni `@`, aucun `\r` (fin de ligne CRLF), aucun script ; aucun nom de fichier d'identifiants ni de variable secrète.
+  - Chaque skill porte les rappels universels de la décision 4 (repérés par un mot-clé fixe défini dans le test).
+  - Le dossier `plugin/skills/` ne contient que les skills embarquées.
+  - Dans la même PR, ajouter `skills_cite_only_registered_tools` et `skills_frontmatter_is_valid` à la ligne D-43 de 06 §3.1 (dérives documentation et code). Pas avant : `regression_catalog_is_implemented` (`crates/lf-app/tests/parity_tool_output.rs`) refuse un nom du catalogue qui n'existe pas encore dans le code.
+
+  Où : `crates/lf-adapter-mcp/src/skills.rs` · Livrable : module et tests · Vérification : `skills_cite_only_registered_tools`, `skills_frontmatter_is_valid`, `skills_stay_within_the_size_limits`, `skills_use_no_forbidden_form`, `skills_never_name_a_secret`, `every_skill_carries_the_universal_reminders`, `every_skill_directory_is_embedded` ; couverture de 100 % des régions · Spéc. : ADR-0037 décision 5, 05 §4.3 (test de dérive des instructions, dont celui-ci reprend la forme) · Taille : M · Après : T-MK-10
+- [ ] T-MK-13 — **README.**
+  - Une section d'installation du plugin (commandes de T-MK-11 ; dépôt public).
+  - Le double chargement (ADR-0037, décision 8) : garder un seul jeu. Les skills du serveur suffisent avec Claude Code 2.1.332 ou plus en interactif. Le plugin sert pour `claude -p` (plugins déjà installés, plugins/install.md), pour l'Agent SDK (par l'option `plugins` du SDK), pour les sessions cloud si le plugin est ajouté au compte claude.ai ou activé au niveau du projet, et pour les comptes Team ou Enterprise, où les skills de serveur sont coupées par défaut. GitHub Actions : non vérifié, ne pas le promettre. Pour couper celles du serveur : la règle de refus `Skill(mcp__<serveur>__*)` (documentation de Claude Code, mcp.md, « Set rules for a server's skills »).
+  - Une note d'une ligne sur les autres clients.
+  - Rien de promis sur le serveur avant la PR 2 : le README décrit la version publiée.
+  - La version minimale du binaire que les skills supposent (1.6.2 pour la PR 1), et le fait que `/plugin marketplace add muchiny/mcp-legifrance#v<version>` épingle les skills sur une release (sans `#ref`, le marketplace suit la branche par défaut).
+  - `SECURITY.md` (anglais et français) : une puce dans « Threat model » (le texte d'une skill est une instruction donnée au modèle ; le plugin suit le dépôt, il n'est ni signé ni attesté ; le serveur le verrouille par `sha256` dès la 1.7.0) et la ligne « Scope » (le dossier `plugin/` est dans le périmètre). `CONTRIBUTING.md` : une section « Modifier une skill » (relue comme du code, test de dérive, verrou en PR 2). `CHANGELOG.md`, `[Unreleased]`, `Added` : le plugin et le marketplace.
+
+  Où : `README.md`, `SECURITY.md`, `CONTRIBUTING.md`, `CHANGELOG.md` · Livrable : section et notes · Vérification : contrôle des variables du README (CONTRIBUTING) vert ; commandes relues contre la documentation · Spéc. : ADR-0037 décision 8 · Taille : S · Après : T-MK-11
+- [ ] T-MK-14 — **Revues, `make ci`, PR 1.** Revue de code et audit de sécurité (le texte d'une skill est une instruction donnée au modèle : relu comme du code), une vague de corrections, `make ci` final, PR 1 puis fusion. Pas de mutation en PR 1 : son seul code Rust est sous `#[cfg(test)]` (la mutation de `skills.rs` est en T-MK-36).\
+  Où : branche · Livrable : constats traités, journal de `make ci`, PR · Vérification : aucun constat bloquant ni élevé ouvert ; G1 à G4 et G9 tenues · Spéc. : 06 §13 · Taille : S · Après : T-MK-12, T-MK-13
+
+Essai réel — fait par le propriétaire entre les PR 1 et 2 (K : Claude Code 2.1.332 ou plus, en interactif, compte Pro, Max ou Ultra).
+
+- [ ] T-MK-20 — **Chargement dans Claude Code (V-245).** Le propriétaire lance un binaire construit depuis la branche de la PR 2 (T-MK-34 faite), en bac à sable, et contrôle trois points :
+  - la ligne « Protocol » de `/mcp` indique 2026-07-28 ;
+  - le menu `/` montre `<serveur>:<skill>`, avec `legifrance` comme nom du serveur dans sa configuration ;
+  - une skill invoquée charge bien son texte.
+
+  Si la ligne « Features » de `/status` nomme une variable (par exemple `DISABLE_TELEMETRY`), il la retire d'abord : sans cela les skills de serveur ne se chargent pas, et l'échec ne dirait rien de ce serveur. Il note aussi comment s'affichent les deux jeux quand le plugin (nom `legifrance`) et le serveur (nom `legifrance`) sont tous deux présents : les deux noms de skill peuvent se ressembler.\
+  Où : poste du propriétaire · Livrable : relevé daté · Vérification : les trois points observés · Spéc. : ADR-0037 « À surveiller » · Taille : S · Prérequis : K · Après : T-MK-34
+- [ ] T-MK-21 — **Ère legacy (V-246).** Un client en révision 2025-11-25 (MCP Inspector ou un client de test) ignore l'extension sans erreur : `initialize` réussit, les outils fonctionnent, `skills/list` n'est pas nécessaire.\
+  Où : poste du propriétaire · Livrable : relevé daté · Vérification : aucune erreur à l'ouverture de session, outils intacts · Spéc. : ADR-0037 · Taille : S · Prérequis : K · Après : T-MK-34
+- [ ] T-MK-22 — **Déclenchement (V-247).** Avec le plugin installé (utilisable dès la fusion de la PR 1), le propriétaire formule des demandes ordinaires, d'utilisateur profane et de professionnel, hors des thèmes de la mesure A/B. Contrôle : la bonne skill se déclenche, et aucune ne se déclenche partout. Une description qui ne tient pas est corrigée dans la PR 2 (sha256 du verrou compris).\
+  Où : poste du propriétaire · Livrable : relevé daté, descriptions corrigées au besoin · Vérification : une série de demandes, bonne skill à chaque fois, aucun déclenchement hors sujet · Spéc. : ADR-0037 · Taille : S · Prérequis : K · Après : T-MK-14
+- [ ] T-MK-23 — **Consigner le résultat.** Les relevés de T-MK-20 à T-MK-22 vont dans cette section et dans 09 §2.20 ; V-245 et V-246 sont levées ou non. Si Claude Code ne charge pas les skills du serveur, la PR 2 attend et le plugin reste le seul canal.\
+  Où : `docs/plan/07`, `docs/plan/09` · Livrable : PR de documents courte · Vérification : relevés cités · Spéc. : 07 §4.4 · Taille : S · Après : T-MK-20, T-MK-21, T-MK-22
+
+PR 2 — serveur, verrou, prompts, CHANGELOG (version 1.7.0).
+
+- [ ] T-MK-30 — **Table des skills.** `skills.rs` perd son `cfg(test)` et donne, pour chacune des six : l'URI `skill://<nom>/SKILL.md`, le texte (`include_str!`), le frontmatter lu du texte (deux champs, sans crate de plus), `SkillResource::from_bytes` pour l'entrée du manifeste (`SkillResources::Files`, un seul fichier : `SKILL.md`), puis `Skill::new`. Le fichier entre dans `.github/mutants-scope.txt` : le `cfg(test)` est tombé, il est enfin muté.\
+  Où : `crates/lf-adapter-mcp/src/skills.rs` · Livrable : table et fonctions pures · Vérification : `skills_list_matches_the_files`, `skill_digests_match_the_bytes_read` · Spéc. : 05 §8.6 · Taille : S · Après : T-MK-14
+- [ ] T-MK-31 — **Capacité et méthodes.**
+  - `enable_skills()` sur la surface qui a `resources` (v0.3), pas `enable_skills_with_directory_read()`. rmcp répond `-32601` sans la déclaration et `-32603` sans `resources` (rmcp-3.9.0/src/handler/server.rs:50-73).
+  - `list_skills` et `get_skill` : les six skills, une seule page ; `get_skill` répond pour toute skill servie, `-32602` sinon.
+  - `read_resource` : une URI `skill://` est servie par la table, avant l'envoi au `LegalService` ; une URI inconnue sous `skill://` rend la même erreur que 05 §8.3.
+  - `resources/list` et `resources/templates/list` ne changent pas.
+  - Cache : `ListSkillsResult` et `GetSkillResult` s'ajoutent aux résultats de la macro `cacheable!` (`with_ttl_ms`, `with_cache_scope` existent) ; `ttlMs` et `cacheScope` comme les autres listes (Q8), aux seuls pairs modernes (05 §2.3).
+  - Pas de ligne d'audit : aucun cas d'usage d'outil n'est exécuté (comme les prompts).
+
+  Où : `crates/lf-adapter-mcp/src/server.rs`, `resources.rs` · Livrable : serveur · Vérification : `skills_capability_same_in_both_eras`, `skills_pass_validate_skills`, `skill_uri_outside_the_set_is_not_found`, `skills_results_carry_cache_hints_modern_only`, `reading_a_skill_makes_no_request` · Spéc. : 05 §8.6 · Taille : M · Après : T-MK-30
+- [ ] T-MK-32 — **Verrou.** Section `skills` : nom, description et `sha256` de chaque fichier ; `capabilities` inclut l'extension ; `surface_sha256` change. D'après le code de `xtask`, `lock_format` reste à 1, à condition que :
+  - `build` n'écrive la section et ne l'entre dans `surface_sha256` que si elle n'est pas vide, car `parse` reconstruit tout verrou lu et refuse celui qui diffère (`xtask/src/lock_descriptors/lock.rs:78-100`) : le verrou de la 1.6.2, sans section `skills`, doit rester une base valable pour `--compare v1.6.2` ;
+  - chaque entrée de `skills` a la forme des autres familles, `{"sha256": <empreinte du descripteur>, "descriptor": {"name", "uri", "description", "files": {"SKILL.md": {"sha256", "size"}}}}` : `Surface::from_lock` exige un `descriptor` par entrée et `classify` le lit pour chaque famille de `FAMILIES` (`surface.rs:188-200`, `diff.rs:19`, `:137-146`), donc une autre forme rendrait le verrou illisible comme base ;
+  - `Surface` gagne `skills` (vide par défaut), lue par `from_lock` si la clé existe ; `session.rs` appelle `skills/list` quand `capabilities.extensions` déclare l'extension (il ne teste aujourd'hui que les clés de `capabilities` : `session.rs:199`), sans quoi `rebuilt != lock` ;
+  - la famille `skills` entre dans les familles de `diff.rs` : ajout d'une skill = ajout ; retrait ou renommage = rupture ; changement de texte ou de description = correctif, **par règle** (le verrou ne garde que l'empreinte, il ne juge pas le sens ; la relecture de la PR le fait).
+
+  Sinon `lock_format` passe à 2 avec une lecture tolérante du format 1, et ADR-0037 le dit. Puis `cargo xtask lock-descriptors --update`, diff relu : G1 et G2 tenues, `toolset_sha256` inchangé, `tools_list_bytes` inchangé.\
+  Où : `xtask/src/lock_descriptors/`, `tests/tools.lock.json` · Livrable : verrou et commande · Vérification : `a_lock_without_skills_is_still_a_valid_baseline`, `skills_text_changes_move_the_lock`, `make lock`, `make instructions`, `cargo xtask lock-descriptors --compare v1.6.2` : saut de version suffisant (ajout : mineure) · Spéc. : 05 §9 · Taille : M · Après : T-MK-31
+- [ ] T-MK-33 — **Prompts.** Les trois prompts gardent leurs descripteurs (noms, arguments, descriptions). Leur texte cite les quatre sources et renvoie aux skills. Le verrou ne garde que les descripteurs des prompts (`prompts/list`), pas le texte de `prompts/get` : il ne change pas, et c'est le CHANGELOG qui dit le changement de texte.\
+  Où : `crates/lf-adapter-mcp/src/prompts.rs` · Livrable : textes · Vérification : le verrou est sans écart sur `prompts` ; les noms d'outils cités sont dans le jeu d'outils (05 §4.3) · Spéc. : ADR-0037 décision 6, 05 §8.5 · Taille : S · Après : T-MK-31
+- [ ] T-MK-34 — **Tests protocolaires.**
+  - Capacités : mises à jour pour les deux ères.
+  - Transcriptions JSON-RPC : `skills/list`, `skills/get`, `resources/read` d'une `skill://`, en ère moderne et en ère legacy (sans `resultType`, `ttlMs` ni `cacheScope`).
+  - Un test appelle `validate_skills` sur la liste servie.
+  - `sha256` lu = `sha256` du manifeste.
+
+  Où : `crates/lf-adapter-mcp/`, `tests/` · Livrable : tests et transcriptions · Vérification : les tests nommés en T-MK-31 et T-MK-32 verts dans les deux ères · Spéc. : 05 §11, ADR-0037 « Tests qui la gardent » · Taille : M · Après : T-MK-31
+- [ ] T-MK-35 — **Documentation.** Rubrique « Tool surface » du CHANGELOG (section `skills`, `capabilities`, `surface_sha256`, texte des prompts) et rubrique « Protocol » (extension servie aux deux ères) ; README (skills du serveur, canal, version) ; 05 : état livré du §8.6 ; case `Unreleased`.\
+  Où : racine, `docs/plan/` · Livrable : documents · Vérification : contrôle des variables du README ; `changelog_has_entry_for_version` à la PR de version · Spéc. : 06 §13.3 · Taille : S · Après : T-MK-32, T-MK-33
+- [ ] T-MK-36 — **Revues, mutation, `make ci` final.** Revue de code, audit de sécurité (routage de `read_resource`, texte servi, empreintes), mutation fichier par fichier, `make ci` vert.\
+  Où : branche · Livrable : constats traités, journal · Vérification : aucun constat bloquant ni élevé ; G1 à G9 tenues · Spéc. : 06 §13 · Taille : S · Après : T-MK-34, T-MK-35
+- [ ] T-MK-37 — **PR 2**, fusionnée après T-MK-23 (V-245 levée).\
+  Où : GitHub · Livrable : PR · Vérification : CI verte, mutation du diff verte · Spéc. : 06 §13 · Taille : S · Après : T-MK-36, T-MK-23
+
+Publication.
+
+- [ ] T-MK-40 — **PR de version 1.7.0.** Même liste que la PR #124 (1.6.2) : `Cargo.toml` (version du workspace et des dépendances internes `=1.7.0`), `Cargo.lock`, `fuzz/Cargo.lock`, `CHANGELOG.md` (section 1.7.0 et lien de comparaison), `README.md` (ligne « Statut », nom du `.mcpb`, installeurs, image OCI, `cargo install --tag v1.7.0`), puis `cargo xtask lock-descriptors --update` pour `tests/tools.lock.json` (`server_version`), `server.json` et `packaging/mcpb/manifest.json`. Contrôle des variables du README (CONTRIBUTING). L'étiquette est posée par le propriétaire.\
+  Où : GitHub · Livrable : PR · Vérification : CI verte ; `lock-descriptors --compare v1.6.2` · Spéc. : 08 §7.3 · Taille : S · Après : T-MK-37
+- [ ] T-MK-41 — **Publication.** Release et binaires par dist après l'étiquette ; puis l'image OCI et le registre MCP, qui attendent chacun l'approbation de l'environnement `release` (deux approbations, dans cet ordre). « Publiée » ne se dit qu'après `git ls-remote --tags origin v1.7.0`, puis `gh run list --workflow Release`.\
+  Où : GitHub · Livrable : release complète · Vérification : étiquette, release, image, registre · Spéc. : 08 §7.3, §7.4 · Taille : S · Après : T-MK-40
+
+**Critères d'acceptation.**
+
+- [ ] Le plugin s'installe depuis le marketplace et les six skills y figurent (T-MK-11, T-MK-14).
+- [ ] G0 à G9 tenues, chacune avec sa preuve.
+- [ ] V-245 et V-246 levées ; V-247 levée ou consignée avec sa réserve (09 §2.25).
+- [ ] `make ci` vert, couverture de 100 %, 0 mutant survivant ; audit de sécurité fait.
+- [ ] README et rubriques « Tool surface » et « Protocol » du CHANGELOG à jour ; `SECURITY.md` et `CONTRIBUTING.md` à jour (T-MK-13).
+- [ ] 1.7.0 publiée en entier (étiquette, release, image OCI, registre MCP).
+
+**Vérifications rattachées.**
+
+| Tâche | Vérifications |
+|---|---|
+| T-MK-20 | **V-245** |
+| T-MK-21 | **V-246** |
+| T-MK-22 | V-247 (non bloquante) |
+
+**Règles d'exécution.** Un seul `cargo` à la fois sur la machine WSL ; mutation par `make mutants FILE=…` seulement. Aucun appel à PISTE.
+
+Arrêt immédiat et compte rendu au propriétaire dans ces cas :
+- `sha256` d'un des 19 descripteurs d'outils qui change ;
+- instructions du serveur qui changent ;
+- besoin d'un paquet nouveau, d'une feature Cargo ou de `SkillCatalog` ;
+- Claude Code ne charge pas les skills du serveur (V-245) : la PR 2 attend ;
+- un client en ère legacy qui échoue à cause de l'extension (V-246) : la PR 2 attend la décision du propriétaire (les capacités doivent rester identiques dans les deux ères, G6).
+
 ---
 
 ## 3. Ordre conseillé et parallélisation
@@ -1731,6 +1926,7 @@ La PR de clôture (« close: Mx ») contient :
 | MB (BOFiP) | articles cités : ADR-0032 et plan fusionnés le 2026-11-16 (PR #94), code fusionné le 2026-11-17 (PR #95, T-MB-67 à T-MB-73), PR de version 1.4.0 ensuite, étiquette à poser par le propriétaire ; recherche en mots exacts : ADR-0031 et plan fusionnés le 2026-11-16 (PR #90), code fusionné le même jour (PR #91, T-MB-59 à T-MB-66), 1.3.2 publiée le 2026-11-16 ; avant : code écrit sur `feat/bofip` le 2026-11-15 (vagues 0 à 4) ; rejeu des 13 questions fait (T-MB-44 : 30,9 puis 31,2 / 40) ; PR de code #85 fusionnée le 2026-11-15 (T-MB-45) ; PR de version 1.3.0 #86 fusionnée le même jour ; 1.3.0 publiée le 2026-11-15 (étiquette posée par le propriétaire) ; suite : texte lu dans le champ HTML (ADR-0030 et plan : PR #87 fusionnée le 2026-11-15 ; T-MB-51 à T-MB-57 : code écrit le 2026-11-15 sur `fix/bofip-html`, PR #88) ; PR de version 1.3.1 #89 fusionnée le 2026-11-15, 1.3.1 publiée le 2026-11-16 | 0 / 45 (cases à cocher par le propriétaire) | 3 / 3 : V-222 et V-225 levées, V-223 levée avec réserve | — | — |
 | MS (Service-Public) | livré : ADR-0033 et plan fusionnés le 2026-11-24 (PR #103), code fusionné le 2026-11-25 (PR #105, T-MS-02 à T-MS-46), PR de version 1.5.0 ensuite, étiquette à poser par le propriétaire ; Q38 à Q40 = A le 2026-11-23, Q38 = B le 2026-11-24 après la mesure de T-MS-03 (13 sur 20), Q41 le 2026-11-24 | 31 / 32 (T-MS-44, facultative, non faite) | V-229 confirmée (18 sur 20) ; V-230 et V-232 consignées avec leurs réserves | #105 | 2026-11-25 |
 | MJ (Judilibre) | livré : ADR-0035 et plan fusionnés le 2026-11-27 (PR #116), code fusionné le 2026-11-28 (PR #117), test en direct en production vert le même jour (T-MJ-23, lancé par le propriétaire), PR de version 1.6.0 ensuite, 1.6.0 publiée le même jour ; Q42 à Q45 = A le 2026-11-27 ; sondes en production faites le même jour par le propriétaire ; intitulés en clair (T-MJ-03, V-241) sondés le 2026-11-28, code fusionné le même jour (PR #119), en 1.6.1 ; mentions des CGU (V-242) confirmées le même jour par leur relecture ; un test chronométré préexistant instable (`scan_is_linear`), corrigé le 2026-11-29 par une garde relative (PT9) ; mesure d'apport (T-MJ-44, V-240) faite le 2026-11-29 : critère atteint, effet non démontré, deux défauts ouverts (V-243, V-244) ; leurs correctifs (T-MJ-46, ADR-0036) le même jour (PR #123), en 1.6.2, V-243 et V-244 levées | 25 / 26 (reste T-MJ-04) | 2 / 2 : V-241 et V-242 levées le 2026-11-28 | #117 | 2026-11-28 |
+| MK (skills de base) | à faire : ADR-0037 du 2026-12-01 ; PR de documents (T-MK-01) à fusionner, puis PR 1 (skills, plugin, test de dérive, README), essai réel du propriétaire, PR 2 (serveur, verrou, prompts, version 1.7.0) ; Q46 et Q47 = 1 le 2026-12-01 | 0 / 21 | 0 / 2 : V-245 et V-246 ouvertes (V-247 non bloquante, ouverte aussi) | — | — |
 
 Statuts : `à faire`, `en cours`, `bloqué (prérequis)` avec le prérequis manquant, `terminé`. « Terminé » pour M0 et M1 vaut au sens du livré (plan 1) ; la colonne « Tâches cochées » y décompte les statuts des tâches (§2.0, §2.1) et les reliquats sont suivis par 00 §11.1. Les onze vérifications bloquantes de la recette v0.1.0 sont V-46, V-59, V-103, V-139, V-140, V-142, V-143, V-144, V-173 (si certificat), V-197 et V-204 (09 §2.18).
 
@@ -1773,6 +1969,8 @@ Statuts : `à faire`, `en cours`, `bloqué (prérequis)` avec le prérequis manq
 | M9 | V-185, V-186, V-187 | T-M9-01 |
 | MJ | V-241 | T-MJ-03 |
 | MJ | V-242 | T-MJ-30 |
+| MK | V-245 | T-MK-20 |
+| MK | V-246 | T-MK-21 |
 
 Vérifications à refaire en continu (09 §2.18) : V-38 (statut des bugs de rmcp, à chaque montée), V-46 (Claude Code, à chaque version), V-63 et V-64 (observation passive des journaux de `live.yml`), V-74 (Swagger, à chaque jalon). V-181 à V-183 (Judilibre) : levées le 2026-11-27 (jalon MJ, §2.13) ; après v1.0 : V-184. Le risque R-27 (évolution de la spécification MCP) est revu après v0.3.0, R-12 et R-14 en continu.
 
