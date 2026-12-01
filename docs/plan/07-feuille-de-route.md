@@ -1728,6 +1728,7 @@ PR 1 — skills, plugin, test de dérive, README (binaire inchangé).
   - Formes : ni `!`, ni `@`, aucun `\r` (fin de ligne CRLF), aucun script ; aucun nom de fichier d'identifiants ni de variable secrète.
   - Chaque skill porte les rappels universels de la décision 4 (repérés par un mot-clé fixe défini dans le test).
   - Le dossier `plugin/skills/` ne contient que les skills embarquées.
+  - Dans la même PR, ajouter `skills_cite_only_registered_tools` et `skills_frontmatter_is_valid` à la ligne D-43 de 06 §3.1 (dérives documentation et code). Pas avant : `regression_catalog_is_implemented` (`crates/lf-app/tests/parity_tool_output.rs`) refuse un nom du catalogue qui n'existe pas encore dans le code.
 
   Où : `crates/lf-adapter-mcp/src/skills.rs` · Livrable : module et tests · Vérification : `skills_cite_only_registered_tools`, `skills_frontmatter_is_valid`, `skills_stay_within_the_size_limits`, `skills_use_no_forbidden_form`, `skills_never_name_a_secret`, `every_skill_carries_the_universal_reminders`, `every_skill_directory_is_embedded` ; couverture de 100 % des régions · Spéc. : ADR-0037 décision 5, 05 §4.3 (test de dérive des instructions, dont celui-ci reprend la forme) · Taille : M · Après : T-MK-10
 - [ ] T-MK-13 — **README.**
