@@ -310,6 +310,8 @@ crates/lf-adapter-mcp/
 │   │                     # en anglais, textes des prompts en français (Q14, Q15)
 │   ├── versions.rs       # SUPPORTED = [2026-07-28, 2025-11-25, 2025-06-18]
 │   ├── resources.rs, prompts.rs, completions.rs   # M7 (prompts sans #[prompt_handler], §3.6)
+│   ├── skills.rs         # MK (1.7.0) : les six skills, embarquées par include_str! depuis plugin/skills/<nom>/SKILL.md (source unique,
+│   │                     # hors de text.rs : une skill n'existe qu'une fois, pour le plugin Claude Code et pour le serveur ; ADR-0037, 05 §8.6)
 │   ├── stdio.rs          # serve_stdio, PreLifecycleFilter (annexe D §4.3), fin ConnectionClosed/Cancelled → code 0
 │   └── http.rs           # M8, feature "http"
 └── tests/                # inprocess.rs (duplex), protocol_raw.rs, descriptors.rs, instructions.rs, snapshots/ : compléments d'intégration (liste : 06 §1.4) ;
@@ -653,7 +655,7 @@ pub fn registered_tool_names() -> Vec<&'static str>;   // pour les tests de coh�
 - **Dépendances** : `lf-application`, `lf-domain`, `rmcp`, `rmcp-macros`, `schemars`, `serde`, `serde_json`, `serde_path_to_error`, `tokio` (`macros`, `io-std` : `stdin()`/`stdout()` de `serve_stdio`), `tokio-util`, `tracing`, `thiserror` ; M8 : `axum`. Dev : `rmcp` (+ `client`), `insta`, `jsonschema`, `tokio` (`io-util` pour `tokio::io::split` d'un `duplex` dans le harnais de 06 §2.6, `test-util`), `lf-application` (`test-support`).
 - **Features Cargo** : `http` = `["rmcp/transport-streamable-http-server", "dep:axum"]` (M8).
 - **Pièges**. Ce sont ceux de la recherche 04 §2.19 et de la recherche 09 §4-5 :
-  1. `get_info()` renvoie `ServerConfig` ; un `get_info` écrit à la main doit appeler `enable_tools()` (et `enable_resources/prompts/completions` en M7), sans `enable_logging()` (déprécié).
+  1. `get_info()` renvoie `ServerConfig` ; un `get_info` écrit à la main doit appeler `enable_tools()` (et `enable_resources/prompts/completions` en M7, puis `enable_skills()` en 1.7.0 sur la surface v0.3), sans `enable_logging()` (déprécié).
   2. `Implementation::new("mcp-legifrance", version)` explicite, jamais `from_build_env()` qui renvoie l'identité de rmcp. La version est passée par `lf-app` dans `ServerIdentity`, avec un test qui la compare à `env!("CARGO_PKG_VERSION")` (même version de workspace ; E-09).
   3. Les paramètres et sorties ont toujours une **racine objet** (bug rmcp #1337), sans combinateur racine ni `$ref` externe ; noms de propriétés ≤ 64 caractères.
   4. Pas de `x-mcp-header` (bug #1348).
