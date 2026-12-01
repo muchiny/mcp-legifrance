@@ -35,6 +35,8 @@ mod prompts;
 mod resources;
 mod schema;
 mod server;
+#[cfg(test)]
+mod skills;
 mod stdio;
 mod text;
 mod tools;
