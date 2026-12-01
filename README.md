@@ -18,7 +18,7 @@ Ce qu'il fait en plus de chercher et de lire un texte :
 
 > **Binaires non signés.** Les binaires et le bundle MCPB ne sont signés par aucun certificat (ni Authenticode sous Windows, ni notarisation sous macOS). Sous Windows, Smart App Control peut bloquer l'exécutable : ne le désactivez pas, utilisez l'image Docker ou WSL. Sous macOS, Gatekeeper peut demander une confirmation. Les sommes SHA-256 et les attestations de provenance GitHub permettent de contrôler ce que vous installez (voir [Vérifier un téléchargement](#vérifier-un-téléchargement)).
 >
-> **Statut.** Cette page décrit la version **1.6.2**, qui corrige deux défauts de Judilibre : une recherche qui ne trouve rien n'est plus rendue avec des milliers de décisions qui n'ont qu'un des mots, et une partie demandée d'une décision (`part`) est rendue en texte, non plus par ses premières lignes (voir le [CHANGELOG](CHANGELOG.md)). Depuis la 1.6.1, le tribunal de chaque décision est nommé en entier ; depuis la 1.6.0, le serveur sert les décisions de justice de Judilibre, la base open data de la Cour de cassation. Les fiches pratiques de Service-Public.gouv.fr et d'Entreprendre.Service-Public.gouv.fr sont là depuis la 1.5.0. Depuis la 1.4.0, la lecture du BOFiP liste les articles de code que cite une publication, pour vérifier qu'elle est à jour. La 1.2.0 n'a pas été publiée : la 1.3.0 la contient. Les commandes d'installation citent l'étiquette `v1.6.2` : elles s'appliquent dès que sa release figure sur la [page des releases](https://github.com/muchiny/mcp-legifrance/releases) ; pour une autre version publiée, remplacez le numéro. La première version publiée est la 1.0.0 (2026-10-31).
+> **Statut.** Cette page décrit la version **1.7.0**, qui sert six **skills**, des méthodes de lecture du droit écrites pour le modèle, aux clients qui savent les charger ; le même jeu existe en plugin pour Claude Code (voir [Skills](#skills) et le [CHANGELOG](CHANGELOG.md)). Les dix-neuf outils ne changent pas. Depuis la 1.6.2, une recherche Judilibre qui ne trouve rien n'est plus rendue avec des milliers de décisions qui n'ont qu'un des mots, et une partie demandée d'une décision (`part`) est rendue en texte. Depuis la 1.6.1, le tribunal de chaque décision est nommé en entier ; depuis la 1.6.0, le serveur sert les décisions de justice de Judilibre, la base open data de la Cour de cassation. Les fiches pratiques de Service-Public.gouv.fr et d'Entreprendre.Service-Public.gouv.fr sont là depuis la 1.5.0. Depuis la 1.4.0, la lecture du BOFiP liste les articles de code que cite une publication, pour vérifier qu'elle est à jour. La 1.2.0 n'a pas été publiée : la 1.3.0 la contient. Les commandes d'installation citent l'étiquette `v1.7.0` : elles s'appliquent dès que sa release figure sur la [page des releases](https://github.com/muchiny/mcp-legifrance/releases) ; pour une autre version publiée, remplacez le numéro. La première version publiée est la 1.0.0 (2026-10-31).
 >
 > **Depuis la 1.3.0.** Les deux outils du BOFiP (`fr_search_bofip`, `fr_get_bofip`) et la variable `LF_BOFIP` décrits ci-dessous arrivent avec la 1.3.0 (voir le [CHANGELOG](CHANGELOG.md)). Un binaire plus ancien sert treize outils.
 >
@@ -115,7 +115,7 @@ Judilibre est la base des décisions de la justice judiciaire que la Cour de cas
 - **Pas encore d'adresse de page.** Les réponses ne donnent pas l'adresse de la décision sur le site de la Cour de cassation : elle n'a pas été vérifiée.
 - **Couper la source.** `LF_JUDILIBRE=off` : les deux outils répondent `[config_error]` sans appel réseau. Voir [Variables d'environnement](#variables-denvironnement).
 
-**Resources, prompts et complétions.** En plus des outils, le serveur expose la resource `legifrance://coverage`, quatre modèles de resources (`legifrance://act/{text_id}`, `legifrance://article/{article_id}`, `legifrance://code/{code}/article/{num}`, `legifrance://decision/{decision_id}`), trois prompts en français (`analyser_decision`, `etat_du_droit`, `verifier_citations`) et la complétion de leurs arguments.
+**Resources, prompts et complétions.** En plus des outils, le serveur expose la resource `legifrance://coverage`, quatre modèles de resources (`legifrance://act/{text_id}`, `legifrance://article/{article_id}`, `legifrance://code/{code}/article/{num}`, `legifrance://decision/{decision_id}`), trois prompts en français (`analyser_decision`, `etat_du_droit`, `verifier_citations`) et la complétion de leurs arguments. Depuis la 1.7.0, il sert aussi six skills (voir [Skills](#skills)).
 
 **Option de compilation, absente des binaires publiés.** Le transport Streamable HTTP local (`--features http`, sous-commande `serve-http`, boucle locale seulement, jeton dans `LF_MCP_HTTP_TOKEN`) existe dans le code et se compile à la demande, mais n'est pas livré dans les binaires, l'image Docker et le bundle MCPB.
 
@@ -140,7 +140,7 @@ Si vos clés sont divulguées, réinitialisez-les sur PISTE sans attendre, puis 
 | Canal | Pour qui | Commande ou action | Intégrité |
 |---|---|---|---|
 | Installeur (archives de la release) | juristes et développeurs à l'aise en terminal | `curl … \| sh` (Linux, macOS) ; `irm … \| iex` (Windows) | HTTPS ; sommes SHA-256 et attestations, non signé |
-| **Bundle MCPB** | Claude Desktop | double-clic sur `mcp-legifrance-1.6.2.mcpb` | `fileSha256` vérifié par le client ; non signé |
+| **Bundle MCPB** | Claude Desktop | double-clic sur `mcp-legifrance-1.7.0.mcpb` | `fileSha256` vérifié par le client ; non signé |
 | **Image Docker** | isolation, VS Code (galerie), Docker Desktop | `docker run -i --rm …` | digest, attestation |
 | **`cargo install --git`** | développeurs Rust | compilation locale depuis le dépôt, à l'étiquette | `Cargo.lock` imposé par `--locked` ; non signé |
 
@@ -152,12 +152,12 @@ Le serveur est aussi déclaré au registre MCP sous le nom `io.github.muchiny/mc
 
 ```sh
 # Linux, macOS
-curl --proto '=https' --tlsv1.2 -LsSf https://github.com/muchiny/mcp-legifrance/releases/download/v1.6.2/mcp-legifrance-installer.sh | sh
+curl --proto '=https' --tlsv1.2 -LsSf https://github.com/muchiny/mcp-legifrance/releases/download/v1.7.0/mcp-legifrance-installer.sh | sh
 ```
 
 ```powershell
 # Windows
-powershell -c "irm https://github.com/muchiny/mcp-legifrance/releases/download/v1.6.2/mcp-legifrance-installer.ps1 | iex"
+powershell -c "irm https://github.com/muchiny/mcp-legifrance/releases/download/v1.7.0/mcp-legifrance-installer.ps1 | iex"
 ```
 
 Le binaire est posé dans `~/.mcp-legifrance/bin/mcp-legifrance` (Windows : dossier `.mcp-legifrance\bin` de votre dossier utilisateur, fichier `mcp-legifrance.exe`) et ce répertoire est ajouté au `PATH`. Une application graphique déjà ouverte (Claude Desktop, VS Code) ne voit pas le nouveau `PATH` : redémarrez-la, ou donnez le **chemin absolu** dans sa configuration, comme dans les exemples plus bas. L'installeur ne fait aucune mise à jour automatique : pour changer de version, relancez-le avec l'étiquette voulue.
@@ -178,7 +178,7 @@ Les noms d'archives suivent le motif `mcp-legifrance-<cible>.tar.xz` (Windows : 
 
 ### Bundle MCPB (Claude Desktop)
 
-1. Télécharger `mcp-legifrance-1.6.2.mcpb` depuis la page de la release.
+1. Télécharger `mcp-legifrance-1.7.0.mcpb` depuis la page de la release.
 2. Le double-cliquer, ou le glisser dans les réglages d'extensions de Claude Desktop.
 3. Renseigner les quatre champs proposés : identifiant client PISTE, secret client PISTE (tous deux conservés par le stockage sécurisé du client), environnement (`sandbox` par défaut) et source de doctrine fiscale (`on` par défaut ; `off` la coupe).
 
@@ -187,10 +187,10 @@ Un seul bundle sert toutes les plateformes ; il choisit le bon binaire au lancem
 ### Image Docker
 
 ```sh
-docker pull ghcr.io/muchiny/mcp-legifrance:1.6.2
+docker pull ghcr.io/muchiny/mcp-legifrance:1.7.0
 
 # vérification de la configuration (aucun secret sur la ligne de commande : -e NOM sans valeur)
-docker run --rm -e LF_PISTE_CLIENT_ID -e LF_PISTE_CLIENT_SECRET ghcr.io/muchiny/mcp-legifrance:1.6.2 check-config
+docker run --rm -e LF_PISTE_CLIENT_ID -e LF_PISTE_CLIENT_SECRET ghcr.io/muchiny/mcp-legifrance:1.7.0 check-config
 ```
 
 L'image est publique, minimale (distroless), exécutée par un utilisateur non root, pour linux/amd64 et linux/arm64. `-i` est indispensable : le client dialogue avec le serveur par l'entrée et la sortie standard. Le journal d'audit est écrit dans `/data/audit` ; montez-y un volume nommé pour le conserver (exemple plus bas). L'image est faite pour un usage **local**.
@@ -198,7 +198,7 @@ L'image est publique, minimale (distroless), exécutée par un utilisateur non r
 ### `cargo install --git`
 
 ```sh
-cargo install --git https://github.com/muchiny/mcp-legifrance --tag v1.6.2 --locked mcp-legifrance
+cargo install --git https://github.com/muchiny/mcp-legifrance --tag v1.7.0 --locked mcp-legifrance
 ```
 
 - Prérequis : une chaîne Rust d'au moins la version 1.88 et un compilateur C. Le fournisseur TLS actuel (aws-lc) peut réclamer d'autres outils de compilation sur certaines plateformes (non confirmé hors Linux).
@@ -327,7 +327,7 @@ Fichier `~/.cursor/mcp.json` (global) ou `.cursor/mcp.json` (projet). Format et 
       "args": ["run", "-i", "--rm",
                "-e", "LF_PISTE_CLIENT_ID", "-e", "LF_PISTE_CLIENT_SECRET", "-e", "LF_PISTE_ENV",
                "-v", "mcp-legifrance-audit:/data/audit",
-               "ghcr.io/muchiny/mcp-legifrance:1.6.2"],
+               "ghcr.io/muchiny/mcp-legifrance:1.7.0"],
       "env": {
         "LF_PISTE_CLIENT_ID": "${LF_PISTE_CLIENT_ID}",
         "LF_PISTE_CLIENT_SECRET": "${LF_PISTE_CLIENT_SECRET}",
@@ -356,13 +356,24 @@ Le client pose les variables sur le processus `docker`, qui les transmet au cont
 
 Les adresses de production (`oauth.piste.gouv.fr`, `api.piste.gouv.fr`) ont été exercées à la main par le mainteneur à partir du 2026-11-02 (test de bout en bout de la 1.1.0, voir le [CHANGELOG](CHANGELOG.md)). La CI ne les appelle jamais : ses tests live ne jouent que le bac à sable.
 
-## Skills : un plugin pour Claude Code
+## Skills
 
-Le dépôt contient un plugin Claude Code nommé `legifrance`. Il ne contient que des **skills**, c'est-à-dire des méthodes de lecture écrites en français : vérifier une règle de droit, lire le droit à une date, vérifier des citations, lire la jurisprudence, lire la doctrine fiscale, trouver ses droits et démarches. Chaque skill dit au modèle quels outils du serveur appeler, dans quel ordre, et quand lire le texte entier avant de citer. Elle ne contient aucun chiffre de loi, aucune donnée personnelle et aucun script.
+Les **skills** sont des méthodes de lecture écrites en français pour le modèle. Il y en a six : vérifier une règle de droit, lire le droit à une date, vérifier des citations, lire la jurisprudence, lire la doctrine fiscale, trouver ses droits et démarches. Chaque skill dit au modèle quels outils du serveur appeler, dans quel ordre, et quand lire le texte entier avant de citer. Elle ne contient aucun chiffre de loi, aucune donnée personnelle et aucun script.
 
-Le plugin ne déclare pas le serveur et ne contient aucun identifiant : **installez d'abord le serveur** et son application PISTE (voir [Installation par canal](#installation-par-canal) et [Claude Code](#claude-code)). Les skills supposent un binaire **1.6.2 ou plus** : elles citent les dix-neuf outils de cette version, dont ceux du BOFiP, de Service-Public et de Judilibre.
+Les mêmes six fichiers (`plugin/skills/<nom>/SKILL.md`) arrivent par deux chemins :
 
-### Installer le plugin
+- **par le serveur**, depuis la 1.7.0 : il les sert par l'extension MCP `io.modelcontextprotocol/skills`, aux clients en révision 2026-07-28 qui savent la lire (voir [Servies par le serveur](#servies-par-le-serveur)) ;
+- **par un plugin Claude Code** nommé `legifrance`, qui ne contient que ces skills.
+
+### Servies par le serveur
+
+Avec un binaire 1.7.0 ou plus, Claude Code charge les skills du serveur sans rien installer de plus : elles s'appellent `/<serveur>:<skill>`, soit `/legifrance:<skill>` si le serveur est déclaré sous le nom `legifrance`. C'est vérifié le 2026-12-01 avec Claude Code 2.1.333 en session interactive. Côté Claude Code, cette fonction est en bêta : elle demande une session interactive et un compte Pro, Max ou Ultra, et elle ne marche ni dans `claude -p`, ni dans l'Agent SDK, ni dans les sessions cloud, ni par défaut pour les comptes Team ou Enterprise ; les conditions exactes sont dans la documentation de Claude Code (« Use skills from MCP servers »). Lire une skill n'appelle aucune source et n'écrit rien dans le journal d'audit. Un client en révision 2025-11-25 ignore l'extension sans erreur (vérifié avec MCP Inspector 1.0.5).
+
+### Le plugin
+
+Le plugin sert là où les skills du serveur ne se chargent pas, ou avec un binaire plus ancien. Il ne déclare pas le serveur et ne contient aucun identifiant : **installez d'abord le serveur** et son application PISTE (voir [Installation par canal](#installation-par-canal) et [Claude Code](#claude-code)). Les skills supposent un binaire **1.6.2 ou plus** : elles citent les dix-neuf outils de cette version, dont ceux du BOFiP, de Service-Public et de Judilibre.
+
+#### Installer le plugin
 
 Dans le shell :
 
@@ -380,9 +391,9 @@ Dans une session Claude Code :
 
 En session, la seconde commande n'installe pas tout de suite : elle ouvre le panneau `/plugin` sur le plugin, où vous choisissez la portée (pour vous, pour le dépôt, ou pour vous dans ce dépôt seulement). Dans le shell, la portée par défaut est la vôtre, tous projets confondus (`--scope project` ou `--scope local` pour changer). Les skills du plugin s'appellent `/legifrance:<skill>`. `claude plugin details legifrance` les liste.
 
-Sans `#ref`, le marketplace suit la branche par défaut du dépôt : vous recevez les skills de `main`, qui peuvent être en avance sur le binaire que vous avez installé. Une fois qu'une release contiendra le plugin, `/plugin marketplace add muchiny/mcp-legifrance#v<version>` épinglera les skills sur cette release. Un marketplace déjà ajouté sans `#ref` porte le même nom, `mcp-legifrance`, et Claude Code n'en garde qu'un par nom : retirez-le d'abord (`claude plugin marketplace remove mcp-legifrance`, qui désinstalle aussi le plugin), puis ajoutez la release et réinstallez le plugin. La release 1.6.2 ne contient pas le plugin : n'épinglez pas `#v1.6.2`.
+Sans `#ref`, le marketplace suit la branche par défaut du dépôt : vous recevez les skills de `main`, qui peuvent être en avance sur le binaire que vous avez installé. Depuis la 1.7.0, `/plugin marketplace add muchiny/mcp-legifrance#v<version>` épingle les skills sur cette release. Un marketplace déjà ajouté sans `#ref` porte le même nom, `mcp-legifrance`, et Claude Code n'en garde qu'un par nom : retirez-le d'abord (`claude plugin marketplace remove mcp-legifrance`, qui désinstalle aussi le plugin), puis ajoutez la release et réinstallez le plugin. Les releases antérieures à la 1.7.0 ne contiennent pas le plugin : n'épinglez pas `#v1.6.2` ni une étiquette plus ancienne.
 
-### Mettre à jour
+#### Mettre à jour
 
 Les mises à jour ne sont pas automatiques pour un marketplace tiers comme celui-ci. À la main :
 
@@ -393,17 +404,17 @@ claude plugin update legifrance@mcp-legifrance
 
 La version du plugin suit celle du binaire (`plugin.json`, relevée à chaque version publiée) : tant qu'elle ne change pas, Claude Code garde la copie installée.
 
-### Où le plugin sert
+#### Où le plugin sert
 
 Le plugin sert partout où Claude Code charge les plugins déjà installés : `claude -p` (installez-le avant, dans le shell), l'Agent SDK (par l'option `plugins` du SDK), les sessions cloud si le plugin est ajouté à votre compte claude.ai ou activé au niveau du projet, et les comptes Team ou Enterprise (dans les limites de la politique de plugins de l'organisation). Dans GitHub Actions, ce n'est pas vérifié.
 
 ### Un seul jeu de skills
 
-La version 1.6.2 du serveur ne sert aucune skill : le plugin est le seul jeu. Si une version ultérieure du serveur en sert, un client qui les lit pourrait voir deux jeux. Gardez-en un seul. Pour couper celui d'un serveur, Claude Code accepte la règle de refus `Skill(mcp__<serveur>__*)`, où `<serveur>` est le nom du serveur côté client (`legifrance` ici).
+Avec le plugin et un serveur 1.7.0 ou plus, Claude Code peut voir deux jeux identiques. Gardez-en un seul : désinstallez le plugin (`claude plugin uninstall legifrance@mcp-legifrance`), ou coupez le jeu du serveur. Pour couper celui d'un serveur, Claude Code accepte la règle de refus `Skill(mcp__<serveur>__*)`, où `<serveur>` est le nom du serveur côté client (`legifrance` ici).
 
 ### Autres clients
 
-Un autre client que Claude Code ne lit pas ce plugin : les fichiers `plugin/skills/<nom>/SKILL.md` sont du texte ordinaire, qu'un client qui sait charger des skills peut lire.
+Un autre client que Claude Code ne lit pas ce plugin. Un client qui sait lire l'extension skills les reçoit du serveur ; sinon, les fichiers `plugin/skills/<nom>/SKILL.md` sont du texte ordinaire, qu'un client qui sait charger des skills peut lire.
 
 ## Variables d'environnement
 
@@ -588,12 +599,12 @@ Pour un utilisateur de la référence Python (`fr-eli-mcp`). La note complète, 
 
 ## Ce qui n'est pas encore vérifié
 
-Le projet note ses incertitudes plutôt que de les taire. Pour la 1.6.2 :
+Le projet note ses incertitudes plutôt que de les taire. Pour la 1.7.0 :
 
 - La **production** PISTE n'est exercée qu'à la main par le mainteneur (test de bout en bout de la 1.1.0, le 2026-11-02) : la CI ne joue que le bac à sable, et seulement une partie des tests live chaque semaine.
 - La syntaxe de configuration de chaque client est tirée de sa documentation ; elle n'a pas été éprouvée sur une installation réelle (priorité : Claude Code et VS Code). Les formats de Cursor et l'emplacement des fichiers de Claude Desktop sont à confirmer.
 - Le bundle MCPB n'a pas encore été essayé dans Claude Desktop sous macOS et Windows.
-- **Plugin de skills** : l'installation par `claude plugin marketplace add` n'a été relue que contre la documentation de Claude Code ; la bonne skill se déclenche-t-elle sur des demandes ordinaires sans se déclencher partout ? Ce n'est pas vérifié (V-247, `docs/plan/09-risques-et-questions.md`).
+- **Skills** (depuis la 1.7.0) : le déclenchement a été essayé une fois, le 2026-12-01, avec le plugin et un seul modèle ; la bonne skill s'est chargée sur les 12 demandes ordinaires, et aucune sur les 2 demandes hors champ (V-247, `docs/plan/09-risques-et-questions.md`). Ne sont pas vérifiés : l'affichage dans Claude Code quand le plugin et le serveur sont tous deux présents, l'épinglage par `#v1.7.0`, et les autres clients qui lisent l'extension (VS Code, claude.ai).
 - `cargo install --git` n'a pas encore été essayé sous macOS et Windows.
 - Le chemin par défaut du journal d'audit sous Windows, ses permissions, la prise en compte d'un proxy et le comportement de VS Code face à `openWorldHint` ne sont pas mesurés.
 - Le bac à sable PISTE renvoie parfois d'autres données que la production.
