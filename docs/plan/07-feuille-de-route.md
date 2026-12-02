@@ -15,6 +15,14 @@
 > **Jalon MS, Service-Public (2026-11-23).** Ajouté par ADR-0033 (AM-100) : tâches `T-MS-yy` au §2.12 ; Q38 à Q40 décidées par le propriétaire le 2026-11-23 (A pour chacune) ; Q38 révisée en B le 2026-11-24, après la mesure de T-MS-03 (archive du jour en mémoire, recherche sur les titres et résumés) ; aucun code avant la fusion de la PR de documents (T-MS-01). PR de documents #103 fusionnée le 2026-11-24 ; PR de code unique #105 fusionnée le 2026-11-25 (T-MS-45), puis PR de version 1.5.0 ; l'étiquette est posée par le propriétaire.
 >
 > **Jalon MK, skills de base (2026-12-01).** Ajouté par ADR-0037 (AM-105) : tâches `T-MK-yy` au §2.14 ; Q46 et Q47 décidées par le propriétaire le 2026-12-01 (réponse « 1 ») ; PR de documents d'abord (T-MK-01), puis PR 1 (six skills, plugin Claude Code, test de dérive, README ; binaire inchangé), essai réel du propriétaire, PR 2 (le serveur sert les mêmes skills ; version 1.7.0). Aucun code avant la fusion de la PR de documents.
+>
+> **Plan des six suites — Vague 0 : jalons MG, MF et report MP (2026-12-01).** Décisions du propriétaire du 2026-12-01 (« fais tout ce que tu me recommande » : Q48 à Q53 et Q64 à Q66) : `MG` (§2.15, tâches `T-MG-01` à `T-MG-06`) livre un guide d'installation débutant (`docs/guide-installation.md`), un lien en tête du README et la correction de quatre dérives documentaires en une PR purement documentaire (0 code, 0 saut de version) ; `MF` (§2.16, tâches `T-MF-01` à `T-MF-05`) ajoute la mention explicite d'exclusion des juridictions financières (`JUFI`) dans `fr_coverage` sans implémenter le fonds ni lancer de sonde PISTE (Q48 = A, Q49 = Non) ; `MP` (§2.17, MSI/winget/Homebrew) fait l'objet d'un report motivé (Q51 = A ; 08 §12.2 point 7).
+>
+> **Jalon ML, liens Service-Public et articles de loi (2026-12-01).** Ajouté par ADR-0038 (AM-106) : tâches `T-ML-yy` au §2.18 ; Q54 à Q57 décidées par le propriétaire le 2026-12-01 (Option B, variante B1 sous réserve de V-263 / repli B2, discipline ADR-0032 sans appel PISTE, bornes + plage simple) ; PR de documents d'abord (T-ML-01), puis PR 1 (mesures locales DILA V-259 à V-263), puis PR 2 (code, verrou, skill `droits-et-demarches`). Version mineure visée : 1.8.0 (regroupable avec MA).
+>
+> **Jalon MA, autorité des sources (2026-12-01).** Ajouté par ADR-0039 (AM-107) : tâches `T-MA-yy` au §2.19 ; Q61 à Q63 décidées par le propriétaire le 2026-12-01 (Option C, omission si ambigu + `ordinance`, enrichissement des quatre skills existantes) ; aucun code avant la fusion de la PR de documents (T-MA-01) et la levée des vérifications bloquantes V-271, V-272, V-274 et V-275. Version mineure visée : 1.9.0 (ou regroupable avec ML en 1.8.0).
+>
+> **Jalon MT, calcul des délais (2026-12-01).** Ajouté par ADR-0040 (AM-108) : tâches `T-MT-yy` au §2.20 ; Q58 à Q60 décidées par le propriétaire le 2026-12-01 (Option C hybride, métropole + `territory`, mode `fiscal_year_end` art. R* 196-1 LPF dès la v1) ; aucun code avant la fusion de la PR de documents (T-MT-01) et la levée des vérifications bloquantes V-266 à V-269. Version mineure visée : 1.10.0 (ou 1.9.0 si ML et MA sortent en 1.8.0).
 
 Documents liés : [00-decisions.md](00-decisions.md) (normatif : §11 jalons, §13 questions), [01-existant.md](01-existant.md) (§4.16 : clôture des défauts par jalon), [02-architecture.md](02-architecture.md) (crates, dépendances, ports), [03-domaine.md](03-domaine.md) (§11), [04-adapter-piste.md](04-adapter-piste.md) (§13, §15), [05-outils-mcp.md](05-outils-mcp.md) (§9, §11), [06-qualite.md](06-qualite.md) (§7 CI, §13.4 définition de « terminé », §14), [08-distribution.md](08-distribution.md) (§7, §10), [09-risques-et-questions.md](09-risques-et-questions.md) (§2.18 synthèse par jalon, §3 questions, §5 critères), annexes [A](annexes/A-parite.md), [B](annexes/B-citations.md), [C](annexes/C-api-legifrance.md), [D](annexes/D-mcp-2026-07-28.md), [index des ADR](../adr/README.md).
 
@@ -22,7 +30,7 @@ Documents liés : [00-decisions.md](00-decisions.md) (normatif : §11 jalons, §
 
 0. [Mode d'emploi](#0-mode-demploi)
 1. [Vue d'ensemble](#1-vue-densemble)
-2. [Jalons](#2-jalons) : [M0](#20-m0--fondations-livré-plan-1), [M1](#21-m1--domaine-livré-plan-1), [M2](#22-m2--adapter-piste), [M3](#23-m3--application), [M4](#24-m4--adapter-mcp), [M5 et v0.1.0](#25-m5--économie-de-contexte-et-v010), [M6](#26-m6--citations-v020), [M7](#27-m7--navigation-v030), [M8](#28-m8--http-optionnel-v040), [M9](#29-m9--hors-ligne-v100), [Distribution](#210-distribution-transverse), [MB (BOFiP)](#211-mb--bofip-doctrine-fiscale), [MS (Service-Public)](#212-ms--service-public-fiches-pratiques), [MJ (Judilibre)](#213-mj--judilibre-jurisprudence-judiciaire), [MK (skills de base)](#214-mk--skills-de-base-méthode-de-travail-du-modèle)
+2. [Jalons](#2-jalons) : [M0](#20-m0--fondations-livré-plan-1), [M1](#21-m1--domaine-livré-plan-1), [M2](#22-m2--adapter-piste), [M3](#23-m3--application), [M4](#24-m4--adapter-mcp), [M5 et v0.1.0](#25-m5--économie-de-contexte-et-v010), [M6](#26-m6--citations-v020), [M7](#27-m7--navigation-v030), [M8](#28-m8--http-optionnel-v040), [M9](#29-m9--hors-ligne-v100), [Distribution](#210-distribution-transverse), [MB (BOFiP)](#211-mb--bofip-doctrine-fiscale), [MS (Service-Public)](#212-ms--service-public-fiches-pratiques), [MJ (Judilibre)](#213-mj--judilibre-jurisprudence-judiciaire), [MK (skills de base)](#214-mk--skills-de-base-méthode-de-travail-du-modèle), [MG (guide d'installation)](#215-mg--guide-dinstallation-pour-un-débutant), [MF (couverture JUFI)](#216-mf--couverture-jufi-mention-explicite-dexclusion), [MP (autres installeurs, reporté)](#217-mp--autres-installeurs-msi-winget-homebrew-reporté), [ML (liens Service-Public et loi)](#218-ml--liens-service-public-et-articles-de-loi-deux-sens-local), [MA (autorité des sources)](#219-ma--autorité-des-sources-force-de-chaque-source), [MT (calcul des délais)](#220-mt--calcul-des-délais-calendrier-juridique-et-skill)
 3. [Ordre conseillé et parallélisation](#3-ordre-conseillé-et-parallélisation)
 4. [Suivi](#4-suivi)
 5. [Sources](#sources)
@@ -44,7 +52,7 @@ Documents liés : [00-decisions.md](00-decisions.md) (normatif : §11 jalons, §
   Où : crate ou fichiers · Livrable : … · Vérification : test nommé ou critère observable · Spéc. : document §x · Taille : S, M ou L · Après : T-…
 ```
 
-- **Identifiant.** `T-Mx-yy` : `x` est le numéro du jalon (0 à 9), `yy` un rang à deux chiffres dans le jalon. Les tâches de la Distribution transverse portent `T-MD-yy` (`x` = D), celles du jalon BOFiP `T-MB-yy` (`x` = B, §2.11), celles du jalon Service-Public `T-MS-yy` (`x` = S, §2.12), celles du jalon Judilibre `T-MJ-yy` (`x` = J, §2.13), celles du jalon Skills de base `T-MK-yy` (`x` = K, §2.14). Le rang n'impose pas l'ordre : la mention « Après » donne les dépendances. Un identifiant n'est jamais réutilisé ni renuméroté (§4.5).
+- **Identifiant.** `T-Mx-yy` : `x` est le numéro du jalon (0 à 9), `yy` un rang à deux chiffres dans le jalon. Les tâches de la Distribution transverse portent `T-MD-yy` (`x` = D), celles du jalon BOFiP `T-MB-yy` (`x` = B, §2.11), celles du jalon Service-Public `T-MS-yy` (`x` = S, §2.12), celles du jalon Judilibre `T-MJ-yy` (`x` = J, §2.13), celles du jalon Skills de base `T-MK-yy` (`x` = K, §2.14), celles du jalon Guide d'installation débutant `T-MG-yy` (`x` = G, §2.15), celles du jalon Couverture JUFI `T-MF-yy` (`x` = F, §2.16), celles du jalon Liens Service-Public et articles de loi `T-ML-yy` (`x` = L, §2.18), celles du jalon Autorité des sources `T-MA-yy` (`x` = A, §2.19), celles du jalon Calcul des délais `T-MT-yy` (`x` = T, §2.20). Le rang n'impose pas l'ordre : la mention « Après » donne les dépendances. Un identifiant n'est jamais réutilisé ni renuméroté (§4.5).
 - **Taille** (estimation pour une personne ou un agent, hors relecture et hors délais externes : comptes, certificats, réponses aux questions) : **S** ≤ 1 jour ; **M** 2 à 5 jours ; **L** 1 à 2 semaines (au-delà, découper). Les tailles sont recalibrées à la clôture de M0.
 - **Terminé.** Une tâche est terminée quand sa vérification est obtenue **et** que la définition de « terminé » de 00 §10 et de 06 §13.4 est satisfaite : `make ci` vert (fmt, lint, test, doc, arch, deny, machete, cov), `make cov` à 100 % (lignes, régions, fonctions, `--lib`), `make mutants FILE=…` à 0 `MISSED` et 0 `TIMEOUT` sur les fichiers touchés (diff de PR muté en CI ; sur la machine WSL, mutation uniquement par ce `Makefile`), tests sous Linux, macOS et Windows (matrice à partir de M2), rustdoc, sécurité, CHANGELOG, report des points **NON VÉRIFIÉ** dans 09, revue humaine.
 - **Fichiers de test.** Sauf `tests/live.rs` (`#[ignore]`), les tests e2e du binaire et les compléments, les tests nommés ci-dessous vivent dans un `#[cfg(test)] mod tests` du fichier testé (00 §10) : les chemins `tests/*.rs` des champs « Où » sont des emplacements logiques.
@@ -78,8 +86,13 @@ Les questions Q1 à Q15 de 00 §13 portent chacune une proposition adoptée par 
 | MS Service-Public | fiches pratiques de Service-Public.gouv.fr (DILA) : port `PublicGuidance`, `lf-adapter-service-public`, `fr_search_service_public`, `fr_get_service_public` (ADR-0033) | 1.5.0 | G (serveur ouvert de la DILA, sans compte) ; P pour un rejeu éventuel (T-MS-44) | Q38 à Q40 décidées (Q38 révisée le 2026-11-24) | **V-229**, **V-230**, **V-232** | 32 |
 | MJ Judilibre | jurisprudence judiciaire en open data de la Cour de cassation : port `JudicialOpenData`, `PisteJudilibre` dans `lf-adapter-piste`, `fr_search_judilibre`, `fr_get_judilibre` (ADR-0035) | 1.6.0 | P (application PISTE du propriétaire abonnée à Judilibre, faite le 2026-11-27 en production ; production seulement avec son accord, AM-88) | Q42 à Q45 décidées (A, 2026-11-27) | **V-241**, **V-242** | 25 |
 | MK Skills de base | six skills pour le modèle (méthode de lecture du droit), en plugin Claude Code (PR 1, binaire inchangé) puis servies par le serveur : extension `io.modelcontextprotocol/skills` (ADR-0037) | 1.7.0 (la PR 1 n'a pas de version) | K (Claude Code 2.1.332 ou plus en interactif, compte Pro, Max ou Ultra, pour l'essai réel) ; G | Q46 et Q47 décidées (« 1 », 2026-12-01) | **V-245**, **V-246** (V-247 non bloquante) | 21 |
+| MG Guide d'installation débutant | guide pas-à-pas `docs/guide-installation.md` (essai 2 min sans PISTE, tutoriel PISTE, parcours Claude Desktop MCPB + Claude Code plugin puis VS Code/Cursor, dépannage), lien en tête du README et correction de quatre dérives documentaires (0 code, 0 ADR) | Aucune (documentation seule) | C (relecture console PISTE) ; K, W, M (essais facultatifs ou mention explicite de repli) | Q64 = A, Q65 et Q66 = Oui décidées (2026-12-01) | **V-276**, **V-277**, **V-278** *(repli documenté si poste indisponible ; V-279 conditionnelle si Option B)* | 6 |
+| MF Couverture JUFI | mention explicite de l'exclusion des juridictions financières (`JUFI` : Cour des comptes, CRC/CTC, Cour d'appel financière) dans `fr_coverage`, sans implémenter le fonds (Q48 = A, Q49 = Non) | 1.7.1 (ou embarqué dans 1.8.0 ; aucun changement de schéma) | — | Q48 = A, Q49 = Non décidées (2026-12-01) ; Q50 sans objet | — *(V-184 et V-248 à V-253 reportées / conditionnelles)* | 5 |
+| ML Liens Service-Public et loi | relier chaque fiche Service-Public aux articles de loi dans les deux sens sans appel à PISTE : `code_first` plages, `complement`, `cited_articles`, index inverse paresseux 100 % local (B1 sous réserve V-263, repli B2), skill `droits-et-demarches` (ADR-0038) | 1.8.0 (mineure ; regroupable avec MA) | G (archives publiques DILA du jour pour les mesures locales, sans compte) | Q54 = B, Q55 = B1 (repli B2), Q56 = Oui, Q57 = bornes + plage simple décidées (2026-12-01) | **V-259**, **V-260**, **V-261**, **V-263** *(V-262, V-265 non bloquantes ; V-264 sans objet)* | 14 |
+| MA Autorité des sources | champ optionnel conservateur `authority` sur les neuf `fr_get_*` (sous-énumérations par outil, omission si ambigu, `ordinance`), notes harmonisées, quatre skills enrichies et prompt `etat_du_droit` (ADR-0039) | 1.9.0 (ou regroupable avec ML en 1.8.0) | L, G (vérifications juridiques et fixtures locales) ; P seulement si confirmation production de V-271 décidée par le propriétaire | Q61 à Q63 décidées (2026-12-01) | **V-271**, **V-272**, **V-274**, **V-275** *(V-273 non bloquante)* | 12 |
+| MT Calcul des délais | moteur calendaire pur dans `lf-domain` (0 durée légale codée en dur, 5 modes, `territory`), 20ᵉ outil `fr_compute_deadline` (horloge via `Clock`), compression d'`INSTRUCTIONS_V03` ≤ 4 000, et 7ᵉ skill `calculer-un-delai` (ADR-0040) | 1.10.0 (ou 1.9.0 si ML+MA regroupés) | L, G (vérification des textes officiels) ; K (essai déclenchement V-270) | Q58 à Q60 décidées (2026-12-01) | **V-266**, **V-267**, **V-268**, **V-269** *(V-270 non bloquante)* | 13 |
 
-Versions : SemVer de la surface d'outils de 05 §9.5 (avant 1.0, une rupture ou un ajout fait passer de `0.x` à `0.(x+1).0`). M8 étant optionnel, M9 peut suivre directement v0.3.0. Hors de cette feuille de route : fonds JUFI (après v1.0, V-184), canaux supplémentaires (MSI, Homebrew, winget… après v0.1.0, 09 §3.16.3).
+Versions : SemVer de la surface d'outils de 05 §9.5 (avant 1.0, une rupture ou un ajout fait passer de `0.x` à `0.(x+1).0`). M8 étant optionnel, M9 peut suivre directement v0.3.0. Hors de cette feuille de route : implémentation du fonds JUFI (report motivé confirmé le 2026-12-01, Q48 = A, Q49 = Non ; V-184 et V-248 à V-253 conditionnelles ; seule la mention explicite dans `fr_coverage` fait l'objet du jalon MF, §2.16), canaux supplémentaires — jalon MP (MSI, Homebrew, winget… reporté le 2026-12-01 par décision Q51 = A, 08 §12.2 point 7, 07 §2.17 et 09 §3.16.3).
 
 ### 1.2 Dépendances entre jalons
 
@@ -148,6 +161,8 @@ Points à retenir :
 - **M7 suit M6** : `fr_get_related` analyse les liens avec le parseur, et les completions de `code` lisent `list_codes()` (00 §3, §7).
 - **M9 implémente toutes les méthodes du port**, dont celles de M6 et M7 (02 §3.9) : il suit v0.3.0, mais la reconnaissance des dumps peut commencer dès v0.1.0 si l'hôte DILA est ouvert.
 - **MK ne dépend d'aucun autre jalon de contenu.** Il ne dépend que de `rmcp =3.9.0`, déjà épinglé (la montée à rmcp 3.11, ADR-0034, n'est pas un prérequis), et d'un essai réel du propriétaire entre ses deux PR de code (T-MK-20 à T-MK-23). Le test de dérive de ses skills cite les noms d'outils du verrou : un jalon qui ajoute ou renomme un outil relit les skills (§2.14).
+- **MG et MF (Vague 0) ne dépendent d'aucun jalon de code et ne bloquent rien.** `MG` documente en une PR purement documentaire les sept canaux binaires déjà livrés et le plugin Claude Code (0 code, 0 saut de version) ; `MF` ajoute en une PR courte la mention explicite de `JUFI` dans `fr_coverage` (sans toucher `tests/tools.lock.json`). Ils s'exécutent en parallèle des mesures locales de `ML` et des vérifications juridiques de `MA` et `MT`.
+- **Ordre conseillé des vagues de code (`ML` → `MA` → `MT`).** Exécuter `ML` (ADR-0038), puis `MA` (ADR-0039, synergie directe sur la lecture `public_guidance` → `legislation`/`regulation`, regroupable avec `ML` en `1.8.0`), puis `MT` (ADR-0040, qui ajoute le 20ᵉ outil, compresse `INSTRUCTIONS_V03` sous 4 000 caractères et ajoute la 7ᵉ skill) afin d'enchaîner proprement `tests/tools.lock.json`, les relèvements AM-63 de `TOOLS_LIST_BUDGETS`, `plugin/skills/` et `plugin.json` sans conflits.
 
 ### 1.3 Chemin critique
 
@@ -1829,6 +1844,405 @@ Arrêt immédiat et compte rendu au propriétaire dans ces cas :
 - Claude Code ne charge pas les skills du serveur (V-245) : la PR 2 attend ;
 - un client en ère legacy qui échoue à cause de l'extension (V-246) : la PR 2 attend la décision du propriétaire (les capacités doivent rester identiques dans les deux ères, G6).
 
+### 2.15 MG — Guide d'installation pour un débutant
+
+**Objectif.** Répondre à l'exigence d'un guide d'installation destiné à un utilisateur néophyte (posée hors dépôt le 2026-10-28, sans trace écrite dans le dépôt à `a843bbd`) : fournir un parcours unique, clair et sans jargon dans `docs/guide-installation.md`, relié depuis le haut de `README.md`, et corriger quatre dérives documentaires constatées dans le dépôt (`a843bbd`).
+
+- **Contenu du guide (`Q64 = A`, `Q65`, `Q66 = Oui`, décidées le 2026-12-01)** :
+  1. **Arbre de choix en 3 lignes** dès l'ouverture (Claude Desktop → MCPB ; Claude Code / terminal Linux-macOS → installeur + plugin ; Windows 11 avec Smart App Control → image OCI Docker ou WSL).
+  2. **Encadré « Essai en 2 minutes sans compte PISTE » (`Q66 = Oui`)** : montrer que le serveur démarre immédiatement sans identifiants PISTE pour **BOFiP** (`fr_search_bofip`, `fr_get_bofip`), **Service-Public** (`fr_search_service_public`, `fr_get_service_public`), `fr_coverage` et les six skills embarquées (`crates/lf-app/src/wiring.rs:760-764,850-858,1229-1236`) ; prévenir explicitement que `check-config` sort en code `2` tant que PISTE manque (`crates/lf-app/src/check.rs:104-107`) et que le bundle MCPB (`packaging/mcpb/manifest.json:156,163`) comme `server.json` imposent encore `required: true` sur les clés PISTE.
+  3. **Pas-à-pas `piste.gouv.fr`** (vérifié au préalable par `V-276`, daté dans le guide, sans capture d'écran issue d'un compte réel) : inscription nominative, recommandation de créer l'application **production** pour un usage juridique fiable (distinction claire avec le bac à sable par défaut, aux données incomplètes et aux clés distinctes), acceptation des CGU et abonnement aux **deux** API gratuites (**Légifrance** et **Judilibre**), repérage de **« Identifiants Oauth »** (`Client ID` / `Client Secret`) et non « API Keys ».
+  4. **Stockage sécurisé des identifiants et prévention des fuites** : hiérarchie claire (stockage chiffré du client MCPB / invites VS Code, ou fichier hors dépôt `~/.config/mcp-legifrance/piste.env` en droits `chmod 700`/`600` chargé par le shell conformément à `ADR-0005` — le binaire ne lit aucun fichier) ; interdits illustrés (jamais `setx` sous Windows, jamais `--env` avec un secret en ligne de commande dans l'historique shell, jamais dans un dépôt Git, jamais dans un chat IA ni une issue) ; procédure de révocation PISTE et obligation de signalement DILA/AIFE en cas de fuite (CGU PISTE).
+  5. **Parcours clients dans l'ordre retenu (`Q65`)** :
+     - **Parcours 1 — Claude Desktop (bundle MCPB)** : installation double-clic, saisie des six champs `user_config`, redémarrage ; mention honnête si `V-197`/`V-277` reste non vérifiée sur un vrai Claude Desktop.
+     - **Parcours 2 — Claude Code (+ plugin `legifrance` des 6 skills)** : installation binaire, déclaration du serveur, installation du plugin marketplace (`claude plugin marketplace add muchiny/mcp-legifrance` / `install`), mise à jour et règle d'un seul jeu de skills (plugin vs serveur 1.7.0).
+     - **Parcours 3 — VS Code / Cursor (et replis Docker/OCI ou WSL)** : blocs autonomes, pièges JSON classiques (chemin absolu sans `~`, antislash doublés sous Windows `C:\\Users\\…`, redémarrage du client).
+  6. **Premier test complet des quatre sources** : `check-config --online` (en avertissant qu'un code `0` ne vérifie que le jeton OAuth et non les abonnements API, `crates/lf-app/src/check.rs:115-130`), puis dans le client MCP appel de `fr_coverage` (vérifier `production`) et une question de contrôle vérifiant Légifrance, Judilibre, BOFiP et Service-Public afin de déceler immédiatement un éventuel `403`.
+  7. **Fiche de dépannage (« Si ça ne marche pas »)** : correspondance directe entre les messages exacts du serveur et le correctif (`invalid_client`, HTTP `403` Légifrance, HTTP `403` Judilibre `Your PISTE application is not subscribed to the Judilibre API`, `PISTE credentials missing`, `audit log unavailable`, `Service-Public archive is still downloading`, `PATH` / `command not found`, alertes Windows SmartScreen / Smart App Control et macOS Gatekeeper avec replis officiels uniquement — jamais de désactivation).
+- **Correction des quatre dérives documentaires relevées à `a843bbd`** :
+  1. `README.md:183` : indiquer « six champs » au lieu de « quatre champs » pour le bundle MCPB (`packaging/mcpb/manifest.json:139-182` : `bofip`, `judilibre`, `piste_client_id`, `piste_client_secret`, `piste_env`, `service_public`).
+  2. `README.md:469` : dans « Configuration invalide : mode dégradé », indiquer que **Service-Public** (en plus du BOFiP, de `fr_coverage` et des six skills) continue de répondre sans compte PISTE (`crates/lf-app/src/wiring.rs:850-858`).
+  3. `SECURITY.md:9` (anglais) et `SECURITY.md:134` (français) : retirer la mention périmée « `0.3.0` / Nothing is published yet » pour refléter l'existence des versions publiées (`1.0.0` à `1.6.2`) et la version courante du workspace (`1.7.0`, `Cargo.toml:19`, sans affirmer publiée une version tant que `T-MK-41` est ouverte).
+  4. `CONTRIBUTING.md:142` : mettre à jour la phrase « Souscrire cette application à l'API Légifrance (DILA), et à elle seule » pour mentionner aussi l'abonnement gratuit à l'API Judilibre (ADR-0035, `README.md:104-108`).
+- **Inchangés** : tout le code Rust (`crates/`, `xtask/`), la CLI (`check-config` et ses codes de sortie `0, 2, 3, 4`), `packaging/mcpb/manifest.json`, `server.json`, `tests/tools.lock.json`, les instructions du serveur, `Cargo.lock`, `.github/workflows/release.yml` et le numéro de version (aucun saut de version SemVer).
+- **Hors du jalon (Vague 0)** :
+  - **Option B (tranche 2 ultérieure éventuelle)** : drapeau facultatif `check-config --online --check-apis` (détection proactive des refus `403` Légifrance/Judilibre sans modifier les codes de sortie sans le drapeau) et gabarits `.example` ; exigerait un ADR dédié, la levée de `V-279` (et `V-65`) et une version mineure (`08` §7.1).
+  - **Option C (écartée)** : assistant interactif CLI `setup` / `doctor` écrivant sur disque et passage de PISTE à `required: false` dans `packaging/mcpb/manifest.json` et `server.json`.
+  - **Autres installeurs** (MSI, winget, Homebrew) : reportés au jalon `MP` (§2.17, `Q51 = A`).
+
+**Prérequis.**
+- Décisions `Q64 = A`, `Q65` et `Q66 = Oui` actées le 2026-12-01.
+- **V-276** (prérequis `C`) : relecture manuelle d'environ 10 minutes de `https://piste.gouv.fr` par le propriétaire pour confirmer les libellés d'écrans actuels (sans jamais exposer ni copier aucun secret).
+- **V-277** (`K`) et **V-278** (`K, W, M`) : essais manuels sur Claude Desktop et les postes cibles si disponibles ; à défaut, mention explicite du caractère non vérifié (`V-197`) et formulation prudente « selon la version de l'OS ».
+- Aucun appel automatisé à PISTE ni aucune compilation `cargo` lourde.
+
+**Garanties de non-régression.** Chacune a sa preuve. Une garantie rompue arrête le travail.
+- **G0** : PR purement documentaire : aucun fichier sous `crates/`, `xtask/`, `fuzz/`, `plugin/`, `packaging/`, `.github/`, `Cargo.toml`, `Cargo.lock`, `server.json` ni `tests/tools.lock.json` n'est modifié (`git diff --name-only`).
+- **G1** : aucun secret, identifiant, jeton, chemin local personnel ni capture d'écran d'un compte PISTE réel ne figure dans les fichiers ajoutés ou modifiés ; les interdits de manipulation de clés et la procédure de révocation PISTE figurent explicitement dans le guide.
+- **G2** : conformité stricte à `ADR-0005` : le guide n'affirme jamais que le binaire `mcp-legifrance` lit un fichier `.env` ou un fichier de configuration local ou distant.
+- **G3** : le contrôle des variables d'environnement du README (`readme_mentions_only_supported_env_vars`, `CONTRIBUTING.md`, `.github/workflows/release-gates.yml:111-114`) reste vert : toute variable `LF_*` citée appartient à la liste fermée de `00` §1.
+- **G4** : les clients et parcours non éprouvés sur installation réelle (`V-51`, `V-52`, `V-197`, et `V-277`/`V-278` si non testés) sont explicitement signalés comme tels ; le guide ne conseille jamais de désactiver Windows Smart App Control ni macOS Gatekeeper (`08` §3.2, §3.3).
+- **G5** : les mentions juridiques obligatoires figurent clairement dans le guide : non-affiliation à la DILA, caractère strictement personnel et nominatif du compte PISTE (CGU PISTE, partage de clés interdit), données incomplètes du bac à sable, et non-opposabilité juridique des textes (seul le Journal officiel authentifié fait foi).
+
+**Tâches.** Une seule PR purement documentaire (`T-MG-01` à `T-MG-06`), sans saut de version.
+
+- [ ] T-MG-01 — **Relever les écrans actuels de `piste.gouv.fr` (V-276).** Le propriétaire parcourt manuellement la console `https://piste.gouv.fr` (sans exposer ni copier aucun secret et sans lire `~/.config/mcp-legifrance/piste.env`) et note les intitulés exacts des menus : création d'application (sandbox vs production), acceptation des CGU et abonnement à **Légifrance** et **Judilibre**, rubrique « Identifiants Oauth » vs « API Keys », délai d'activation production. Consigner le relevé dans 09 §2.20.\
+  Où : console PISTE (`C`), `docs/plan/09-risques-et-questions.md` · Livrable : relevé daté (sans secret) · Vérification : V-276 levée · Spéc. : 09 §2.26 · Taille : S · Prérequis : C
+- [ ] T-MG-02 — **Rédiger `docs/guide-installation.md`.** Écrire le guide pas-à-pas complet en français clair (vouvoiement cohérent avec `README.md`, sans jargon) couvrant les sept étapes décrites dans l'Objectif : arbre de choix en 3 lignes, encadré « Essai en 2 minutes sans compte PISTE » (`Q66 = Oui`), tutoriel `piste.gouv.fr` daté de V-276, stockage sécurisé des clés et interdits, parcours clients dans l'ordre `Q65` (Claude Desktop MCPB, Claude Code + plugin, VS Code / Cursor et replis Docker/OCI ou WSL), premier test complet des quatre sources et fiche de dépannage sur les messages exacts du code et les alertes OS.\
+  Où : `docs/guide-installation.md` · Livrable : guide complet · Vérification : G1 à G5 tenues ; aucun lien cassé · Spéc. : 07 §2.15, 08 §1.4 et §3.2–§3.3, ADR-0005 · Taille : S · Après : T-MG-01
+- [ ] T-MG-03 — **Relier depuis `README.md` et corriger les quatre dérives documentaires.** Placer un lien visible vers `docs/guide-installation.md` en tête du `README.md` ; corriger `README.md:183` (six champs MCPB au lieu de quatre), `README.md:469` (Service-Public, `fr_coverage` et les six skills fonctionnent aussi sans PISTE), `SECURITY.md:9,134` (retirer « `0.3.0` / Nothing is published yet » sans affirmer publiée une version non étiquetée) et `CONTRIBUTING.md:142` (ajouter l'abonnement gratuit à Judilibre à côté de Légifrance).\
+  Où : `README.md`, `SECURITY.md`, `CONTRIBUTING.md` · Livrable : quatre corrections ciblées et lien vers le guide · Vérification : chaque dérive vérifiée contre `packaging/mcpb/manifest.json:139-182`, `crates/lf-app/src/wiring.rs:850-858`, `Cargo.toml:19` et ADR-0035 · Spéc. : 07 §2.15 · Taille : S · Après : T-MG-02
+- [ ] T-MG-04 — **Essais clients et libellés OS (V-277, V-278).** Si Claude Desktop et des postes Windows/macOS sont disponibles, vérifier le chargement du bundle `mcp-legifrance-1.7.0.mcpb` avec ses six champs `user_config` (V-277), l'installation du plugin Claude Code (`marketplace add`/`install`) et les libellés exacts SmartScreen / Gatekeeper (V-278). À défaut de poste cible ou de Claude Desktop, consigner la limite et maintenir la mention explicite « non éprouvé sur Claude Desktop (`V-197`) » et « selon la version de l'OS » dans le guide. Consigner les relevés dans 09 §2.20.\
+  Où : postes cibles (`K, W, M`), `docs/guide-installation.md`, `docs/plan/09-risques-et-questions.md` · Livrable : relevés datés ou mentions de repli · Vérification : V-277 et V-278 levées ou consignées avec repli explicite · Spéc. : 09 §2.26 · Taille : S · Prérequis : K, W, M · Après : T-MG-02
+- [ ] T-MG-05 — **Relecture « yeux neufs » et contrôle CI du README.** Relecture complète du guide par le propriétaire en suivant le parcours sur son client réel (Claude Code) ; vérification que le contrôle `readme_mentions_only_supported_env_vars` passe en CI et que tous les liens Markdown internes résolvent.\
+  Où : `README.md`, `docs/guide-installation.md`, `SECURITY.md`, `CONTRIBUTING.md` · Livrable : constats de relecture traités · Vérification : G0 à G5 tenues ; contrôle des variables du README vert · Spéc. : 06 §13, CONTRIBUTING · Taille : S · Après : T-MG-03, T-MG-04
+- [ ] T-MG-06 — **PR documentaire unique et clôture du jalon.** Ouvrir et fusionner la PR purement documentaire (sans saut de version SemVer ; entrée facultative dans `CHANGELOG.md` `[Unreleased]` sous `Documentation`), puis mettre à jour le statut de `MG` dans 07 §4.3 et les levées dans 09 §2.20.\
+  Où : GitHub, `docs/plan/07-feuille-de-route.md`, `docs/plan/09-risques-et-questions.md` · Livrable : PR fusionnée · Vérification : CI verte ; G0 tenue (`tests/tools.lock.json` et `Cargo.lock` inchangés) · Spéc. : 06 §13 · Taille : S · Après : T-MG-05
+
+**Critères d'acceptation.**
+- [ ] `docs/guide-installation.md` existe, est relié depuis le haut de `README.md`, et suit l'ordre de `Q65` avec l'encadré « Essai en 2 minutes sans compte PISTE » (`Q66 = Oui`) et la fiche de dépannage.
+- [ ] Les quatre dérives documentaires (`README.md:183`, `README.md:469`, `SECURITY.md:9,134`, `CONTRIBUTING.md:142`) sont corrigées.
+- [ ] G0 à G5 tenues, chacune avec sa preuve.
+- [ ] V-276 levée ; V-277 et V-278 levées ou consignées avec leur mention explicite de repli (09 §2.20, §2.26).
+- [ ] CI de la PR verte (dont le contrôle des variables du README) ; aucun fichier de code ni `tests/tools.lock.json` modifié.
+
+**Vérifications rattachées.**
+
+| Tâche | Vérifications |
+|---|---|
+| T-MG-01 | **V-276** |
+| T-MG-04 | **V-277**, **V-278** *(repli documenté si Claude Desktop ou poste cible indisponible)* |
+| *(hors Vague 0, Option B)* | V-279 *(conditionnelle si une tranche 2 `check-config --check-apis` est décidée ultérieurement)* |
+
+**Règles d'exécution.** Aucun code Rust, aucune compilation `cargo` lourde sur WSL, aucun appel automatisé à PISTE. Ne jamais lire, afficher ni copier `~/.config/mcp-legifrance/piste.env`.
+
+Arrêt immédiat et compte rendu au propriétaire dans ces cas :
+- modification nécessaire d'un fichier de code, de `check-config`, de `packaging/mcpb/manifest.json` ou de `server.json` (sort du cadre de `Q64 = A` : ouvre un ADR dédié et la tranche 2 / Option B) ;
+- échec du contrôle `readme_mentions_only_supported_env_vars` ;
+- changement majeur de l'interface `piste.gouv.fr` contredisant le parcours d'abonnement documenté.
+
+### 2.16 MF — Couverture JUFI (mention explicite d'exclusion)
+
+**Objectif.** Consigner honnêtement dans le serveur que les décisions des juridictions financières (fonds `JUFI` de Légifrance : Cour des comptes, chambres régionales et territoriales des comptes, Cour d'appel financière — Code des juridictions financières art. L. 111-1, L. 131-1, L. 211-1 et L. 311-1 s., ordonnance n° 2022-408 du 23 mars 2022) sont hors périmètre, sans implémenter le fonds (Q48 = A, Q49 = Non, décidées le 2026-12-01).
+- **Constat à `a843bbd`** : `fr_coverage` (`crates/lf-domain/src/coverage.rs:282-337`) ne nomme pas les juridictions financières ; `FR-004` ne couvre que `CETAT` et `FR-009` cite le droit UE, CJUE/CEDH, la doctrine hors BOFiP, les circulaires et les travaux parlementaires.
+- **Inchangés** : les 19 outils et leurs descripteurs, `tests/tools.lock.json`, `INSTRUCTIONS_V03` (3 992 / 4 000 caractères), `fr_search` (991 / 1 000 caractères), les 8 fonds Légifrance, `Cargo.lock`.
+- **Hors du jalon** : ajout de `Fond::Jufi`, lecture via `/consult/juri`, parseur de citations financières, mini-sonde PISTE (Q49 = Non). Si le propriétaire décide un jour de rouvrir JUFI, les préalables bloquants sont les sondes V-184 et V-248 à V-253 (09 §2.26).
+
+**Prérequis.**
+- Décisions Q48 = A et Q49 = Non consignées par la PR de documents (2026-12-01).
+- Aucun appel réseau ni compte PISTE dans tout le jalon.
+
+**Garanties de non-régression.**
+- **G0** : `make ci` vert sur `main` avant de commencer.
+- **G1** : `tests/tools.lock.json` strictement identique à l'octet (aucun descripteur, schéma ni instruction ne change).
+- **G2** : `Cargo.lock` et `fuzz/Cargo.lock` inchangés.
+- **G3** : `make ci` vert à la fin de la PR ; couverture de 100 % des régions (`--lib`) ; 0 mutant survivant sur `crates/lf-domain/src/coverage.rs`.
+
+**Tâches.** Une seule PR courte (taille S).
+
+- [ ] T-MF-01 — **Mention de lacune dans `fr_coverage`.** Ajouter explicitement les décisions des juridictions financières (`JUFI`: Cour des comptes, chambres régionales et territoriales des comptes, Cour d'appel financière) dans la lacune `FR-009` (ou une entrée dédiée cohérente avec les filtres de surface) de `crates/lf-domain/src/coverage.rs`, sans toucher au schéma JSON ni à la surface MCP.\
+  Où : `crates/lf-domain/src/coverage.rs` · Livrable : texte de lacune et tests unitaires · Vérification : `cargo nextest run -p lf-domain coverage` ; le texte servi par `fr_coverage` et `legifrance://coverage` cite les juridictions financières (`JUFI`) · Spéc. : Q48 = A, 05 §5.8 · Taille : S
+- [ ] T-MF-02 — **Vérification des tests et snapshots MCP.** Confirmer que les tests de `lf-adapter-mcp` et `lf-app` sur `fr_coverage` et `legifrance://coverage` passent (ou les mettre à jour si un snapshot porte le texte verbatim de `FR-009`) et que `make lock` ne relève aucun écart.\
+  Où : `crates/lf-adapter-mcp/`, `crates/lf-app/` · Livrable : tests verts, verrou inchangé · Vérification : `make lock`, `cargo nextest run -p lf-adapter-mcp coverage` · Spéc. : G1 · Taille : S · Après : T-MF-01
+- [ ] T-MF-03 — **Documentation et CHANGELOG.** Noter le changement dans `CHANGELOG.md` (`[Unreleased]`, `Changed`) et vérifier la cohérence avec `README.md` (aucune promesse sur JUFI).\
+  Où : `CHANGELOG.md`, `README.md` · Livrable : note `[Unreleased]` · Vérification : relecture · Spéc. : 06 §13.3 · Taille : S · Après : T-MF-01
+- [ ] T-MF-04 — **Mutation, revue et `make ci` final.** Lancer `make mutants FILE=crates/lf-domain/src/coverage.rs` (après contrôle RAM WSL), puis `make ci` complet ; vérifier G1 à G3.\
+  Où : branche · Livrable : journal de `make ci` et de `make mutants` · Vérification : 0 mutant `MISSED`/`TIMEOUT`, couverture 100 %, `make ci` vert · Spéc. : 00 §10 · Taille : S · Après : T-MF-02, T-MF-03
+- [ ] T-MF-05 — **PR et fusion.** Ouvrir la PR (taille S ; version corrective `1.7.1` ou regroupement dans la PR de version `1.8.0` au choix du propriétaire).\
+  Où : GitHub · Livrable : PR fusionnée · Vérification : CI verte · Spéc. : 06 §13 · Taille : S · Après : T-MF-04
+
+**Critères d'acceptation.**
+- [ ] `fr_coverage` et `legifrance://coverage` annoncent explicitement l'exclusion des juridictions financières (`JUFI`).
+- [ ] G0 à G3 tenues (`tests/tools.lock.json` identique à l'octet, 100 % couverture, 0 mutant survivant, `make ci` vert).
+- [ ] Aucune requête PISTE envoyée ; V-184 et V-248 à V-253 restent archivées comme conditionnelles (09 §2.26).
+
+**Vérifications rattachées.** Aucune vérification bloquante (V-184 et V-248 à V-253 sont reportées/conditionnelles suite à Q48 = A et Q49 = Non).
+
+**Règles d'exécution.** Un seul `cargo` à la fois sur la machine WSL ; mutation par `make mutants FILE=…` seulement (`TMPDIR=/var/tmp`). Aucun appel PISTE.
+
+Arrêt immédiat et compte rendu au propriétaire dans ces cas :
+- `tests/tools.lock.json` modifié alors que seul le texte statique d'une lacune devait bouger ;
+- besoin d'ajouter un champ ou une crate externe.
+
+### 2.17 MP — Autres installeurs (MSI, winget, Homebrew, reporté)
+
+**Décision du 2026-12-01 (`Q51 = A` ; `Q52` et `Q53` sans objet).** Aucun nouvel installeur (MSI WiX, manifeste `microsoft/winget-pkgs`, tap Homebrew personnel ni formule `homebrew-core`) n'est ajouté à ce stade : 0 tâche active, 0 PR de code, 0 saut de version.
+
+- **Motifs vérifiés le 2026-12-01** (détail et sources : `08` §1.3, §3.2, §11 `V-193` et §12.2 point 7) :
+  - les sept canaux binaires déjà livrés (archives 7 cibles, installeur shell, installeur PowerShell, bundle MCPB, image OCI, registre MCP, `cargo install --git`) et le plugin Claude Code couvrent le besoin actuel ; aucun gain sur le poste principal du propriétaire (Linux/WSL) ;
+  - sans signature de code (Q5), ni `winget` (`.zip` portable) ni un `.msi` ne lèvent le blocage Smart App Control sous Windows 11, et un binaire macOS précompilé sur tap Homebrew reste soumis à Gatekeeper sur Apple Silicon ;
+  - Azure Artifact Signing est inéligible pour un développeur individuel en France (`V-193`), ce qui renvoie soit à SignPath Foundation (gratuit OSS, certificat émis au nom de SignPath Foundation, job manuel hors cargo-dist), soit à ~400–470 USD/an (Apple Developer 99 USD/an + SSL.com IV + eSigner ~310–370 USD/an) ;
+  - `homebrew-core` exige ≥ 75 étoiles (tiers) ou ≥ 225 étoiles (auto-soumission) ; l'automatisation CI de `winget-pkgs` demande en pratique un PAT classique `public_repo` ;
+  - `.github/workflows/release.yml` est maintenu à la main (`allow-dirty = ["ci"]`, `.github/scripts/check-release-workflow.sh`) et ne doit **jamais** être régénéré par `dist generate`.
+- **Conditions de réouverture** : demande externe avérée d'utilisateurs Windows/macOS **et** arbitrage préalable de Q5 (signature Windows et macOS) et du mode de soumission `winget` sans PAT classique CI. En cas de réouverture, ouvrir un ADR dédié, traiter les vérifications conditionnelles **`V-254` à `V-258`** (`09` §2.26) et respecter le saut de version mineure imposé par `08` §7.1 (tout nouveau canal est un Ajout ; son retrait ultérieur serait une Rupture).
+
+### 2.18 ML — Liens Service-Public et articles de loi (deux sens, local)
+
+**Objectif.** Compléter le jalon MS (ADR-0033) pour relier fiablement les fiches pratiques Service-Public aux articles de loi dans les **deux sens**, sans aucun appel ni compte PISTE (ADR-0038, Q54 = B, Q55 = B1 sous réserve de V-263 / repli B2, Q56 = Oui, Q57 = bornes et plage simple) :
+- **Sens fiche → loi (`fr_get_service_public`)** : ajouter le contexte `<Complement>` sur `legal_references`, étendre `code_first` (`crates/lf-domain/src/citation/grammar/codes.rs:1350-1356`) aux plages et listes (`art_list`), et exposer `cited_articles` / `cited_articles_truncated` (≤ 50 formes canoniques, modèle exact d'ADR-0032) y compris pour les références `LEGISCTA` sans `id` ; la vérification de vigueur reste à l'appelant via `fr_verify_citations` (Q56 = Oui).
+- **Sens loi → fiches (100 % local, paresseux)** : indexer à la demande, depuis l'archive ZIP DILA déjà en mémoire, les identifiants Légifrance exacts **et** les couples `(CodeKey, ArticleNum)` / plages simples (Q57) tirés de `<Reference><Titre>`, pour retrouver les fiches même derrière une section `LEGISCTA` ou un `LEGIARTI` `MODIFIE`.
+- **Exposition MCP** : variante **B1** (filtres optionnels sur `fr_search_service_public`, 0 caractère dans `INSTRUCTIONS_V03`) sous réserve que `lock-descriptors --compare v1.7.0` la classe en **Ajout** (V-263) ; repli automatique **B2** (outil dédié `fr_find_service_public_for_text`, AM-63 + compression d'`INSTRUCTIONS_V03` ≤ 4 000 car.) si B1 provoquait une rupture.
+- **Skill** : mettre à jour `plugin/skills/droits-et-demarches/SKILL.md` (enchaînement `cited_articles` → `fr_verify_citations` et recherche inverse) et monter `plugin/.claude-plugin/plugin.json` à la PR de version.
+- **Hors du jalon** (ADR-0038, décision 7) : `POST /consult/servicePublicLinksArticle` et `comporteLiensSP` côté PISTE (V-264), vérification automatique de vigueur côté serveur, liens hors Légifrance, suivi des recodifications, historique des fiches.
+
+**Prérequis.**
+- ADR-0038 accepté (T-ML-01). Q54 à Q57 décidées le 2026-12-01.
+- Accès public en téléchargement (G, sans compte) aux archives quotidiennes de la DILA (`lecomarquage.service-public.gouv.fr/vdd/3.5/{part,pro}/zip/vosdroits-latest.zip`) pour exécuter les mesures locales de la PR 1 (V-259 à V-261).
+- Aucun appel en production PISTE obligatoire (V-262 peut se mesurer hors ligne sur l'index DILA LEGI local si présent, ou sur un échantillon borné avec accord explicite du propriétaire).
+
+**Garanties de non-régression.** Chacune a sa preuve. Une garantie rompue arrête le travail.
+- **G0** : `make ci` vert sur `main` avant de commencer.
+- **G1** : `Cargo.lock` et `fuzz/Cargo.lock` inchangés (zéro nouvelle crate externe, zéro nouvelle feature).
+- **G2** : aucun appel réseau vers PISTE ni vers un second hôte ; une fois l'archive DILA en mémoire, ni `fr_get_service_public` ni le sens inverse n'émettent de requête réseau (preuve par proxy témoin / faux serveur).
+- **G3** : le premier appel de recherche textuelle ordinaire (`fr_search_service_public` sans filtre juridique) ne balaie pas les XML complets (la construction de l'index inverse reste strictement paresseuse) et ne dégrade pas le temps de chargement ni la mémoire avant le premier appel inverse.
+- **G4** : non-régression complète du parseur de citations (`crates/lf-domain/src/citation/`) sur tous les tests et fixtures existants après l'extension de `code_first` à `art_list`.
+- **G5** : en variante B1, `INSTRUCTIONS_V03` reste identique à l'octet (3 992 / 4 000 car.) et les 17 autres descripteurs d'outils (hors `fr_search_service_public` et `fr_get_service_public`) gardent leur `sha256` ; en repli B2, `INSTRUCTIONS_V03` ≤ 4 000 car. et les 18 autres descripteurs (hors `fr_get_service_public`) gardent leur `sha256`.
+- **G6** : `cargo xtask lock-descriptors --compare v1.7.0` classe le diff en **Ajout** (jamais en Rupture) ; si `tools_list_bytes` dépasse 59 000 octets, le nouveau plafond suit exactement la règle d'AM-63 (mesure + 3 %, arrondie à la centaine supérieure).
+- **G7** : chaque élément de `cited_articles` est relu à l'identique par le parseur de citations, seul ou joint par `;`, et ne dépasse jamais 50 entrées ; le budget métadonnées de 20 000 caractères de `fr_get_service_public` tient avec `complement` et 50 `cited_articles`.
+- **G8** : `make ci` vert ; couverture de 100 % des régions (`--lib`) ; 0 mutant `MISSED` ou `TIMEOUT` sur tous les fichiers de production modifiés ou ajoutés ; revue de code et audit de sécurité faits.
+
+**Tâches.** Trois temps : PR de documents (T-ML-01), PR 1 (mesures locales sur les archives DILA réelles et verrouillage des bornes V-259 à V-263), PR 2 (implémentation domaine, adaptateur Service-Public, MCP, verrou, skill, tests, documentation), puis PR de version `1.8.0`.
+
+Vague 0 — décision.
+
+- [ ] T-ML-01 — **PR de documents.** ADR-0038 (et entrée `docs/adr/README.md`), AM-106 dans `00-decisions.md`, cette section et mises à jour de `07`, registres V-259 à V-265, Q54 à Q57 et journal dans `09`.\
+  Où : `docs/` · Livrable : PR fusionnée · Vérification : relecture du propriétaire · Spéc. : ADR-0038 · Taille : S
+
+PR 1 — Mesures locales DILA et vérification SemVer B1/B2 (aucun appel PISTE, aucun changement fonctionnel du binaire).
+
+- [ ] T-ML-02 — **Mesure des 45 269 liens, titres et `<Complement>` (V-259, V-261).** Script jetable hors dépôt (`python3 -I` ou test hors dépôt) sur les deux archives publiques DILA du jour : mesurer la part exacte sans `id`, la part récupérable par le parseur de citations sur `<Reference><Titre>`, les variantes d'intitulés de codes DILA (dont « Code des procédures civiles de l'exécution »), ainsi que la fréquence et la longueur p99/max de `<Complement>` et son effet sur le budget de 20 000 caractères.\
+  Où : hors dépôt (`/var/tmp/`) + consignation dans `09 §2.20` et `§2.27` · Livrable : relevé chiffré daté · Vérification : V-259 et V-261 levées · Spéc. : ADR-0038 décisions 1 et 2 · Taille : S · Prérequis : G · Après : T-ML-01
+- [ ] T-ML-03 — **Mesure temps/RAM de l'index inverse paresseux (V-260).** Mesurer sur cette machine (WSL 24 Go) le temps de construction, le pic `VmHWM`/`VmRSS` et le nombre total d'entrées (IDs + couples code/article + plages) obtenus en balayant les ~3 772 XML complets des deux archives ; fixer les plafonds durs (nombre max d'entrées, longueur max de `<Complement>`, garde mémoire) à coder dans `lf-adapter-service-public`.\
+  Où : hors dépôt + consignation `09 §2.20` · Livrable : relevé daté et plafonds figés · Vérification : V-260 levée ; latence < 5 s et empreinte RAM compatible WSL · Spéc. : ADR-0038 décision 3 · Taille : S · Prérequis : G · Après : T-ML-02
+- [ ] T-ML-04 — **Vérification SemVer B1 vs B2 et budgets MCP (V-263).** Prototyper localement le schéma de B1 (filtres optionnels sur `fr_search_service_public`) et lancer `cargo xtask lock-descriptors --compare v1.7.0` : confirmer le verdict **Ajout** (jamais Rupture) et mesurer l'impact exact sur `tools_list_bytes` (marge 1 713 o) et `instructions_chars` (marge 8 car.) ; si B1 provoque une rupture de schéma, acter le basculement sur le repli B2 (`fr_find_service_public_for_text`) et chiffrer le relèvement AM-63 + compression d'`INSTRUCTIONS_V03`.\
+  Où : prototype local + consignation `09 §2.20` et `05 §5.16`/`§5.17` · Livrable : verdict daté B1 ou B2 · Vérification : V-263 levée · Spéc. : ADR-0038 décision 4, 05 §9.5 · Taille : S · Après : T-ML-02
+- [ ] T-ML-05 — **Contrôle échantillon `LEGIARTI` obsolètes (V-262) et art. D. 312-11 CRPA (V-265) *(non bloquants)*.** Mesurer sur un échantillon borné (ex. 30 `LEGIARTI`) la part de versions `MODIFIE`/`ABROGE` contre l'index hors ligne DILA LEGI local (0 appel PISTE ; ou sonde propriétaire ≤ 1 req/s si absent), et relire l'art. D. 312-11 CRPA en vigueur sur `legifrance.gouv.fr`.\
+  Où : `09 §2.20`, `§2.27` · Livrable : relevé daté · Vérification : V-262 et V-265 consignées · Spéc. : ADR-0038 · Taille : S · Après : T-ML-01
+- [ ] T-ML-06 — **PR 1 de consignation des mesures et précisions `05`.** Mettre à jour `05 §5.16`, `05 §5.17`, `09 §2.20`, `09 §2.27` et la note de précision d'ADR-0038 (plafonds V-260/V-261 et choix définitif B1 ou B2 de V-263) avant d'écrire le code.\
+  Où : `docs/` · Livrable : PR 1 fusionnée · Vérification : relecture du propriétaire · Spéc. : 07 §4.1 · Taille : S · Après : T-ML-02, T-ML-03, T-ML-04
+
+PR 2 — Code (domaine, adaptateur Service-Public, application, MCP, verrou, skill, tests).
+
+- [ ] T-ML-10 — **Extension du parseur `code_first` et variantes de codes DILA.** Étendre `code_first` (`crates/lf-domain/src/citation/grammar/codes.rs:1350-1356`) de `art_item` à `art_list` pour lire les plages (`Code X : articles A à B`) et listes ; ajouter les synonymes d'intitulés de codes DILA avérés par V-259 dans `crates/lf-domain/src/citation/dict/codes.rs` ; vérifier G4.\
+  Où : `crates/lf-domain/src/citation/` · Livrable : code et tests (unitaires + non-régression) · Vérification : G4 verte, 100 % couverture sur les fichiers touchés · Spéc. : ADR-0038 décision 1 · Taille : M · Après : T-ML-06
+- [ ] T-ML-11 — **Extraction `complement`, `cited_articles` et comparateur de plages dans `lf-domain`.** Ajouter `complement: Option<String>` sur `LegalReference`, écrire la fonction pure `cited_articles` des fiches Service-Public (modèle exact de `crates/lf-domain/src/doctrine/cited.rs:1-120` : ≤ 50 formes canoniques, bornes de plages dépliées, ordre de première apparition, `cited_articles_truncated`), et écrire les types/fonctions purs de l'index inverse (clés ID Légifrance exact, `(CodeKey, ArticleNum)`, correspondance de plage simple Q57 avec mode de match explicite).\
+  Où : `crates/lf-domain/src/guidance/` · Livrable : types, fonctions pures, proptests · Vérification : G7 verte (relecture à l'identique par le parseur, ≤ 50, 0 doublon), tests de plages Q57 · Spéc. : ADR-0038 décisions 2 et 3 · Taille : M · Après : T-ML-10
+- [ ] T-ML-12 — **Extraction `<Complement>` et index inverse paresseux dans `lf-adapter-service-public`.** Étendre `collect_links` (`crates/lf-adapter-service-public/src/page.rs:436-457`) pour capturer `<Complement>` (borné selon V-261) ; ajouter dans `Store` la construction paresseuse de l'index inverse (déclenchée uniquement au premier appel inverse, bornée selon V-260, réinitialisée au renouvellement de l'archive, 0 lecture complète sur une recherche textuelle ordinaire) ; étendre le port `PublicGuidance` (`crates/lf-application/src/ports/guidance.rs`) et les cas d'usage (`get_service_public.rs`, `search_service_public.rs` ou nouveau cas d'usage si B2).\
+  Où : `crates/lf-adapter-service-public/`, `crates/lf-application/` · Livrable : adaptateur, port, cas d'usage, tests sur fixtures réelles (`F468`, `F1437`, `F1903`, `F2408`, `pro/F37954`) · Vérification : G2 et G3 prouvées par tests (0 appel réseau supplémentaire, 0 balayage complet en recherche ordinaire) · Spéc. : ADR-0038 décisions 2, 3 et 5 · Taille : M · Après : T-ML-11
+- [ ] T-ML-13 — **Exposition MCP (B1 ou repli B2), vues et verrou.** Mettre à jour `GuidanceView` (`complement?`, `cited_articles?`, `cited_articles_truncated?`, note fixe renvoyant à `fr_verify_citations`), exposer le sens inverse selon le verdict de V-263 (B1 sur `fr_search_service_public` ou repli B2 `fr_find_service_public_for_text`, affichant toujours `updated`, `guidance_note` et le mode de correspondance), mettre à jour `TOOLS_LIST_BUDGETS` par AM-63 si nécessaire, lancer `cargo xtask lock-descriptors --update` et vérifier `--compare v1.7.0`.\
+  Où : `crates/lf-adapter-mcp/`, `xtask/`, `tests/tools.lock.json`, `packaging/mcpb/manifest.json` · Livrable : vues, paramètres, verrou et transcriptions JSON-RPC · Vérification : G5 et G6 vertes (`make lock`, `make instructions`, `lock-descriptors --compare v1.7.0` = Ajout) · Spéc. : ADR-0038 décisions 4 et 6, 05 §9.5 · Taille : M · Après : T-ML-12
+- [ ] T-ML-14 — **Skill `droits-et-demarches` et documentation.** Mettre à jour `plugin/skills/droits-et-demarches/SKILL.md` (exploiter `complement`, passer `cited_articles` à `fr_verify_citations` pour vérifier la vigueur/fraîcheur, utiliser la recherche inverse depuis un article de loi) ; vérifier le test de dérive `skills_cite_only_registered_tools` ; rédiger la rubrique « Tool surface » de `CHANGELOG.md` (`[Unreleased]`) et aligner `README.md` et `05`.\
+  Où : `plugin/skills/droits-et-demarches/SKILL.md`, `CHANGELOG.md`, `README.md`, `docs/plan/05-outils-mcp.md` · Livrable : skill et docs à jour · Vérification : tests de dérive verts, `make lock` vert · Spéc. : ADR-0038 décision 5, ADR-0037 décision 4 · Taille : S · Après : T-ML-13
+- [ ] T-ML-15 — **Revues, mutation fichier par fichier, `make ci` final et PR 2.** Revue de code (agent `code-reviewer`) et audit de sécurité (`security-auditor` : parsing XML complet, bornes mémoire/CPU de l'index paresseux, entrées utilisateur sur le filtre inverse), `make mutants FILE=…` fichier par fichier (contrôle RAM WSL avant chaque lancer, `TMPDIR=/var/tmp`), `make ci` complet, fusion de la PR 2.\
+  Où : branche · Livrable : PR 2 fusionnée, constats traités · Vérification : G0 à G8 toutes tenues, 0 constat bloquant/élevé, 100 % couverture, 0 mutant survivant · Spéc. : 00 §10, 06 §13 · Taille : M · Après : T-ML-14
+
+Publication (ou regroupement avec MA en `1.8.0`).
+
+- [ ] T-ML-40 — **PR de version `1.8.0`.** Monter la version du workspace, des dépendances internes, de `plugin/.claude-plugin/plugin.json`, `Cargo.lock`, `fuzz/Cargo.lock`, `CHANGELOG.md` (section `[1.8.0]` et « Tool surface »), `README.md`, puis `cargo xtask lock-descriptors --update` et vérifier `lock-descriptors --compare v1.7.0` (mineure). *(Regroupable avec MA si décidé par le propriétaire.)*\
+  Où : GitHub · Livrable : PR de version · Vérification : CI verte, `--compare v1.7.0` = Ajout (mineure) · Spéc. : 08 §7.3 · Taille : S · Après : T-ML-15
+- [ ] T-ML-41 — **Publication.** Étiquette `v1.8.0` posée par le propriétaire, release GitHub, puis approbations successives de l'environnement `release` pour l'image OCI et le registre MCP.\
+  Où : GitHub · Livrable : release complète · Vérification : `git ls-remote --tags origin v1.8.0`, `gh run list --workflow Release` · Spéc. : 08 §7.3, §7.4 · Taille : S · Après : T-ML-40
+
+**Critères d'acceptation.**
+- [ ] V-259, V-260, V-261 et V-263 levées avant la PR 2 ; V-262 et V-265 consignées (09 §2.27).
+- [ ] G0 à G8 tenues, chacune avec sa preuve.
+- [ ] Sur les fixtures réelles (`F468`, `F1437`, `F1903`, `F2408`, `pro/F37954`), les articles de code cités derrière `LEGISCTA` apparaissent dans `cited_articles` et le sens inverse retrouve les fiches correspondantes par ID exact et par `(code, article)` / plage simple, avec 0 appel PISTE.
+- [ ] `make ci` vert, couverture de 100 %, 0 mutant survivant ; revue de code et audit de sécurité faits.
+- [ ] Skill `droits-et-demarches`, `plugin.json`, `README.md`, `05` et rubrique « Tool surface » de `CHANGELOG.md` à jour.
+- [ ] Version `1.8.0` publiée en entier (ou livrée conjointement avec MA).
+
+**Vérifications rattachées.**
+
+| Tâche | Vérifications |
+|---|---|
+| T-ML-02 | **V-259**, **V-261** |
+| T-ML-03 | **V-260** |
+| T-ML-04 | **V-263** |
+| T-ML-05 | V-262, V-265 (non bloquantes) |
+| *(Option C écartée)* | V-264 (sans objet sous Q54 = B) |
+
+**Règles d'exécution.** Un seul `cargo` à la fois sur la machine WSL ; contrôle RAM avant chaque `make mutants FILE=…` (`TMPDIR=/var/tmp`). Aucun appel PISTE dans la CI ni dans les outils Service-Public.
+
+Arrêt immédiat et compte rendu au propriétaire dans ces cas :
+- `lock-descriptors --compare v1.7.0` signale une **Rupture** en B1 (basculer sur le repli B2 après validation) ;
+- pic RAM de l'index inverse (V-260) jugé excessif (> 150 Mio RSS cumulés) ou temps de construction > 5 s sans optimisation simple ;
+- l'extension de `code_first` dégrade un test ou introduit des faux positifs sur le corpus de citations existant (G4) ;
+- besoin d'une nouvelle crate externe (G1) ;
+- `INSTRUCTIONS_V03` au-delà de 4 000 caractères.
+
+### 2.19 MA — Autorité des sources (force de chaque source)
+
+**Objectif.** Rendre explicite la force institutionnelle de chaque source servie par le serveur, dans tous les clients MCP, sans jamais sur-qualifier un document ambigu ni déroger à `FR-002` (ADR-0039).
+- **Données structurées (universelles)** : champ optionnel `authority` (`SourceAuthority` pur dans `lf-domain`) sur les neuf outils de lecture `fr_get_*`, avec sous-énumérations restreintes par outil dans l'`outputSchema` et omission stricte (`None`, jamais `null`) en cas d'ambiguïté (Q62).
+- **Notes harmonisées** : `ETAT_GLOSSARY_SHORT` ajouté sur `ConventionView::etat` ; « not opposable » dans `guidance_note!` ; art. L. 80 B et « does not bind courts » dans `doctrine_note!` ; art. 5 C. civ. et rang de juridiction dans `CASE_LAW_NOTE`.
+- **Pédagogie** : enrichissement des quatre skills existantes (`verifier-une-regle-de-droit`, `doctrine-fiscale`, `lire-la-jurisprudence`, `droits-et-demarches`, Q63) et du corps du prompt `etat_du_droit`, sans créer de septième skill dédiée.
+- **Inchangés** : `INSTRUCTIONS_V03` (3 992 caractères sur 4 000, 0 caractère ajouté), requêtes réseau (aucune de plus), `Cargo.lock` et `fuzz/Cargo.lock` (0 nouvelle crate), mode hors ligne, politique `FR-002`.
+- **Hors du jalon** : évaluation de légalité/constitutionnalité/conventionnalité (`FR-002`), droit UE/CEDH (`FR-009`), champ `authority` sur les outils `fr_search*`, création d'une skill dédiée `force-des-sources`.
+
+**Prérequis.**
+- ADR-0039 accepté (T-MA-01). Q61 (Option C), Q62 (omission stricte + `ordinance`) et Q63 (enrichir les 4 skills) décidées le 2026-12-01.
+- Vérifications bloquantes **V-271**, **V-272**, **V-274** et **V-275** levées avant la fusion du code.
+- Recommandé après la fusion de `ML` (ADR-0038) pour enchaîner proprement le verrou `tests/tools.lock.json` et le relèvement AM-63.
+
+**Garanties de non-régression.** Chacune a sa preuve. Une garantie rompue arrête le travail.
+- **G0** : `make ci` vert sur `main` avant de commencer (T-MA-02).
+- **G1** : `INSTRUCTIONS_V03` identique à l'octet (3 992 caractères sur 4 000).
+- **G2** : aucun cas ambigu ne reçoit de valeur `authority` devinée (omission stricte, jamais `null`) ; `ORDONNANCE` reçoit `ordinance`, jamais `legislation` ni `regulation`.
+- **G3** : `Cargo.lock` et `fuzz/Cargo.lock` inchangés (aucune nouvelle dépendance).
+- **G4** : aucune requête réseau supplémentaire sur aucun outil (prouvé par les tests existants et les doublures).
+- **G5** : `tools_list_bytes` reste sous son plafond AM-63 recalculé et les notes fixes restent sous `*_CONSTANTS_RESERVE_CHARS`.
+- **G6** : les quatre skills enrichies passent tous les contrôles de `crates/lf-adapter-mcp/src/skills.rs` (< 150 lignes, aucun chiffre de loi, `authority` vérifié dans `tests/tools.lock.json`) et `claude plugin validate`.
+- **G7** : `make ci` vert à la fin de chaque PR, couverture `--lib` à 100 % des régions, 0 mutant survivant (`make mutants FILE=…` sur les fichiers touchés).
+
+**Tâches.** Trois temps : PR de documents (T-MA-01), PR 1 (vérifications juridiques/fixtures, `SourceAuthority`, vues `fr_get_*`, notes, verrou AM-63), PR 2 (enrichissement des 4 skills, `etat_du_droit`, verrou, validation plugin — regroupable avec PR 1), puis PR de version et publication.
+
+Vague 0 — décision et vérifications préalables.
+
+- [ ] T-MA-01 — **PR de documents.** ADR-0039 (et entrée `docs/adr/README.md`), AM-107 dans `00-decisions.md`, cette section et mises à jour de `07`, registres V-271 à V-275, Q61 à Q63 et journal dans `09`.\
+  Où : `docs/` · Livrable : PR fusionnée · Vérification : relecture du propriétaire · Spéc. : ADR-0039 · Taille : S
+- [ ] T-MA-02 — **G0.** `make ci` sur `main`, contrôle mémoire WSL avant tout `cargo` lourd.\
+  Où : dépôt · Livrable : journal de `make ci` · Vérification : code de sortie 0 · Spéc. : 00 §10 · Taille : S · Après : T-MA-01
+- [ ] T-MA-03 — **Inventaire `nature`, préfixes et juridictions (V-271, V-272, V-273).** Recenser dans `crates/lf-adapter-piste/tests/fixtures/recorded/` toutes les valeurs réelles de `textTitles[].nature` (complétant V-142 déjà levée en sandbox pour `LOI`), les préfixes d'articles (`L.`, `LO.`, `R*`, `R.`, `D.`, `A.`, sans préfixe), les chaînes `juridiction` JURI/CETAT et `nature`/`nature_delib` CNIL ; vérifier sur `legifrance.gouv.fr` la codification officielle des préfixes et (pour V-273) L. 2261-9/10 C. trav. ; nettoyer le commentaire périmé de `crates/lf-domain/src/entity/article.rs:43,54-55`.\
+  Où : `docs/plan/09-risques-et-questions.md`, `crates/lf-domain/src/entity/article.rs` · Livrable : tables fermées + lignes §2.20 · Vérification : **V-271** et **V-272** levées (V-273 consignée) · Spéc. : ADR-0039 décisions 1–2 · Taille : S · Prérequis : L, G · Après : T-MA-01
+- [ ] T-MA-04 — **Vérifications juridiques L. 80 B, actualités BOFiP et décret 2002-1064 (V-274, volet juridique de V-275).** Confirmer la version en vigueur de LPF art. L. 80 B (`LEGIARTI000048561952`), la portée des actualités BOFiP (`kind: "news"`) au regard de L. 80 A (`BOI-SJ-RES-10-10`), le décret d'application de CRPA art. L. 312-3 (`D. 312-11`), et le décret n° 2002-1064 (portée du texte consolidé Légifrance vs JO authentifié).\
+  Où : `docs/plan/09-risques-et-questions.md` · Livrable : lignes §2.20 · Vérification : **V-274** levée, volet juridique de **V-275** consigné · Spéc. : ADR-0039 décisions 4–5 · Taille : S · Prérequis : L, G · Après : T-MA-01
+
+PR 1 — domaine pur, vues `fr_get_*`, notes harmonisées et budget AM-63.
+
+- [ ] T-MA-10 — **`SourceAuthority` dans `lf-domain`.** Ajouter le type fermé `SourceAuthority` et ses fonctions pures de déduction conservatrice (actes, articles, décisions, délibérations, conventions, accords d'entreprise, Judilibre, BOFiP, Service-Public) avec omission stricte sur tout cas ambigu ; aucune nouvelle dépendance.\
+  Où : `crates/lf-domain/src/` · Livrable : module pur + tests exhaustifs · Vérification : 100 % régions, `make mutants FILE=…` à 0 survivant, G2 et G3 tenues · Spéc. : ADR-0039 décisions 1–2 · Taille : M · Après : T-MA-02, T-MA-03, T-MA-04
+- [ ] T-MA-11 — **Vues des neuf `fr_get_*` et notes harmonisées.** Exposer `authority` (optionnel, `skip_serializing_if = "Option::is_none"`, sous-énumération `schemars` restreinte par outil) dans les neuf vues de lecture ; ajouter `ETAT_GLOSSARY_SHORT` sur `ConventionView::etat` ; mettre à jour `guidance_note!`, `doctrine_note!` et `CASE_LAW_NOTE` en vérifiant `*_CONSTANTS_RESERVE_CHARS`.\
+  Où : `crates/lf-adapter-mcp/src/views/`, `crates/lf-application/src/output/` · Livrable : vues et tests · Vérification : sous-énumérations conformes, réserves tenues (**V-275**), aucun `null` émis, G1 et G4 tenues · Spéc. : ADR-0039 décisions 3–4, 05 §5 · Taille : M · Après : T-MA-10
+- [ ] T-MA-12 — **Budget `tools/list` (AM-63) et verrou.** Mesurer `tools_list_bytes` après T-MA-11 (**V-275**), relever `TOOLS_LIST_BUDGETS` et `descriptor_size_budget` selon AM-63 (+3 %, arrondi à la centaine sup.) si > 59 000 octets, exécuter `cargo xtask lock-descriptors --update` et vérifier `--compare` en classe « ajout » (mineure) ; mettre à jour 05 §5 et §6.6.\
+  Où : `xtask/src/lock_descriptors/checks.rs`, `crates/lf-adapter-mcp/tests/budgets.rs`, `tests/tools.lock.json`, `docs/plan/05-outils-mcp.md` · Livrable : verrou et budget · Vérification : **V-275** levée, `make lock`, `make instructions` (3 992 / 4 000 inchangés, G1), G5 tenue · Spéc. : 05 §6.6, §9 · Taille : S · Après : T-MA-11
+
+PR 2 — quatre skills enrichies, prompt `etat_du_droit` et validation (regroupable avec PR 1).
+
+- [ ] T-MA-20 — **Enrichissement des quatre skills et du prompt `etat_du_droit`.** Mettre à jour `verifier-une-regle-de-droit`, `doctrine-fiscale`, `lire-la-jurisprudence`, `droits-et-demarches` (usage de `authority`, préfixes `L.`/`LO.`/`R*`/`R.`/`D.`/`A.`, ordonnances art. 38, 4 alinéas L. 80 A, CRPA L. 312-2/L. 312-3/D. 312-11, non-opposabilité Service-Public, CNIL sanction vs recommandation, Bulletin/Lebon, JO authentifié) et le corps de `ETAT_DU_DROIT_TEXT` (`crates/lf-adapter-mcp/src/prompts.rs:69-78`) ; mettre à jour le verrou (`lock-descriptors --update`) et valider le plugin.\
+  Où : `plugin/skills/*/SKILL.md`, `crates/lf-adapter-mcp/src/prompts.rs`, `tests/tools.lock.json` · Livrable : 4 skills + prompt + verrou · Vérification : `cargo nextest run -p lf-adapter-mcp skills`, `claude plugin validate .` et `./plugin` (« Validation passed »), G6 tenue · Spéc. : ADR-0039 décision 5, CONTRIBUTING · Taille : S · Après : T-MA-12
+- [ ] T-MA-21 — **Documentation, revues, mutation et `make ci` final.** Compléter `[Unreleased]` du CHANGELOG (`Added`, « Tool surface »), exécuter la revue de code + audit de sécurité, la mutation fichier par fichier (`make mutants FILE=…` sur les fichiers touchés, y compris `.github/mutants-scope.txt`) et `make ci` complet.\
+  Où : `CHANGELOG.md`, `.github/mutants-scope.txt`, branche · Livrable : constats traités, CI verte · Vérification : 0 constat bloquant/élevé, 100 % régions, 0 mutant survivant, G0 à G7 tenues · Spéc. : 06 §13 · Taille : S · Après : T-MA-20
+- [ ] T-MA-22 — **Fusion de la PR de code.**\
+  Où : GitHub · Livrable : PR fusionnée · Vérification : CI verte (matrice 3 OS + mutation du diff) · Spéc. : 06 §13 · Taille : S · Après : T-MA-21
+
+Publication (si release dédiée ; sinon groupée avec `ML`).
+
+- [ ] T-MA-40 — **PR de version mineure (`1.9.0` ou groupée `1.8.0`).** Aligner `Cargo.toml`, `Cargo.lock`, `fuzz/Cargo.lock`, `plugin/.claude-plugin/plugin.json`, `CHANGELOG.md`, `README.md`, `tests/tools.lock.json`, `server.json`, `packaging/mcpb/manifest.json` ; vérifier `cargo xtask lock-descriptors --compare` (classe « ajout ») et le contrôle des variables du README.\
+  Où : GitHub · Livrable : PR de version · Vérification : CI verte, `plugin_version_matches_the_crate` · Spéc. : 08 §7.3, CONTRIBUTING · Taille : S · Après : T-MA-22
+- [ ] T-MA-41 — **Publication.** Étiquette posée par le propriétaire, release GitHub, image OCI et registre MCP (approbations `release`).\
+  Où : GitHub · Livrable : release complète · Vérification : `git ls-remote --tags origin`, `gh run list --workflow Release` · Spéc. : 08 §7.3, §7.4 · Taille : S · Après : T-MA-40
+
+**Critères d'acceptation (MA).**
+- [ ] G0 à G7 tenues, chacune avec sa preuve.
+- [ ] **V-271**, **V-272**, **V-274** et **V-275** levées (et V-273 consignée) dans 09 §2.20 et §2.28.
+- [ ] `make ci` vert, couverture `--lib` à 100 %, 0 mutant survivant ; revue de code et audit de sécurité faits.
+- [ ] `claude plugin validate` vert ; rubrique « Tool surface » du CHANGELOG et `plugin.json` à jour.
+- [ ] Version publiée en entier (étiquette, release, image OCI, registre MCP).
+
+**Vérifications rattachées.**
+
+| Tâche | Vérifications |
+|---|---|
+| T-MA-03 | **V-271**, **V-272**, V-273 (non bloquante) |
+| T-MA-04 | **V-274**, **V-275** (volet juridique) |
+| T-MA-11, T-MA-12 | **V-275** (volet budgets/réserves) |
+
+**Règles d'exécution.** Un seul `cargo` à la fois sur la machine WSL ; mutation par `make mutants FILE=…` seulement. Aucun appel PISTE (sauf accord explicite du propriétaire pour confirmer une valeur production de V-271, ≤ 1 req/s).
+
+Arrêt immédiat et compte rendu au propriétaire dans ces cas :
+- `INSTRUCTIONS_V03` modifié d'un seul caractère ;
+- besoin d'un paquet Cargo nouveau ;
+- ambiguïté de classification qui forcerait à deviner une valeur `authority` au lieu de l'omettre ;
+- dépassement d'une réserve `*_CONSTANTS_RESERVE_CHARS` ou d'un plafond de réponse dur de 45 000 caractères.
+
+### 2.20 MT — Calcul des délais (calendrier juridique et skill)
+
+**Objectif.** Éliminer les erreurs de calcul calendaire en droit français tout en interdisant de deviner la durée légale : un outil déterministe pur `fr_compute_deadline` dans `lf-domain` + `lf-application` + `lf-adapter-mcp` (zéro durée légale codée en dur, zéro appel réseau) couplé à une septième skill `calculer-un-delai` qui impose la lecture préalable de l'article officiel (ADR-0040).
+- **Moteur pur (`lf-domain`)** : extension de `CivilDate` (0 nouvelle crate, 0 `chrono`), jour de la semaine, addition jours/mois/années (CPC art. 641 al. 2), Pâques Meeus/Jones/Butcher 1900–2199, 11 jours fériés nationaux (art. L. 3133-1 C. trav.) + `territory` optionnel (Q59 : Alsace-Moselle et Outre-mer), 5 modes explicites (`civil`, `administrative_clear`, `working_days_6`, `business_days_5`, `fiscal_year_end` art. R* 196-1 LPF dès la v1, Q60).
+- **Outil MCP (`fr_compute_deadline`)** : 20ᵉ outil, hors ligne, utilisant `Clock::today_paris()` pour `days_remaining_from_today`, rendant `expiry_date`, `raw_expiry_date`, `extended_reason?`, `holidays_encountered`, `rule_basis` et `deadline_note`.
+- **Septième skill (`calculer-un-delai`)** : dans `plugin/skills/calculer-un-delai/SKILL.md` (source unique, servie par le plugin et le serveur, ADR-0037), méthode pure sans durée de loi en dur (`CONTRIBUTING.md:123`).
+- **Surface MCP** : compression ciblée d'~100–140 caractères dans `INSTRUCTIONS_V03` pour citer `fr_compute_deadline` en restant ≤ 4 000 caractères (plafond jamais relevé), relèvement AM-63 de `TOOLS_LIST_BUDGETS`, revue de `openWorldHint` (`xtask/src/lock_descriptors/checks.rs:24-29`, V-269).
+- **Hors du jalon** : catalogue de durées légales codées en dur, appréciation de recevabilité/prescription d'un dossier (`FR-002`), délais en heures ou rétrogrades, droit étranger ou CEDH.
+
+**Prérequis.**
+- ADR-0040 accepté (T-MT-01). Q58 (Option C hybride), Q59 (métropole + `territory`) et Q60 (mode `fiscal_year_end` dès la v1) décidées le 2026-12-01.
+- Vérifications bloquantes **V-266**, **V-267**, **V-268** et **V-269** levées avant la fusion du code.
+- Recommandé après `MA` (ADR-0039) afin d'éviter tout conflit sur `tests/tools.lock.json`, `plugin/skills/` et `plugin.json`.
+
+**Garanties de non-régression.** Chacune a sa preuve. Une garantie rompue arrête le travail.
+- **G0** : `make ci` vert sur `main` avant de commencer (T-MT-02).
+- **G1** : `INSTRUCTIONS_V03` reste ≤ 4 000 caractères (`make instructions` vert) et toutes les assertions de sécurité de `crates/lf-adapter-mcp/src/text.rs:329-390` restent intactes, avec 20 outils cités.
+- **G2** : aucune durée légale de fond n'est codée en dur ni dans le binaire Rust ni dans `calculer-un-delai` (`CONTRIBUTING.md:123`, `FR-002`).
+- **G3** : `lf-domain` reste 100 % pur (pas de `chrono`, pas d'I/O, `make arch` vert) et `Cargo.lock` / `fuzz/Cargo.lock` ne changent pas (0 nouvelle crate).
+- **G4** : `fr_compute_deadline` n'émet aucune requête réseau (prouvé par le proxy témoin) et lit la date du jour uniquement via `Clock::today_paris()` (aucun `Utc::now()`).
+- **G5** : `tools_list_bytes` reste sous son plafond AM-63 recalculé ; `fr_compute_deadline` est audité comme tout outil sans stocker de donnée personnelle.
+- **G6** : les 19 outils existants gardent leurs descripteurs intacts (`sha256` inchangés dans `tests/tools.lock.json`).
+- **G7** : `calculer-un-delai` passe tous les tests de dérive `crates/lf-adapter-mcp/src/skills.rs` (< 150 lignes, bloc `## Règles communes` identique, jetons vérifiés contre le verrou) et `claude plugin validate`.
+- **G8** : `make ci` vert à la fin de chaque PR, couverture `--lib` à 100 % des régions, 0 mutant survivant (`make mutants FILE=…`).
+
+**Tâches.** Trois temps : PR de documents (T-MT-01), levée des vérifications juridiques/techniques (T-MT-03, T-MT-04), PR 1 (domaine pur, cas d'usage, outil `fr_compute_deadline`, compression `INSTRUCTIONS_V03`, verrou AM-63), PR 2 (7ᵉ skill `calculer-un-delai`, essai V-270, verrou, validation plugin — regroupable avec PR 1 si l'ampleur reste maîtrisée), puis PR de version et publication.
+
+Vague 0 — décision et vérifications juridiques préalables.
+
+- [ ] T-MT-01 — **PR de documents.** ADR-0040 (et entrée `docs/adr/README.md`), AM-108 dans `00-decisions.md`, cette section et mises à jour de `07`, registres V-266 à V-270, Q58 à Q60 et journal dans `09`.\
+  Où : `docs/` · Livrable : PR fusionnée · Vérification : relecture du propriétaire · Spéc. : ADR-0040 · Taille : S
+- [ ] T-MT-02 — **G0.** `make ci` sur `main`, contrôle mémoire WSL avant tout `cargo` lourd.\
+  Où : dépôt · Livrable : journal de `make ci` · Vérification : code de sortie 0 · Spéc. : 00 §10 · Taille : S · Après : T-MT-01
+- [ ] T-MT-03 — **Vérifications juridiques verbatim (V-266, V-267, V-268).** Lire en texte intégral sur `legifrance.gouv.fr` (ou `fr_resolve` + `fr_get_text(detail="full")`) les articles 640, 641 et 642 CPC (portée du « premier jour ouvrable suivant »), R. 421-1 CJA + jurisprudence CE sur les délais francs, R* 196-1 (`LEGIARTI000030873173`), R* 196-2, R* 196-3 et L. 169 LPF (dont report si 31 déc. non ouvrable), L. 221-18 / L. 221-19 C. consom., L. 271-1 CCH, L. 3133-1, L. 3134-13 et L. 3422-2 C. trav., et le décret n° 83-1003 du 23 novembre 1983.\
+  Où : `docs/plan/09-risques-et-questions.md` · Livrable : spécification vérifiée des 5 modes et territoires + lignes §2.20 · Vérification : **V-266**, **V-267** et **V-268** levées · Spéc. : ADR-0040 décisions 1–2 · Taille : S · Prérequis : L, G · Après : T-MT-01
+- [ ] T-MT-04 — **Oracle Pâques, compression `INSTRUCTIONS_V03` et règle `openWorldHint` (V-269).** Vérifier Meeus/Jones/Butcher contre un oracle indépendant sur 1900–2199 (dont 2100 non bissextile) ; préparer le projet de compression d'~100–140 car. d'`INSTRUCTIONS_V03` sous 4 000 sans perte de règle de sécurité ; trancher `openWorldHint: false` vs `true` sur `fr_compute_deadline` au regard de `xtask/src/lock_descriptors/checks.rs:24-29`.\
+  Où : `docs/plan/05-outils-mcp.md`, `docs/plan/09-risques-et-questions.md` · Livrable : preuve d'oracle, projet d'instructions, choix `openWorldHint` · Vérification : **V-269** levée · Spéc. : ADR-0040 décisions 1 et 4 · Taille : S · Après : T-MT-01
+
+PR 1 — moteur calendaire pur, outil `fr_compute_deadline` et verrou.
+
+- [ ] T-MT-10 — **Moteur calendaire pur dans `lf-domain`.** Promouvoir `days_from_civil`, implémenter jour de la semaine, arithmétique jours/mois/années (CPC art. 641 al. 2), Pâques 1900–2199, 11 fériés nationaux + `territory` (Alsace-Moselle, Outre-mer) et les 5 modes vérifiés (`civil`, `administrative_clear`, `working_days_6`, `business_days_5`, `fiscal_year_end`) ; 0 nouvelle crate, 0 durée légale en dur ; ajouter tests unitaires et `proptest`.\
+  Où : `crates/lf-domain/src/date.rs`, `crates/lf-domain/src/deadline.rs` · Livrable : module pur + suite `proptest` · Vérification : 100 % régions, `make mutants FILE=…` à 0 survivant, G2 et G3 tenues · Spéc. : ADR-0040 décisions 1–2, ADR-0011 · Taille : M · Après : T-MT-02, T-MT-03, T-MT-04
+- [ ] T-MT-11 — **Cas d'usage `compute_deadline` dans `lf-application`.** Ajouter `ToolName::FR_COMPUTE_DEADLINE` (20ᵉ outil de `ToolName::ALL`), valider les bornes d'entrée, appeler `lf-domain::deadline` et `Clock::today_paris()` pour `days_remaining_from_today`, passer par le décorateur `Audited`.\
+  Où : `crates/lf-application/src/{tools.rs,usecase/compute_deadline.rs,output/compute_deadline.rs,service/}` · Livrable : cas d'usage + tests `FixedClock` · Vérification : tests futur / jour J / dépassé / erreurs `invalid_arg`, 100 % régions, G4 tenue · Spéc. : ADR-0040 décision 3 · Taille : S · Après : T-MT-10
+- [ ] T-MT-12 — **Outil MCP `fr_compute_deadline`, compression `INSTRUCTIONS_V03` et verrou AM-63.** Ajouter paramètres, vue, enregistrement MCP, proxy témoin zéro réseau ; appliquer la compression de `INSTRUCTIONS_V03` ≤ 4 000 (`crates/lf-adapter-mcp/src/text.rs`), adapter `openWorldHint` si décidé (V-269), relever `TOOLS_LIST_BUDGETS` et `descriptor_size_budget` selon AM-63 (+3 %), mettre à jour `tests/tools.lock.json` (`lock-descriptors --update`) et 05 §4.2, §5, §6.6.\
+  Où : `crates/lf-adapter-mcp/src/{params/,views/,tools/,text.rs}`, `xtask/src/lock_descriptors/checks.rs`, `tests/tools.lock.json`, `docs/plan/05-outils-mcp.md` · Livrable : 20ᵉ outil + verrou · Vérification : `make lock`, `make instructions` (≤ 4 000), `--compare` en classe « ajout », G1, G5 et G6 tenues · Spéc. : ADR-0040 décisions 3–4, 05 §9 · Taille : M · Après : T-MT-11
+
+PR 2 — septième skill `calculer-un-delai` et recette de déclenchement (regroupable avec PR 1).
+
+- [ ] T-MT-20 — **Écrire et embarquer `calculer-un-delai`.** Rédiger `plugin/skills/calculer-un-delai/SKILL.md` (< 150 lignes, aucun chiffre de loi, bloc `## Règles communes` identique, impose lecture `detail: "full"` → point de départ → `fr_compute_deadline` → suspension/interruption/forclusion/distance), l'ajouter à `crates/lf-adapter-mcp/src/skills.rs`, mettre à jour `tests/tools.lock.json` et le prompt `etat_du_droit` si pertinent, valider le plugin.\
+  Où : `plugin/skills/calculer-un-delai/SKILL.md`, `crates/lf-adapter-mcp/src/skills.rs`, `tests/tools.lock.json` · Livrable : 7ᵉ skill + verrou · Vérification : tests `skills.rs` verts, `claude plugin validate .` et `./plugin` (« Validation passed »), G2 et G7 tenues · Spéc. : ADR-0040 décision 5, ADR-0037, CONTRIBUTING · Taille : S · Après : T-MT-12
+- [ ] T-MT-21 — **Essai de déclenchement des 7 skills (V-270).** Rejouer la grille V-247 enrichie de demandes de délais (profane et professionnel) afin de vérifier qu'aucune description ne se chevauche ; consigner dans 09 §2.20.\
+  Où : poste du propriétaire, `docs/plan/09-risques-et-questions.md` · Livrable : relevé daté · Vérification : V-270 levée ou consignée · Spéc. : ADR-0040 « À surveiller » · Taille : S · Prérequis : K · Après : T-MT-20
+- [ ] T-MT-22 — **Documentation, revues, mutation et `make ci` final.** Compléter `[Unreleased]` du CHANGELOG (`Added`, « Tool surface »), mettre à jour `.github/mutants-scope.txt`, exécuter revue de code + audit de sécurité, `make mutants FILE=…` sur chaque fichier touché et `make ci` complet.\
+  Où : `CHANGELOG.md`, `.github/mutants-scope.txt`, branche · Livrable : constats traités, CI verte · Vérification : 0 constat bloquant/élevé, 100 % régions, 0 mutant survivant, G0 à G8 tenues · Spéc. : 06 §13 · Taille : S · Après : T-MT-20
+- [ ] T-MT-23 — **Fusion de la ou des PR de code.**\
+  Où : GitHub · Livrable : PR fusionnée(s) · Vérification : CI verte (matrice 3 OS + mutation du diff) · Spéc. : 06 §13 · Taille : S · Après : T-MT-22
+
+Publication.
+
+- [ ] T-MT-40 — **PR de version mineure (`1.10.0`, ou `1.9.0` si ML+MA regroupés).** Aligner `Cargo.toml`, `Cargo.lock`, `fuzz/Cargo.lock`, `plugin/.claude-plugin/plugin.json`, `CHANGELOG.md`, `README.md`, `tests/tools.lock.json`, `server.json`, `packaging/mcpb/manifest.json` ; vérifier `cargo xtask lock-descriptors --compare` (classe « ajout ») et le contrôle des variables du README.\
+  Où : GitHub · Livrable : PR de version · Vérification : CI verte, `plugin_version_matches_the_crate` · Spéc. : 08 §7.3, CONTRIBUTING · Taille : S · Après : T-MT-23
+- [ ] T-MT-41 — **Publication.** Étiquette posée par le propriétaire, release GitHub, image OCI et registre MCP (approbations `release`).\
+  Où : GitHub · Livrable : release complète · Vérification : `git ls-remote --tags origin`, `gh run list --workflow Release` · Spéc. : 08 §7.3, §7.4 · Taille : S · Après : T-MT-40
+
+**Critères d'acceptation (MT).**
+- [ ] G0 à G8 tenues, chacune avec sa preuve.
+- [ ] **V-266**, **V-267**, **V-268** et **V-269** levées (et V-270 consignée) dans 09 §2.20 et §2.29.
+- [ ] `make ci` vert, couverture `--lib` à 100 %, 0 mutant survivant ; revue de code et audit de sécurité faits.
+- [ ] `INSTRUCTIONS_V03` ≤ 4 000 caractères ; `claude plugin validate` vert ; rubrique « Tool surface » du CHANGELOG et `plugin.json` à jour.
+- [ ] Version publiée en entier (étiquette, release, image OCI, registre MCP).
+
+**Vérifications rattachées.**
+
+| Tâche | Vérifications |
+|---|---|
+| T-MT-03 | **V-266**, **V-267**, **V-268** |
+| T-MT-04 | **V-269** |
+| T-MT-21 | V-270 (non bloquante) |
+
+**Règles d'exécution.** Un seul `cargo` à la fois sur la machine WSL ; mutation par `make mutants FILE=…` seulement. Aucun appel PISTE dans le code ni dans les tests (sauf lecture manuelle préalable des articles de V-266 à V-268).
+
+Arrêt immédiat et compte rendu au propriétaire dans ces cas :
+- `INSTRUCTIONS_V03` dépassant 4 000 caractères ou perte d'une règle de sécurité dans la compression ;
+- `sha256` d'un des 19 outils existants qui change ;
+- besoin d'un paquet Cargo nouveau ou d'une entorse à la pureté de `lf-domain` (`make arch`) ;
+- doute juridique non levé sur un mode de computation (V-266 à V-268) : le mode concerné n'est pas codé tant que le texte officiel n'est pas vérifié.
+
 ---
 
 ## 3. Ordre conseillé et parallélisation
@@ -1927,6 +2341,12 @@ La PR de clôture (« close: Mx ») contient :
 | MS (Service-Public) | livré : ADR-0033 et plan fusionnés le 2026-11-24 (PR #103), code fusionné le 2026-11-25 (PR #105, T-MS-02 à T-MS-46), PR de version 1.5.0 ensuite, étiquette à poser par le propriétaire ; Q38 à Q40 = A le 2026-11-23, Q38 = B le 2026-11-24 après la mesure de T-MS-03 (13 sur 20), Q41 le 2026-11-24 | 31 / 32 (T-MS-44, facultative, non faite) | V-229 confirmée (18 sur 20) ; V-230 et V-232 consignées avec leurs réserves | #105 | 2026-11-25 |
 | MJ (Judilibre) | livré : ADR-0035 et plan fusionnés le 2026-11-27 (PR #116), code fusionné le 2026-11-28 (PR #117), test en direct en production vert le même jour (T-MJ-23, lancé par le propriétaire), PR de version 1.6.0 ensuite, 1.6.0 publiée le même jour ; Q42 à Q45 = A le 2026-11-27 ; sondes en production faites le même jour par le propriétaire ; intitulés en clair (T-MJ-03, V-241) sondés le 2026-11-28, code fusionné le même jour (PR #119), en 1.6.1 ; mentions des CGU (V-242) confirmées le même jour par leur relecture ; un test chronométré préexistant instable (`scan_is_linear`), corrigé le 2026-11-29 par une garde relative (PT9) ; mesure d'apport (T-MJ-44, V-240) faite le 2026-11-29 : critère atteint, effet non démontré, deux défauts ouverts (V-243, V-244) ; leurs correctifs (T-MJ-46, ADR-0036) le même jour (PR #123), en 1.6.2, V-243 et V-244 levées | 25 / 26 (reste T-MJ-04) | 2 / 2 : V-241 et V-242 levées le 2026-11-28 | #117 | 2026-11-28 |
 | MK (skills de base) | en cours : ADR-0037 du 2026-12-01 ; Q46 et Q47 = 1 le même jour ; PR de documents (#127), PR 1 (#128 : skills, plugin, test de dérive, README) et PR 2 (#129 : serveur, verrou, prompts) fusionnées le 2026-12-01 ; essai réel du propriétaire le même jour (T-MK-20 à T-MK-22) ; PR de version 1.7.0 (T-MK-40) ouverte ; reste la publication (T-MK-41, étiquette posée par le propriétaire) | 20 / 21 | 2 / 2 : V-245 et V-246 levées le 2026-12-01 (V-247, non bloquante, levée aussi) | — | — |
+| MG (guide d'installation débutant) | à faire : Q64 = A, Q65 et Q66 = Oui le 2026-12-01 ; 1 PR purement documentaire (`docs/guide-installation.md` + 4 dérives doc), 0 code, 0 saut de version | 0 / 6 | 0 / 3 : V-276, V-277 et V-278 ouvertes (V-279 conditionnelle si Option B) | — | — |
+| MF (couverture JUFI) | à faire : Q48 = A et Q49 = Non décidées le 2026-12-01 ; ajout explicite de l'exclusion des juridictions financières (`JUFI`) dans `fr_coverage`, sans implémenter le fonds (1 PR, taille S) | 0 / 5 | — *(V-184 et V-248 à V-253 reportées / conditionnelles)* | — | — |
+| MP (autres installeurs : MSI, winget, Homebrew) | reporté le 2026-12-01 (Q51 = A ; Q52 et Q53 sans objet) ; réexamen si demande externe Windows/macOS et arbitrage Q5 (08 §12.2 point 7) | 0 / 0 | 0 / 0 *(V-254 à V-258 conditionnelles si réouverture)* | — | — |
+| ML (liens Service-Public et articles de loi) | à faire : ADR-0038 et AM-106 du 2026-12-01 (Q54 = B, Q55 = B1 sous réserve V-263 / repli B2, Q56 = Oui, Q57 = bornes + plage simple) ; PR de documents (T-ML-01), mesures locales DILA (PR 1) puis code, verrou et skill (PR 2), version mineure visée 1.8.0 | 0 / 14 | 0 / 4 (**V-259**, **V-260**, **V-261**, **V-263** ; V-262 et V-265 non bloquantes ; V-264 sans objet) | — | — |
+| MA (autorité des sources) | à faire : ADR-0039 et AM-107 du 2026-12-01 ; Q61 à Q63 décidées le même jour ; en attente de la PR de documents (T-MA-01), de la levée de V-271, V-272, V-274 et V-275 puis des PR de code | 0 / 12 | 0 / 4 : V-271, V-272, V-274, V-275 ouvertes (V-273 non bloquante) | — | — |
+| MT (calcul des délais) | à faire : ADR-0040 et AM-108 du 2026-12-01 ; Q58 à Q60 décidées le même jour ; en attente de la PR de documents (T-MT-01), de la levée de V-266 à V-269 puis des PR de code | 0 / 13 | 0 / 4 : V-266, V-267, V-268, V-269 ouvertes (V-270 non bloquante) | — | — |
 
 Statuts : `à faire`, `en cours`, `bloqué (prérequis)` avec le prérequis manquant, `terminé`. « Terminé » pour M0 et M1 vaut au sens du livré (plan 1) ; la colonne « Tâches cochées » y décompte les statuts des tâches (§2.0, §2.1) et les reliquats sont suivis par 00 §11.1. Les onze vérifications bloquantes de la recette v0.1.0 sont V-46, V-59, V-103, V-139, V-140, V-142, V-143, V-144, V-173 (si certificat), V-197 et V-204 (09 §2.18).
 
@@ -1971,8 +2391,19 @@ Statuts : `à faire`, `en cours`, `bloqué (prérequis)` avec le prérequis manq
 | MJ | V-242 | T-MJ-30 |
 | MK | V-245 | T-MK-20 |
 | MK | V-246 | T-MK-21 |
+| MG | V-276 | T-MG-01 |
+| MG | V-277 | T-MG-04 *(repli documenté si Claude Desktop indisponible)* |
+| MG | V-278 | T-MG-04 *(repli documenté si poste cible indisponible)* |
+| ML | V-259, V-261 | T-ML-02 |
+| ML | V-260 | T-ML-03 |
+| ML | V-263 | T-ML-04 |
+| MA | V-271, V-272 | T-MA-03 |
+| MA | V-274 | T-MA-04 |
+| MA | V-275 | T-MA-04, T-MA-12 |
+| MT | V-266, V-267, V-268 | T-MT-03 |
+| MT | V-269 | T-MT-04 |
 
-Vérifications à refaire en continu (09 §2.18) : V-38 (statut des bugs de rmcp, à chaque montée), V-46 (Claude Code, à chaque version), V-63 et V-64 (observation passive des journaux de `live.yml`), V-74 (Swagger, à chaque jalon). V-181 à V-183 (Judilibre) : levées le 2026-11-27 (jalon MJ, §2.13) ; après v1.0 : V-184. Le risque R-27 (évolution de la spécification MCP) est revu après v0.3.0, R-12 et R-14 en continu.
+Vérifications à refaire en continu (09 §2.18) : V-38 (statut des bugs de rmcp, à chaque montée), V-46 (Claude Code, à chaque version), V-63 et V-64 (observation passive des journaux de `live.yml`), V-74 (Swagger, à chaque jalon). V-181 à V-183 (Judilibre) : levées le 2026-11-27 (jalon MJ, §2.13) ; après v1.0 : V-184 et V-248 à V-253 (conditionnelles JUFI, Q48 = A) ; V-254 à V-258 (conditionnelles MP, Q51 = A). Le risque R-27 (évolution de la spécification MCP) est revu après v0.3.0, R-12 et R-14 en continu.
 
 ### 4.5 Faire évoluer ce document
 
