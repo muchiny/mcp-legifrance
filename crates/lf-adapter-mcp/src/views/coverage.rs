@@ -7,8 +7,9 @@
 //! la surface annoncée, la source, l'attribution des données et la date de consultation (Q15).
 //! Elle écarte aussi les lacunes de Service-Public (FR-108, FR-109) et de Judilibre (FR-110,
 //! FR-111) hors de la v0.3, la seule surface qui sert leurs outils, et n'y substitue qu'à la v0.3
-//! la FR-005 qui renvoie à `fr_search_judilibre` : les réponses v0.1 et v0.2 restent celles d'avant
-//! les jalons MS et MJ.
+//! la FR-005 qui renvoie à `fr_search_judilibre` ainsi que la FR-009 qui cite l'exclusion des
+//! juridictions financières (`JUFI`) : les réponses v0.1 et v0.2 restent celles d'avant les jalons
+//! MS, MJ et MF.
 //! Pas de commentaire de doc sur les champs : le schéma de sortie n'en porte aucun.
 
 use lf_application::{
@@ -18,7 +19,7 @@ use lf_domain::{
     contract::ELI_NOTE,
     coverage::{
         CoverageFamily, CoverageGap, CoverageStatus, DOCTRINE_FAMILY, GUIDANCE_FAMILY,
-        JUDILIBRE_FAMILY, judilibre_fr005,
+        JUDILIBRE_FAMILY, fr009_excluding_jufi, judilibre_fr005,
     },
     fond::Fond,
 };
@@ -255,15 +256,20 @@ fn gap_shown(gap: &CoverageGap, surface: Surface) -> bool {
     surface == Surface::V03 || (gap.family != GUIDANCE_FAMILY && gap.family != JUDILIBRE_FAMILY)
 }
 
-/// Lacune rendue : `fond` n'est présent que si la lacune désigne une famille. À la v0.3, qui sert
-/// les outils de Judilibre, FR-005 est remplacée par [`judilibre_fr005`].
+/// Lacune rendue : `fond` n'est présent que si la lacune désigne une famille. À la v0.3, FR-005
+/// est remplacée par [`judilibre_fr005`] et FR-009 par [`fr009_excluding_jufi`].
 fn gap_view(gap: &CoverageGap, surface: Surface) -> GapView {
-    let fr005;
-    let gap = if surface == Surface::V03 && gap.id == "FR-005" {
-        fr005 = judilibre_fr005();
-        &fr005
-    } else {
-        gap
+    let replaced;
+    let gap = match (surface, gap.id.as_str()) {
+        (Surface::V03, "FR-005") => {
+            replaced = judilibre_fr005();
+            &replaced
+        }
+        (Surface::V03, "FR-009") => {
+            replaced = fr009_excluding_jufi();
+            &replaced
+        }
+        _ => gap,
     };
     GapView {
         id: gap.id.clone(),
@@ -806,6 +812,55 @@ mod tests {
             .map(|gap| gap["id"].as_str().unwrap())
             .collect();
         assert_eq!(ids[ids.len() - 2..], ["FR-108", "FR-110"]);
+    }
+
+    /// À la v0.3 seulement (surface servie par `fr_coverage` et `legifrance://coverage`), FR-009
+    /// nomme explicitement l'exclusion des juridictions financières (`JUFI`, jalon MF) ; les
+    /// réponses v0.1 et v0.2 gardent le texte du catalogue, à l'octet.
+    #[test]
+    fn fr009_names_financial_courts_only_at_v03() {
+        let without_bofip = json!({
+            "id": "FR-009",
+            "missing": "Not covered: EU law, CJEU and ECHR case law, doctrine, circulars, parliamentary documents.",
+            "fallback": "Use EUR-Lex, HUDOC or the relevant official source."
+        });
+        let with_bofip = json!({
+            "id": "FR-009",
+            "missing": "Not covered: EU law, CJEU and ECHR case law, doctrine other than the tax doctrine (BOFiP), circulars, parliamentary documents.",
+            "fallback": "Use EUR-Lex, HUDOC or the relevant official source."
+        });
+        let served = json!({
+            "id": "FR-009",
+            "missing": "Not covered: EU law, CJEU and ECHR case law, financial court decisions (JUFI: Cour des comptes, regional and territorial chambers of accounts, Cour d'appel financière), doctrine other than the tax doctrine (BOFiP), circulars, parliamentary documents.",
+            "fallback": "Use EUR-Lex, HUDOC or the relevant official source."
+        });
+        for (doctrine, legacy) in [
+            (DoctrineSource::Active, &with_bofip),
+            (DoctrineSource::Off, &with_bofip),
+            (DoctrineSource::NotServed, &without_bofip),
+        ] {
+            for surface in [Surface::V01, Surface::V02, Surface::V03] {
+                let out = sources(doctrine, GuidanceSource::Active);
+                let view = serde_json::to_value(CoverageView::new(out, surface)).unwrap();
+                let gaps = view["gaps"].as_array().unwrap();
+                let fr009 = gaps.iter().find(|gap| gap["id"] == "FR-009").unwrap();
+                let expected = if surface == Surface::V03 { &served } else { legacy };
+                assert_eq!(fr009, expected, "{doctrine:?} {surface:?}");
+                assert_eq!(fr009.get("fond"), None, "{doctrine:?} {surface:?}");
+                assert_eq!(view["status"], "ok", "{doctrine:?} {surface:?}");
+            }
+        }
+        // `CoverageView::from` (`fr_coverage` et `legifrance://coverage`) sert la v0.3.
+        let view = serde_json::to_value(CoverageView::from(output(
+            PisteEnvironment::Production,
+            true,
+            false,
+            &[],
+        )))
+        .unwrap();
+        let fr009 =
+            view["gaps"].as_array().unwrap().iter().find(|gap| gap["id"] == "FR-009").unwrap();
+        assert_eq!(fr009, &served);
     }
 
     /// Les lacunes de Service-Public suivent l'état de la source, à la v0.3 seulement : les
