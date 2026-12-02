@@ -24,6 +24,10 @@
 //! Judilibre (ADR-0035) suit le même chemin : son état ([`JudilibreSource`]) donne une lacune de
 //! famille [`JUDILIBRE_FAMILY`] (FR-110 ou FR-111), en dernier. FR-005 garde le texte du
 //! catalogue ; la vue de la v0.3 lui substitue [`judilibre_fr005`].
+//!
+//! De même, FR-009 garde le texte du catalogue (et sa reformulation du BOFiP) dans le domaine ;
+//! la vue de la v0.3 lui substitue [`fr009_excluding_jufi`] pour nommer l'exclusion des
+//! juridictions financières (`JUFI`), sans toucher aux surfaces v0.1 et v0.2 (jalon MF, 05 §5.8).
 
 use std::fmt;
 
@@ -443,6 +447,25 @@ pub fn judilibre_fr005() -> CoverageGap {
     JUDILIBRE_FR005.to_gap()
 }
 
+/// FR-009 telle que la surface v0.3 la rend (jalon MF, 05 §5.8) : elle reprend la reformulation du
+/// BOFiP (doctrine fiscale couverte) et cite explicitement les décisions des juridictions
+/// financières (`JUFI` : Cour des comptes, chambres régionales et territoriales des comptes, Cour
+/// d'appel financière) parmi ce qui n'est pas couvert. Les surfaces v0.1 et v0.2 gardent le texte
+/// du catalogue, à l'octet (la borne v0.1 de 3 727 caractères n'a que 16 de marge).
+const FR009_EXCLUDING_JUFI: GapText = GapText {
+    id: "FR-009",
+    fond: None,
+    missing: "Not covered: EU law, CJEU and ECHR case law, financial court decisions (JUFI: Cour des comptes, regional and territorial chambers of accounts, Cour d'appel financière), doctrine other than the tax doctrine (BOFiP), circulars, parliamentary documents.",
+    fallback: "Use EUR-Lex, HUDOC or the relevant official source.",
+};
+
+/// FR-009 reformulée pour la surface v0.3 : la vue la substitue à celle du catalogue (05 §5.8,
+/// jalon MF) pour déclarer l'exclusion des juridictions financières (`JUFI`).
+#[must_use]
+pub fn fr009_excluding_jufi() -> CoverageGap {
+    FR009_EXCLUDING_JUFI.to_gap()
+}
+
 /// Les trois lacunes reformulées quand le serveur sert les outils du BOFiP (05 §5.8) : la
 /// doctrine fiscale n'est plus dite non couverte (FR-009), et une configuration PISTE absente ou
 /// invalide ne fait plus échouer « tous les outils » (FR-102, FR-104), puisque ceux du BOFiP
@@ -525,6 +548,8 @@ fn family_of(fond: Fond, local_snapshot: bool) -> CoverageFamily {
 /// - **Judilibre** ([`ConfigFacts::judilibre`]) : sa seule lacune, en dernier ; rien d'autre ne
 ///   change. FR-005 garde ici le texte du catalogue : la vue la reformule
 ///   ([`judilibre_fr005`]) à la surface qui sert les outils de Judilibre.
+/// - **Juridictions financières** (jalon MF) : FR-009 garde ici le texte du catalogue (ou sa
+///   reformulation du BOFiP) ; la vue de la v0.3 lui substitue [`fr009_excluding_jufi`].
 #[must_use]
 pub fn coverage(env: PisteEnvironment, facts: &ConfigFacts, served: &[Fond]) -> Coverage {
     let healthy = facts.credentials_configured && !facts.has_problems && !facts.local_snapshot;
@@ -1355,5 +1380,32 @@ mod tests {
                  cassation)."
             )
         );
+    }
+
+    #[test]
+    fn fr009_is_reworded_to_name_financial_courts() {
+        let gap = fr009_excluding_jufi();
+        assert_eq!(
+            (gap.id.as_str(), gap.family.as_str(), gap.missing.as_str(), gap.fallback.as_str()),
+            (
+                "FR-009",
+                "",
+                "Not covered: EU law, CJEU and ECHR case law, financial court decisions (JUFI: \
+                 Cour des comptes, regional and territorial chambers of accounts, Cour d'appel \
+                 financière), doctrine other than the tax doctrine (BOFiP), circulars, \
+                 parliamentary documents.",
+                "Use EUR-Lex, HUDOC or the relevant official source."
+            )
+        );
+        // Dans le domaine, `coverage()` garde les textes du catalogue (avec et sans BOFiP) :
+        // la substitution appartient à la vue v0.3.
+        let without_bofip = coverage(PisteEnvironment::Production, &HEALTHY, &Fond::ALL);
+        let with_bofip = coverage(
+            PisteEnvironment::Production,
+            &ConfigFacts { doctrine: DoctrineSource::Active, ..HEALTHY },
+            &Fond::ALL,
+        );
+        assert!(!gap_of(&without_bofip, "FR-009").missing.contains("JUFI"));
+        assert!(!gap_of(&with_bofip, "FR-009").missing.contains("JUFI"));
     }
 }

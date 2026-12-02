@@ -1119,6 +1119,8 @@ Catalogue des lacunes (rédaction définitive demandée par 03 §4.8) :
   - inchangés : `the_v01_sandbox_response_stays_near_its_target` et le snapshot `coverage_v01_sandbox` ;
   - `every_registered_tool_is_in_a_family_or_general` couvre dix-neuf outils.
 
+**Juridictions financières (jalon MF, Q48 = A, Q49 = Non).** À la surface v0.3 seulement, `FR-009` est substituée par `fr009_excluding_jufi` (`lf-domain/src/coverage.rs`, câblée dans `views/coverage.rs::gap_view`) pour nommer explicitement l'exclusion des décisions des juridictions financières (`JUFI` : Cour des comptes, chambres régionales et territoriales des comptes, Cour d'appel financière). Les surfaces v0.1 et v0.2 gardent le texte d'avant le jalon MF, à l'octet (marge de 16 caractères sur la borne v0.1 de 3 727 caractères) ; ni le schéma, ni le verrou `tests/tools.lock.json`, ni le nombre de lacunes ne changent. Tests : `fr009_is_reworded_to_name_financial_courts` (domaine) et `fr009_names_financial_courts_only_at_v03` (vue).
+
 **Exemple** (v0.1, sandbox, identifiants présents ; 3 389 caractères contre 1 343 pour la référence, qui ne déclarait que 3 familles et 2 lacunes ; 3 358 avant l'ajout de `attribution` et `consulted_on` en révision 2) : voir l'objet complet dans le snapshot `coverage_v01_sandbox` (06) ; extrait :
 
 ```json

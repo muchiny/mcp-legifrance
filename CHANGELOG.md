@@ -15,7 +15,9 @@ Rubriques (`docs/plan/06-qualite.md` §13.3) : `Added`, `Changed`, `Deprecated`,
 
 ## [Unreleased]
 
-Rien depuis `1.7.0`.
+### Changed
+
+- `fr_coverage` et `legifrance://coverage`, à la surface v0.3 seulement (jalon MF, Q48 = A) : la lacune `FR-009` cite désormais explicitement l'exclusion des décisions des juridictions financières (`JUFI` : Cour des comptes, chambres régionales et territoriales des comptes, Cour d'appel financière). Les réponses des surfaces v0.1 et v0.2 ne changent pas, à l'octet ; le nombre de lacunes, la métrique d'audit, les schémas JSON et le verrou `tests/tools.lock.json` restent inchangés.
 
 ## [1.7.0] - 2026-12-01
 
