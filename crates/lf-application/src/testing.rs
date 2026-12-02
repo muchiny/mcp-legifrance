@@ -1043,10 +1043,10 @@ pub(crate) mod fixtures {
         use lf_domain::{
             date::CivilDate,
             guidance::{
-                Audience, AudienceFilter, Block, GuidanceContent, GuidanceDoc, GuidanceHit,
-                GuidanceKind, GuidancePage, GuidanceQuery, GuidanceTerms, HeadingLevel, Inline,
-                LegalReferences, NavigationEntry, ServicePublicUrl, SheetId, legal_references,
-                render,
+                Audience, AudienceFilter, Block, GuidanceContent, GuidanceCriterion, GuidanceDoc,
+                GuidanceHit, GuidanceKind, GuidancePage, GuidanceQuery, GuidanceTerms,
+                HeadingLevel, Inline, LegalReferences, NavigationEntry, ServicePublicUrl, SheetId,
+                legal_references, render,
             },
             search::PageSize,
         };
@@ -1154,13 +1154,15 @@ pub(crate) mod fixtures {
                 title: title.to_owned(),
                 path: vec!["Argent".to_owned(), "Banque".to_owned(), "Compte bancaire".to_owned()],
                 updated: CivilDate::new(2026, 4, 1),
+                match_kind: None,
+                matched_range: None,
             }
         }
 
         /// Requête de `words` sur `audience`, première page de dix résultats.
         pub(crate) fn query(words: &str, audience: AudienceFilter) -> GuidanceQuery {
             GuidanceQuery {
-                terms: GuidanceTerms::parse(words).unwrap(),
+                criterion: GuidanceCriterion::Text(GuidanceTerms::parse(words).unwrap()),
                 audience,
                 page: NonZeroU32::MIN,
                 page_size: PageSize::DEFAULT,

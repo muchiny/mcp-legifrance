@@ -63,7 +63,8 @@ pub struct GuidanceRead {
 /// Aucune méthode par défaut. Les futurs sont `+ Send`, comme ceux des autres ports ; le
 /// dispatch est statique, jamais `dyn` (ADR-0012). Une implémentation écrit des `async fn`.
 pub trait PublicGuidance: Send + Sync + 'static {
-    /// Recherche dans les titres et résumés des pages des publics demandés ; jamais leur texte.
+    /// Recherche dans les titres et résumés des pages des publics demandés, ou recherche inverse
+    /// locale sur leurs références Légifrance (ADR-0038) ; jamais le texte intégral.
     fn search(
         &self,
         query: &GuidanceQuery,
@@ -169,7 +170,7 @@ mod tests {
     use std::num::NonZeroU32;
 
     use lf_domain::{
-        guidance::{AudienceFilter, GuidanceTerms},
+        guidance::{AudienceFilter, GuidanceCriterion, GuidanceTerms},
         search::PageSize,
     };
     use pretty_assertions::assert_eq;
@@ -179,7 +180,9 @@ mod tests {
     #[tokio::test]
     async fn no_guidance_answers_config_error_without_io() {
         let query = GuidanceQuery {
-            terms: GuidanceTerms::parse("allocation logement").unwrap(),
+            criterion: GuidanceCriterion::Text(
+                GuidanceTerms::parse("allocation logement").unwrap(),
+            ),
             audience: AudienceFilter::All,
             page: NonZeroU32::MIN,
             page_size: PageSize::DEFAULT,

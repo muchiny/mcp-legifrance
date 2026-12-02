@@ -297,6 +297,22 @@ pub enum DomainError {
         /// Entrée reçue, tronquée.
         input: String,
     },
+    /// Article de code absent ou malformé pour la recherche inverse
+    /// ([`ArticleQuery`](crate::guidance::ArticleQuery)).
+    ///
+    /// Ne se construit pas hors du crate :
+    ///
+    /// ```compile_fail
+    /// let _ = lf_domain::DomainError::InvalidCitedArticle { input: "x".repeat(99) };
+    /// ```
+    #[error(
+        "invalid code article {input:?}: expected one article of a known French code, e.g. Code civil, art. 1240"
+    )]
+    #[non_exhaustive]
+    InvalidCitedArticle {
+        /// Entrée reçue, tronquée.
+        input: String,
+    },
 }
 
 /// Recopie `input` pour un message d'erreur, tronquée à [`ECHO_MAX_CHARS`] caractères.
@@ -313,7 +329,7 @@ mod tests {
         date::{CivilDate, VersionDate},
         doctrine::{BoiId, Serie},
         ecli::Ecli,
-        guidance::SheetId,
+        guidance::{ArticleQuery, SheetId},
         id::{AnyId, ArticleId, DecisionId, DocumentId, LegiTextId, SectionId, parse_versioned},
         judilibre::JudilibreId,
     };
@@ -332,6 +348,7 @@ mod tests {
             | DomainError::InvalidSerie { input }
             | DomainError::InvalidSheetId { input }
             | DomainError::InvalidJudilibreId { input }
+            | DomainError::InvalidCitedArticle { input }
             | DomainError::HitKindMismatch { id: input, .. } => input,
             DomainError::EmptyCoverageGaps
             | DomainError::TocTooDeep { .. }
@@ -489,6 +506,11 @@ mod tests {
              e.g. 5fca624b7eeb384a40cafb85"
         );
         assert_eq!(
+            DomainError::InvalidCitedArticle { input: "art. 9".into() }.to_string(),
+            "invalid code article \"art. 9\": expected one article of a known French code, \
+             e.g. Code civil, art. 1240"
+        );
+        assert_eq!(
             DomainError::FocusTooLong { len: 1396, max: 500 }.to_string(),
             "focus is 1396 characters long (max 500)"
         );
@@ -524,6 +546,7 @@ mod tests {
             Serie::parse(&long).unwrap_err(),
             SheetId::parse(&long).unwrap_err(),
             JudilibreId::parse(&long).unwrap_err(),
+            ArticleQuery::parse(&long).unwrap_err(),
         ];
         for error in &errors {
             assert_eq!(echoed(error), echo(&long));

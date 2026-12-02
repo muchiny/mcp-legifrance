@@ -27,6 +27,7 @@ mod terms;
 mod text;
 mod url;
 
+pub(crate) use cited::code_articles;
 pub use cited::{CITED_ARTICLES_MAX, CITED_TEXT_MAX_CHARS, CitedArticles, cited_articles};
 pub use entity::{DoctrineDoc, DoctrineHit, DoctrinePage, doctrine_citation};
 pub use id::{BOI_ID_MAX_BYTES, BoiId, PublicationId, SERIE_MAX_BYTES, Serie};

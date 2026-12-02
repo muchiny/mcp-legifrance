@@ -36,6 +36,19 @@ expression: schema
             ],
             "type": "string"
           },
+          "match_kind": {
+            "description": "Present on reverse lookups: exact_id, exact_article, or range.",
+            "enum": [
+              "exact_id",
+              "exact_article",
+              "range"
+            ],
+            "type": "string"
+          },
+          "matched_range": {
+            "description": "Cited article range matched when match_kind is range.",
+            "type": "string"
+          },
           "path": {
             "description": "Place in the site, from the broadest heading to the narrowest.",
             "items": {

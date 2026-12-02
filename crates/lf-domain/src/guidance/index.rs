@@ -44,6 +44,7 @@ use super::{
     audience::{Audience, AudienceFilter},
     doc::GuidanceKind,
     id::SheetId,
+    reverse::{GuidanceCriterion, ReverseMatchKind},
     terms::{GuidanceTerms, fold_word},
     url::ServicePublicUrl,
 };
@@ -192,9 +193,8 @@ impl GuidanceIndex {
         &self.pages
     }
 
-    /// Pages qui portent au moins un mot de la requête, avec leur score strictement positif,
-    /// dans l'ordre du classement.
-    fn ranked(&self, terms: &GuidanceTerms) -> Vec<(&IndexedPage, f64)> {
+    /// Score BM25 des pages portant au moins un mot de `terms`, indexé par rang de page.
+    pub(super) fn ranked_scores(&self, terms: &GuidanceTerms) -> BTreeMap<u32, f64> {
         // Score des seules pages trouvées : le coût suit les couples lus, pas les pages.
         let mut scores: BTreeMap<u32, f64> = BTreeMap::new();
         let pages = count_f64(self.pages.len());
@@ -221,6 +221,13 @@ impl GuidanceIndex {
                     idf * frequency * (K1 + 1.0) / (frequency + K1 * norm);
             }
         }
+        scores
+    }
+
+    /// Pages qui portent au moins un mot de la requête, avec leur score strictement positif,
+    /// dans l'ordre du classement.
+    fn ranked(&self, terms: &GuidanceTerms) -> Vec<(&IndexedPage, f64)> {
+        let scores = self.ranked_scores(terms);
         let mut ranked: Vec<(&IndexedPage, f64)> = self
             .pages
             .iter()
@@ -354,15 +361,15 @@ fn query_words(terms: &GuidanceTerms) -> Vec<&str> {
 }
 
 /// Ordre de deux numéros à score égal : nombre croissant, puis numéro écrit (`F` avant `N`).
-fn by_number(left: &SheetId, right: &SheetId) -> std::cmp::Ordering {
+pub(super) fn by_number(left: &SheetId, right: &SheetId) -> std::cmp::Ordering {
     left.number().cmp(&right.number()).then_with(|| left.cmp(right))
 }
 
-/// Recherche validée : des mots, les publics cherchés, une page.
+/// Recherche validée : critère textuel ou inverse, publics cherchés, page.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct GuidanceQuery {
-    /// Mots cherchés.
-    pub terms: GuidanceTerms,
+    /// Critère validé (plein texte seul, ou recherche inverse éventuellement affinée par des mots).
+    pub criterion: GuidanceCriterion,
     /// Publics cherchés.
     pub audience: AudienceFilter,
     /// Numéro de page, à partir de 1.
@@ -390,6 +397,10 @@ pub struct GuidanceHit {
     pub updated: Option<CivilDate>,
     /// Adresse publique.
     pub source_url: ServicePublicUrl,
+    /// Mode de correspondance d'une recherche inverse ; `None` en recherche textuelle seule.
+    pub match_kind: Option<ReverseMatchKind>,
+    /// Plage citée par la fiche quand `match_kind == Some(ReverseMatchKind::Range)` (Q57).
+    pub matched_range: Option<String>,
 }
 
 /// Une page de résultats, et le nombre de résultats en tout.
@@ -401,49 +412,54 @@ pub struct GuidancePage {
     pub hits: Vec<GuidanceHit>,
 }
 
-/// Cherche `query` dans l'index de chaque public donné, publics dans l'ordre de
+/// Découpe `found` à la page demandée et convertit chaque entrée gardée en [`GuidanceHit`].
+pub(super) fn paginate<T>(
+    found: Vec<T>,
+    page: NonZeroU32,
+    page_size: PageSize,
+    to_hit: impl FnMut(T) -> GuidanceHit,
+) -> GuidancePage {
+    let total = u64::try_from(found.len()).unwrap_or(u64::MAX);
+    let size = usize::try_from(page_size.get()).unwrap_or(usize::MAX);
+    let offset =
+        usize::try_from(page.get().saturating_sub(1)).unwrap_or(usize::MAX).saturating_mul(size);
+    let hits = found.into_iter().skip(offset).take(size).map(to_hit).collect();
+    GuidancePage { total, hits }
+}
+
+/// Cherche `terms` dans l'index de chaque public donné, publics dans l'ordre de
 /// [`AudienceFilter::audiences`], et rend la page demandée.
 ///
 /// Un numéro déjà trouvé sous un public précédent n'est pas rendu une seconde fois. Les
 /// résultats de plusieurs publics sont fusionnés dans l'ordre du classement.
 pub fn search<'a>(
     indexes: impl IntoIterator<Item = (Audience, &'a GuidanceIndex)>,
-    query: &GuidanceQuery,
+    terms: &GuidanceTerms,
+    page: NonZeroU32,
+    page_size: PageSize,
 ) -> GuidancePage {
     let mut found: Vec<(Audience, &IndexedPage, f64)> = Vec::new();
     let mut seen: BTreeSet<&SheetId> = BTreeSet::new();
     for (audience, index) in indexes {
-        let fresh: Vec<(&IndexedPage, f64)> = index
-            .ranked(&query.terms)
-            .into_iter()
-            .filter(|(page, _)| !seen.contains(&page.id))
-            .collect();
+        let fresh: Vec<(&IndexedPage, f64)> =
+            index.ranked(terms).into_iter().filter(|(page, _)| !seen.contains(&page.id)).collect();
         seen.extend(fresh.iter().map(|(page, _)| &page.id));
         found.extend(fresh.into_iter().map(|(page, score)| (audience, page, score)));
     }
     found.sort_by(|(_, left, left_score), (_, right, right_score)| {
         right_score.total_cmp(left_score).then_with(|| by_number(&left.id, &right.id))
     });
-    let total = u64::try_from(found.len()).unwrap_or(u64::MAX);
-    let size = usize::try_from(query.page_size.get()).unwrap_or(usize::MAX);
-    let offset = usize::try_from(query.page.get().saturating_sub(1))
-        .unwrap_or(usize::MAX)
-        .saturating_mul(size);
-    let hits = found
-        .into_iter()
-        .skip(offset)
-        .take(size)
-        .map(|(audience, page, _)| GuidanceHit {
-            audience,
-            id: page.id.clone(),
-            kind: page.kind,
-            title: page.title.clone(),
-            path: page.path.clone(),
-            updated: page.updated,
-            source_url: page.source_url.clone(),
-        })
-        .collect();
-    GuidancePage { total, hits }
+    paginate(found, page, page_size, |(audience, page, _)| GuidanceHit {
+        audience,
+        id: page.id.clone(),
+        kind: page.kind,
+        title: page.title.clone(),
+        path: page.path.clone(),
+        updated: page.updated,
+        source_url: page.source_url.clone(),
+        match_kind: None,
+        matched_range: None,
+    })
 }
 
 #[cfg(test)]
@@ -475,13 +491,18 @@ mod tests {
         .unwrap()
     }
 
-    fn query(words: &str, audience: AudienceFilter, page: u32, page_size: u32) -> GuidanceQuery {
-        GuidanceQuery {
-            terms: GuidanceTerms::parse(words).unwrap(),
-            audience,
-            page: NonZeroU32::new(page).unwrap(),
-            page_size: PageSize::new(page_size).unwrap(),
-        }
+    fn text_search<'a>(
+        indexes: impl IntoIterator<Item = (Audience, &'a GuidanceIndex)>,
+        words: &str,
+        page: u32,
+        page_size: u32,
+    ) -> GuidancePage {
+        search(
+            indexes,
+            &GuidanceTerms::parse(words).unwrap(),
+            NonZeroU32::new(page).unwrap(),
+            PageSize::new(page_size).unwrap(),
+        )
     }
 
     /// Numéros trouvés dans un seul index, dans l'ordre.
@@ -702,10 +723,7 @@ mod tests {
         assert!(empty.is_empty());
         assert_eq!(empty.len(), 0);
         assert_eq!(found(&empty, "loyer"), Vec::<String>::new());
-        let page = search(
-            [(Audience::Particuliers, &empty)],
-            &query("loyer", AudienceFilter::Particuliers, 1, 10),
-        );
+        let page = text_search([(Audience::Particuliers, &empty)], "loyer", 1, 10);
         assert_eq!(page, GuidancePage::default());
     }
 
@@ -717,9 +735,8 @@ mod tests {
             page(Audience::Entreprendre, "F5", "Nature et avantages", "avantages en nature"),
         ])
         .unwrap();
-        let all = query("avantages nature", AudienceFilter::All, 1, 10);
         let both = [(Audience::Particuliers, &part), (Audience::Entreprendre, &pro)];
-        let page = search(both, &all);
+        let page = text_search(both, "avantages nature", 1, 10);
         assert_eq!(
             listed(&page),
             (
@@ -736,10 +753,7 @@ mod tests {
             Some("https://www.service-public.gouv.fr/particuliers/vosdroits/F2408")
         );
         // Entreprendre seul : sa propre fiche F2408, rendue sous Entreprendre.
-        let alone = search(
-            [(Audience::Entreprendre, &pro)],
-            &query("avantages nature", AudienceFilter::Entreprendre, 1, 10),
-        );
+        let alone = text_search([(Audience::Entreprendre, &pro)], "avantages nature", 1, 10);
         assert_eq!(
             listed(&alone),
             (vec![("entreprendre", "F5".to_owned()), ("entreprendre", "F2408".to_owned())], 2)
@@ -754,10 +768,7 @@ mod tests {
             pages.iter().map(|(id, title)| (id.as_str(), title.as_str(), "")).collect();
         let index = index(&pairs);
         let numbers = |page: u32, size: u32| {
-            let result = search(
-                [(Audience::Particuliers, &index)],
-                &query("demarche", AudienceFilter::Particuliers, page, size),
-            );
+            let result = text_search([(Audience::Particuliers, &index)], "demarche", page, size);
             (result.hits.iter().map(|hit| hit.id.number()).collect::<Vec<u32>>(), result.total)
         };
         assert_eq!(numbers(1, 10), ((1..=10).collect(), 25));
@@ -774,10 +785,7 @@ mod tests {
         sheet.updated = CivilDate::new(2026, 4, 1);
         let index = GuidanceIndex::build(vec![sheet.clone()]).unwrap();
         assert_eq!(index.pages(), [sheet.clone()]);
-        let result = search(
-            [(Audience::Particuliers, &index)],
-            &query("solde", AudienceFilter::Particuliers, 1, 10),
-        );
+        let result = text_search([(Audience::Particuliers, &index)], "solde", 1, 10);
         assert_eq!(
             result.hits,
             [GuidanceHit {
@@ -788,6 +796,8 @@ mod tests {
                 path: sheet.path,
                 updated: sheet.updated,
                 source_url: sheet.source_url,
+                match_kind: None,
+                matched_range: None,
             }]
         );
     }
@@ -883,7 +893,7 @@ mod tests {
         // Les deux publics : 2,6581 et 2,2629 sous Particuliers ; F2408 (1,1690) écartée
         // d'Entreprendre ; puis 1,0939 sous Entreprendre.
         let both = [(Audience::Particuliers, &part), (Audience::Entreprendre, &pro)];
-        let page = search(both, &query("professionnel entrepreneur", AudienceFilter::All, 1, 10));
+        let page = text_search(both, "professionnel entrepreneur", 1, 10);
         assert_eq!(
             listed(&page).0,
             [
@@ -917,10 +927,10 @@ mod tests {
                 prop_assert!(wanted.iter().any(|word| title.iter().any(|found| found.starts_with(word))));
             }
             prop_assert!(ranked.windows(2).all(|pair| pair[0].1 >= pair[1].1));
-            let all = search([(Audience::Particuliers, &index)], &query(&words, AudienceFilter::Particuliers, 1, 100));
+            let all = text_search([(Audience::Particuliers, &index)], &words, 1, 100);
             let mut paged = Vec::new();
             for number in 1..=12_u32 {
-                paged.extend(search([(Audience::Particuliers, &index)], &query(&words, AudienceFilter::Particuliers, number, size)).hits);
+                paged.extend(text_search([(Audience::Particuliers, &index)], &words, number, size).hits);
             }
             prop_assert_eq!(paged, all.hits.clone());
             prop_assert_eq!(all.total, u64::try_from(ranked.len()).unwrap());

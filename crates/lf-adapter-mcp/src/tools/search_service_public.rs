@@ -23,10 +23,9 @@ use crate::{
     views::search_service_public::GuidanceSearchView,
 };
 
-/// Description du descripteur, mot pour mot (05 §5.16, 663 caractères, 5 phrases, sans adresse ;
-/// « for example » plutôt que « e.g. », AM-63). Elle dit ce que lit la recherche (titres et
-/// résumés, jamais le texte entier), la règle des mots (préfixes) et le téléchargement du jour.
-pub(crate) const DESCRIPTION: &str = "Search the practical sheets of Service-Public.gouv.fr, the French administration's plain-language guide to rights and procedures (DILA): what the rules mean for a given situation, not the law itself. The search runs locally on the titles and summaries of the sheets and folders, never on their full text: use a few plain words, accents and case aside; a word also matches the longer words it starts. `audience` picks particuliers (default), entreprendre (businesses and the self-employed) or all. The first search of the day downloads the day's archive (about 24 MB). Returns ids (F for a sheet, N for a folder) to read with fr_get_service_public, never the text.";
+/// Description du descripteur, mot pour mot (05 §5.16, ADR-0038, 852 caractères, 5 phrases, sans
+/// adresse ; « for example » plutôt que « e.g. » et « article » plutôt que « art. », AM-63).
+pub(crate) const DESCRIPTION: &str = "Search the practical sheets of Service-Public.gouv.fr, the French administration's plain-language guide to rights and procedures (DILA): what the rules mean for a given situation, not the law itself. Pass `query` (matched locally on titles and summaries, never the full text; accents and case aside; a word also matches the longer words it starts), or pass `legifrance_id` or `cited_article` (for example \"Code civil, article 1240\") to find sheets citing a legal text or code article, optionally narrowed with `query`. `audience` picks particuliers (default), entreprendre (businesses and the self-employed) or all. The first search of the day downloads the day's archive (about 24 MB), and the first reverse lookup indexes it locally with no network call. Returns ids (F for a sheet, N for a folder) to read with fr_get_service_public, never the text.";
 
 #[tool_router(router = search_service_public_router, vis = "pub(crate)")]
 impl<C: LegalCorpus, A: AuditLog, K: Clock, D: TaxDoctrine, G: PublicGuidance, J: JudicialOpenData>
@@ -65,11 +64,13 @@ mod tests {
 
     #[test]
     fn the_description_is_the_documented_text() {
-        assert_eq!(DESCRIPTION.chars().count(), 663);
+        assert_eq!(DESCRIPTION.chars().count(), 852);
         assert!(DESCRIPTION.starts_with("Search the practical sheets of Service-Public.gouv.fr"));
         assert!(DESCRIPTION.contains("not the law itself"));
-        assert!(DESCRIPTION.contains("never on their full text"));
+        assert!(DESCRIPTION.contains("never the full text"));
         assert!(DESCRIPTION.contains("a word also matches the longer words it starts"));
+        assert!(DESCRIPTION.contains("legifrance_id"));
+        assert!(DESCRIPTION.contains("cited_article"));
         assert!(DESCRIPTION.contains("to read with fr_get_service_public, never the text."));
         // Aucune adresse : seuls les liens vers Légifrance sont admis dans un descripteur.
         assert!(!DESCRIPTION.contains("http"));
@@ -89,8 +90,9 @@ mod tests {
         use lf_domain::{
             date::CivilDate,
             guidance::{
-                Audience, AudienceFilter, GuidanceHit, GuidanceKind, GuidancePage, GuidanceQuery,
-                GuidanceTerms, ServicePublicUrl, SheetId,
+                ArticleQuery, Audience, AudienceFilter, GuidanceCriterion, GuidanceHit,
+                GuidanceKind, GuidancePage, GuidanceQuery, GuidanceTerms, ReverseMatchKind,
+                ReverseTarget, ServicePublicUrl, SheetId,
             },
             search::PageSize,
         };
@@ -110,6 +112,8 @@ mod tests {
                 title: "Solde bancaire insaisissable (SBI)".to_owned(),
                 path: vec!["Justice".to_owned(), "Saisies et recouvrements".to_owned()],
                 updated: CivilDate::new(2026, 4, 1),
+                match_kind: None,
+                matched_range: None,
             }
         }
 
@@ -133,11 +137,16 @@ mod tests {
             assert_eq!(annotations.idempotent_hint, Some(true));
             assert_eq!(annotations.open_world_hint, Some(true));
             let input = Value::Object(tool.input_schema.as_ref().clone());
-            assert_eq!(input["required"], json!(["query"]));
+            assert!(input.get("required").is_none());
+            assert!(input["properties"].get("legifrance_id").is_some());
+            assert!(input["properties"].get("cited_article").is_some());
             assert_eq!(input["additionalProperties"], false);
             assert!(input.get("$schema").is_none());
             let output = Value::Object(tool.output_schema.as_ref().unwrap().as_ref().clone());
-            assert!(output["properties"]["hits"]["items"]["properties"].get("text").is_none());
+            let hit_props = &output["properties"]["hits"]["items"]["properties"];
+            assert!(hit_props.get("text").is_none());
+            assert!(hit_props.get("match_kind").is_some());
+            assert!(hit_props.get("matched_range").is_some());
             assert!(output.get("$schema").is_none());
         }
 
@@ -173,7 +182,7 @@ mod tests {
 
             // Le port reçoit une requête typée : mots nettoyés, les deux publics.
             let expected = GuidanceQuery {
-                terms: GuidanceTerms::parse("solde bancaire").unwrap(),
+                criterion: GuidanceCriterion::Text(GuidanceTerms::parse("solde bancaire").unwrap()),
                 audience: AudienceFilter::All,
                 page: NonZeroU32::MIN,
                 page_size: PageSize::new(2).unwrap(),
@@ -186,6 +195,41 @@ mod tests {
             assert_eq!(records[0].status, AuditStatus::Ok);
             assert_eq!(records[0].output_count_or_size, 2);
             // Service-Public ne passe jamais par le corpus Légifrance ni par le BOFiP.
+            assert_eq!((fixture.corpus.calls(), fixture.doctrine.calls()), (0, 0));
+        }
+
+        #[tokio::test]
+        async fn a_reverse_lookup_returns_match_kind_and_range_without_piste_or_bofip() {
+            let fixture = Fixture::default();
+            let files = vec![ArchiveFile { audience: Audience::Particuliers, last_modified: None }];
+            let page = GuidancePage {
+                total: 1,
+                hits: vec![GuidanceHit {
+                    match_kind: Some(ReverseMatchKind::Range),
+                    matched_range: Some("Code civil, art. 1238 à 1242".to_owned()),
+                    ..hit(Audience::Particuliers, "F1437")
+                }],
+            };
+            fixture.guidance.push_search(Ok(GuidanceFound { page, files }));
+            let client = fixture.connect().await;
+            let arguments = json!({"cited_article": "Code civil, art. 1240"});
+            let result = client.call_tool(request(&arguments)).await.unwrap();
+            assert_eq!(result.is_error, Some(false));
+            let structured = result.structured_content.unwrap();
+            assert_eq!(structured["hits"][0]["match_kind"], "range");
+            assert_eq!(structured["hits"][0]["matched_range"], "Code civil, art. 1238 à 1242");
+            let expected = GuidanceQuery {
+                criterion: GuidanceCriterion::Reverse {
+                    target: ReverseTarget::CitedArticle(
+                        ArticleQuery::parse("Code civil, art. 1240").unwrap(),
+                    ),
+                    terms: None,
+                },
+                audience: AudienceFilter::Particuliers,
+                page: NonZeroU32::MIN,
+                page_size: PageSize::DEFAULT,
+            };
+            assert_eq!(fixture.guidance.seen_requests(), [GuidanceRequest::Search(expected)]);
             assert_eq!((fixture.corpus.calls(), fixture.doctrine.calls()), (0, 0));
         }
 
@@ -232,7 +276,11 @@ mod tests {
             let fixture = Fixture::default();
             let client = fixture.connect().await;
             for (arguments, expected) in [
-                (json!({}), "[invalid_arg] query is required."),
+                (
+                    json!({}),
+                    "[invalid_arg] At least one of query, legifrance_id, or cited_article is \
+                     required.",
+                ),
                 (
                     json!({"query": 42}),
                     "[invalid_arg] query: invalid type: integer `42`, expected a string",

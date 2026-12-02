@@ -15,6 +15,18 @@ expression: schema()
       ],
       "type": "string"
     },
+    "cited_article": {
+      "description": "Code article citation (for example \"Code civil, art. 1240\" or \"Code du travail, art. L1234-1\") to find sheets citing that article or a simple numeric range containing it. Mutually exclusive with legifrance_id.",
+      "maxLength": 200,
+      "minLength": 3,
+      "type": "string"
+    },
+    "legifrance_id": {
+      "description": "Exact Legifrance id (for example LEGIARTI..., LEGITEXT..., LEGISCTA..., JORFTEXT...) to find sheets citing it locally. Mutually exclusive with cited_article.",
+      "maxLength": 40,
+      "minLength": 12,
+      "type": "string"
+    },
     "page": {
       "default": 1,
       "description": "Page number, from 1.",
@@ -29,14 +41,11 @@ expression: schema()
       "type": "integer"
     },
     "query": {
-      "description": "A few plain words, matched against sheet and folder titles and summaries (accents and case aside; a word also matches the longer words it starts).",
+      "description": "A few plain words, matched against sheet and folder titles and summaries (accents and case aside; a word also matches the longer words it starts). Required unless legifrance_id or cited_article is given; can also narrow a reverse lookup.",
       "maxLength": 450,
       "minLength": 1,
       "type": "string"
     }
   },
-  "required": [
-    "query"
-  ],
   "type": "object"
 }

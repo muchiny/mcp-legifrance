@@ -110,7 +110,7 @@
   "server_version": "1.7.0",
   "sizes": {
     "instructions_chars": 3992,
-    "tools_list_bytes": 57287
+    "tools_list_bytes": 58792
   },
   "skills": {
     "doctrine-fiscale": {
@@ -143,17 +143,17 @@
     },
     "droits-et-demarches": {
       "descriptor": {
-        "description": "Aider à trouver ses droits et ses démarches en France avec les fiches officielles de Service-Public, puis vérifier le point précis dans la loi qu'elles citent. À charger pour « ai-je droit à une aide, un congé, une allocation », « peut-on cumuler cette aide avec… », « quelle démarche, quelles pièces, quel formulaire », « comment déclarer, demander, contester une décision administrative », « comment créer, déclarer ou fermer mon activité », en matière de logement, de travail, de famille, de papiers ou d'entreprise. La fiche est un guide, le texte qu'elle cite prime. À ne pas charger pour une question de droit général sans démarche ni aide (que dit la loi, est-ce légal, quel délai, quelle sanction), pour une règle à une date passée, pour vérifier un contrat ou un courrier, pour la jurisprudence ou un risque devant un tribunal, pour un droit hors de France, ni pour la position de l'administration fiscale.",
+        "description": "Aider à trouver ses droits et démarches en France avec les fiches Service-Public, trouver quelles fiches expliquent un article de loi cité, puis vérifier le point précis dans la loi. À charger pour « ai-je droit à une aide, un congé, une allocation », « peut-on cumuler cette aide avec… », « quelle démarche, quelles pièces, quel formulaire », « comment déclarer, demander, contester une décision administrative », « comment créer ou fermer mon activité », ou « quelle fiche explique cet article de loi », en matière de logement, de travail, de famille, de papiers ou d'entreprise. La fiche est un guide, le texte cité prime. À ne pas charger pour une question de droit général sans démarche ni aide (que dit la loi, est-ce légal, quel délai, quelle sanction), pour une règle à une date passée, pour vérifier un contrat ou un courrier, pour la jurisprudence ou un risque devant un tribunal, pour un droit hors de France, ni pour la position de l'administration fiscale.",
         "files": {
           "SKILL.md": {
-            "sha256": "aa170fa309254119bfae95ad0502fdc8755511bfbd5c64841f034ce8079c865d",
-            "size": 8091
+            "sha256": "37f2a1db86a2d68ada3e99385c50a28cd1d0f8568583c808ea1b27badc736939",
+            "size": 9486
           }
         },
         "name": "droits-et-demarches",
         "uri": "skill://droits-et-demarches/SKILL.md"
       },
-      "sha256": "84bc4356e1f59eb06cc40f9e14c6692b501c634c484d2e2c3703263cce32566a"
+      "sha256": "b511db5863b728e259cc0bbc899fb55dab0304e7befe6e69854b9e81e96e5733"
     },
     "lire-la-jurisprudence": {
       "descriptor": {
@@ -198,7 +198,7 @@
       "sha256": "777f5a942b0f7d29d59cf2e8f4011f2af023a3833ddd2e4abb41c9dfd9d7a190"
     }
   },
-  "surface_sha256": "12f3c1fa5399170ca9cad85c6a3f969d8d23306d6189f9e83ade076889c67369",
+  "surface_sha256": "fd3b95d514aeb953307b3f5f0aca8cb61e9e44b05a4c57cb226b6af2e6bd87c3",
   "tools": {
     "fr_coverage": {
       "descriptor": {
@@ -1725,7 +1725,7 @@
           "readOnlyHint": true,
           "title": "Read a Service-Public sheet"
         },
-        "description": "Read one Service-Public.gouv.fr practical sheet (F...) or folder (N...) by its id from fr_search_service_public, for its audience. A sheet returns its title, description, date, citation, source_url and legal_references: the Légifrance texts it relies on, with the ids that fr_get_text, fr_get_act, fr_get_convention or fr_get_decision read. A folder lists its sheets. The sheet is read from the day's archive kept in memory (downloaded once if no search came first). This is administrative guidance written for the public, not the law, and only today's version is served: read the texts in legal_references before relying on a precise point.",
+        "description": "Read one Service-Public.gouv.fr practical sheet (F...) or folder (N...) by its id from fr_search_service_public, for its audience. A sheet returns its title, description, date, citation, source_url, legal_references (Légifrance texts it relies on, with ids for fr_get_text, fr_get_act, fr_get_convention or fr_get_decision and their complement) and cited_articles (up to 50 canonical code articles to check with fr_verify_citations). A folder lists its sheets. The sheet is read from the day's archive kept in memory (downloaded once if no search came first). This is administrative guidance written for the public, not the law, and only today's version is served: check cited_articles with fr_verify_citations and read the texts in legal_references before relying on a precise point.",
         "inputSchema": {
           "additionalProperties": false,
           "properties": {
@@ -1798,6 +1798,17 @@
             "citation": {
               "type": "string"
             },
+            "cited_articles": {
+              "description": "Code articles cited by the sheet's legal references, at most 50: check them with fr_verify_citations.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "cited_articles_truncated": {
+              "description": "true when cited_articles is incomplete.",
+              "type": "boolean"
+            },
             "description": {
               "type": "string"
             },
@@ -1850,6 +1861,9 @@
               "description": "Legifrance texts the sheet relies on, at most 50; id is given when a tool of this server reads it.",
               "items": {
                 "properties": {
+                  "complement": {
+                    "type": "string"
+                  },
                   "id": {
                     "type": "string"
                   },
@@ -1986,7 +2000,7 @@
         },
         "title": "Read a Service-Public sheet"
       },
-      "sha256": "fc374e25fdd79620f9cde7f2c9714ec541bd8ae893cff3865b57bf96f0883fd0"
+      "sha256": "67dca837eb14d0b487bf6c2e7e5f8ba0e1eecbc73f9ed9f9efca249b82a3d48b"
     },
     "fr_get_text": {
       "descriptor": {
@@ -2988,7 +3002,7 @@
           "readOnlyHint": true,
           "title": "Search Service-Public practical sheets"
         },
-        "description": "Search the practical sheets of Service-Public.gouv.fr, the French administration's plain-language guide to rights and procedures (DILA): what the rules mean for a given situation, not the law itself. The search runs locally on the titles and summaries of the sheets and folders, never on their full text: use a few plain words, accents and case aside; a word also matches the longer words it starts. `audience` picks particuliers (default), entreprendre (businesses and the self-employed) or all. The first search of the day downloads the day's archive (about 24 MB). Returns ids (F for a sheet, N for a folder) to read with fr_get_service_public, never the text.",
+        "description": "Search the practical sheets of Service-Public.gouv.fr, the French administration's plain-language guide to rights and procedures (DILA): what the rules mean for a given situation, not the law itself. Pass `query` (matched locally on titles and summaries, never the full text; accents and case aside; a word also matches the longer words it starts), or pass `legifrance_id` or `cited_article` (for example \"Code civil, article 1240\") to find sheets citing a legal text or code article, optionally narrowed with `query`. `audience` picks particuliers (default), entreprendre (businesses and the self-employed) or all. The first search of the day downloads the day's archive (about 24 MB), and the first reverse lookup indexes it locally with no network call. Returns ids (F for a sheet, N for a folder) to read with fr_get_service_public, never the text.",
         "inputSchema": {
           "additionalProperties": false,
           "properties": {
@@ -3000,6 +3014,18 @@
                 "entreprendre",
                 "all"
               ],
+              "type": "string"
+            },
+            "cited_article": {
+              "description": "Code article citation (for example \"Code civil, art. 1240\" or \"Code du travail, art. L1234-1\") to find sheets citing that article or a simple numeric range containing it. Mutually exclusive with legifrance_id.",
+              "maxLength": 200,
+              "minLength": 3,
+              "type": "string"
+            },
+            "legifrance_id": {
+              "description": "Exact Legifrance id (for example LEGIARTI..., LEGITEXT..., LEGISCTA..., JORFTEXT...) to find sheets citing it locally. Mutually exclusive with cited_article.",
+              "maxLength": 40,
+              "minLength": 12,
               "type": "string"
             },
             "page": {
@@ -3016,15 +3042,12 @@
               "type": "integer"
             },
             "query": {
-              "description": "A few plain words, matched against sheet and folder titles and summaries (accents and case aside; a word also matches the longer words it starts).",
+              "description": "A few plain words, matched against sheet and folder titles and summaries (accents and case aside; a word also matches the longer words it starts). Required unless legifrance_id or cited_article is given; can also narrow a reverse lookup.",
               "maxLength": 450,
               "minLength": 1,
               "type": "string"
             }
           },
-          "required": [
-            "query"
-          ],
           "type": "object"
         },
         "name": "fr_search_service_public",
@@ -3060,6 +3083,19 @@
                       "folder",
                       "theme"
                     ],
+                    "type": "string"
+                  },
+                  "match_kind": {
+                    "description": "Present on reverse lookups: exact_id, exact_article, or range.",
+                    "enum": [
+                      "exact_id",
+                      "exact_article",
+                      "range"
+                    ],
+                    "type": "string"
+                  },
+                  "matched_range": {
+                    "description": "Cited article range matched when match_kind is range.",
                     "type": "string"
                   },
                   "path": {
@@ -3137,7 +3173,7 @@
         },
         "title": "Search Service-Public practical sheets"
       },
-      "sha256": "445df620407981f9dfac966d1c4fa8648d2ddba7f6edd97f675a3d82c5ba8953"
+      "sha256": "6966bad1d0c1f1145bcd2065365c5148c64a191448de658cd2f0f77d8d82d4b4"
     },
     "fr_verify_citations": {
       "descriptor": {
@@ -3291,5 +3327,5 @@
       "sha256": "be51a6e4cd67f1f91289213f993c62a87c1f1023384e59e9a96922d94073f260"
     }
   },
-  "toolset_sha256": "d1ee26d3fe5061bd58763d0aaf93d1506e518aa7a658ca4bfb154abe54d3ad9a"
+  "toolset_sha256": "b39377b00be11d5a497c6034d43f474e64b4a4d1ebf13faadeff84ac04c6161f"
 }

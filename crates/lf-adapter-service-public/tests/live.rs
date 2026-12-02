@@ -27,8 +27,8 @@ mod live {
     use lf_domain::{
         date::CivilDate,
         guidance::{
-            ARCHIVE_NAME, Audience, AudienceFilter, GuidanceKind, GuidanceQuery, GuidanceTerms,
-            SheetId, archive_url,
+            ARCHIVE_NAME, Audience, AudienceFilter, GuidanceCriterion, GuidanceKind, GuidanceQuery,
+            GuidanceTerms, SheetId, archive_url,
         },
         search::PageSize,
     };
@@ -68,7 +68,7 @@ mod live {
 
     fn query(words: &str, audience: AudienceFilter) -> GuidanceQuery {
         GuidanceQuery {
-            terms: GuidanceTerms::parse(words).unwrap(),
+            criterion: GuidanceCriterion::Text(GuidanceTerms::parse(words).unwrap()),
             audience,
             page: NonZeroU32::MIN,
             page_size: PageSize::new(5).unwrap(),

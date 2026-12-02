@@ -5,7 +5,11 @@ use std::num::NonZeroU32;
 
 use chrono::{TimeZone as _, Utc};
 use lf_domain::{
-    guidance::{AudienceFilter, GuidanceContent, GuidanceKind, GuidanceTerms},
+    guidance::{
+        ArticleQuery, AudienceFilter, GuidanceContent, GuidanceCriterion, GuidanceKind,
+        GuidanceTerms, ReverseMatchKind, ReverseTarget, cited_articles_from_references,
+    },
+    id::AnyId,
     search::PageSize,
 };
 use pretty_assertions::assert_eq;
@@ -34,7 +38,31 @@ fn source(fake: &Arc<Fake>) -> Source<Arc<Fake>, TestWall> {
 
 fn query(words: &str, audience: AudienceFilter) -> GuidanceQuery {
     GuidanceQuery {
-        terms: GuidanceTerms::parse(words).unwrap(),
+        criterion: GuidanceCriterion::Text(GuidanceTerms::parse(words).unwrap()),
+        audience,
+        page: NonZeroU32::MIN,
+        page_size: PageSize::DEFAULT,
+    }
+}
+
+fn reverse_id(id: &str, audience: AudienceFilter, narrow: Option<&str>) -> GuidanceQuery {
+    GuidanceQuery {
+        criterion: GuidanceCriterion::Reverse {
+            target: ReverseTarget::LegifranceId(AnyId::parse(id).unwrap()),
+            terms: narrow.map(|words| GuidanceTerms::parse(words).unwrap()),
+        },
+        audience,
+        page: NonZeroU32::MIN,
+        page_size: PageSize::DEFAULT,
+    }
+}
+
+fn reverse_article(article: &str, audience: AudienceFilter, narrow: Option<&str>) -> GuidanceQuery {
+    GuidanceQuery {
+        criterion: GuidanceCriterion::Reverse {
+            target: ReverseTarget::CitedArticle(ArticleQuery::parse(article).unwrap()),
+            terms: narrow.map(|words| GuidanceTerms::parse(words).unwrap()),
+        },
         audience,
         page: NonZeroU32::MIN,
         page_size: PageSize::DEFAULT,
@@ -128,6 +156,48 @@ async fn a_search_fails_with_its_archive() {
     let refused = source(&fake).search(&query("loyer", AudienceFilter::Entreprendre)).await;
     assert_eq!(refused, Err(server_error()));
     assert_eq!(fake.calls(), [call(E, None)]);
+}
+
+#[tokio::test]
+async fn a_reverse_search_fails_when_the_reverse_index_exceeds_its_budget() {
+    let mut entries: Vec<(String, Vec<u8>)> = Vec::with_capacity(101);
+    for page_idx in 0_u64..101 {
+        let mut sources = String::with_capacity(65_000);
+        for k in 0_u64..1_000 {
+            if k > 0 {
+                sources.push(',');
+            }
+            let id_num = page_idx * 1_000 + k;
+            let _ = std::fmt::Write::write_fmt(
+                &mut sources,
+                format_args!(
+                    "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI{id_num:012}"
+                ),
+            );
+        }
+        let xml = format!(
+            r#"<Publication ID="F{}"><dc:title>T{}</dc:title><dc:source>{sources}</dc:source></Publication>"#,
+            page_idx + 1,
+            page_idx + 1
+        );
+        entries.push((format!("F{}.xml", page_idx + 1), xml.into_bytes()));
+    }
+    let refs: Vec<(&str, &[u8])> =
+        entries.iter().map(|(name, xml)| (name.as_str(), xml.as_slice())).collect();
+    let fake = Fake::open([Ok(fresh(&zip_of(&refs), "over"))]);
+    let src = source(&fake);
+    // G3 : la recherche textuelle ordinaire réussit sur la même archive sans construire l'index inverse.
+    assert!(src.search(&query("T1", AudienceFilter::Particuliers)).await.is_ok());
+    let refused =
+        src.search(&reverse_id("LEGIARTI000025938454", AudienceFilter::Particuliers, None)).await;
+    assert_eq!(
+        refused,
+        Err(GuidanceError::Decode {
+            detail: "reverse index refused: reverse index over budget (100000 keys, 250000 \
+                     postings, 8388608 bytes of text at most)"
+                .to_owned(),
+        })
+    );
 }
 
 // ---- lecture -----------------------------------------------------------------------------------
@@ -254,6 +324,125 @@ async fn a_read_sends_no_request_once_the_archive_is_loaded() {
     let requests = server.received_requests().await.unwrap();
     assert_eq!(requests.len(), 1);
     assert_eq!(requests[0].url.path(), PART_PATH);
+}
+
+/// G2 + G3 + ADR-0038 sur les fixtures réelles (`F468`, `F1437`, `F1903`, `F2408`, `pro/F37954`) :
+/// une recherche textuelle ordinaire ne construit pas l'index inverse ; les recherches inverses par
+/// identifiant exact et par article/plage retrouvent les fiches attendues avec 0 requête réseau
+/// supplémentaire.
+#[tokio::test]
+async fn reverse_lookups_on_real_fixtures_find_ids_articles_and_ranges_with_no_extra_http_call() {
+    let server = dila().await;
+    let guidance = ServicePublicGuidance::local(&server.uri(), WAIT);
+
+    // 1. Recherche textuelle ordinaire sur `all` : télécharge les 2 archives, 0 index inverse (G3).
+    assert!(guidance.search(&query("solde bancaire", AudienceFilter::All)).await.is_ok());
+    assert_eq!(server.received_requests().await.unwrap().len(), 2);
+
+    // 2. ID exact `LEGIARTI000025938454` → F1437 (Particuliers).
+    let by_id = guidance
+        .search(&reverse_id("LEGIARTI000025938454", AudienceFilter::Particuliers, None))
+        .await
+        .unwrap();
+    assert_eq!(hits(&by_id), [(P, "F1437")]);
+    assert_eq!(by_id.page.hits[0].match_kind, Some(ReverseMatchKind::ExactId));
+    assert_eq!(by_id.page.hits[0].matched_range, None);
+
+    // 3. Alias DILA « Code des procédures civiles de l'exécution » + section `LEGISCTA` + plage
+    //    `L162-1 à L162-2` → F1437 retrouvée par la forme officielle.
+    let by_alias = guidance
+        .search(&reverse_article(
+            "Code des procédures civiles d'exécution, art. L162-1",
+            AudienceFilter::Particuliers,
+            None,
+        ))
+        .await
+        .unwrap();
+    assert_eq!(hits(&by_alias), [(P, "F1437")]);
+    assert_eq!(by_alias.page.hits[0].match_kind, Some(ReverseMatchKind::ExactArticle));
+
+    // 4. `Code de la sécurité sociale, art. L136-2` : F2408 en exact (Particuliers prioritaire
+    //    sur `all`) avant F468 en plage simple (`L136-1 à L136-5` derrière `LEGISCTA`).
+    let exact_and_range = guidance
+        .search(&reverse_article(
+            "Code de la sécurité sociale, art. L136-2",
+            AudienceFilter::All,
+            None,
+        ))
+        .await
+        .unwrap();
+    assert_eq!(hits(&exact_and_range), [(P, "F2408"), (P, "F468")]);
+    assert_eq!(exact_and_range.page.hits[0].match_kind, Some(ReverseMatchKind::ExactArticle));
+    assert_eq!(exact_and_range.page.hits[1].match_kind, Some(ReverseMatchKind::Range));
+    assert_eq!(
+        exact_and_range.page.hits[1].matched_range.as_deref(),
+        Some("Code de la sécurité sociale, art. L136-1 à L136-5")
+    );
+
+    // 5. Article dans `F468` derrière `LEGISCTA` (`L136-8`), et plage `L3221-1 à L3221-10` dans
+    //    `F2408` (`L3221-3` intermédiaire).
+    let f468 = guidance
+        .search(&reverse_article(
+            "Code de la sécurité sociale, art. L136-8",
+            AudienceFilter::Particuliers,
+            None,
+        ))
+        .await
+        .unwrap();
+    assert_eq!(hits(&f468), [(P, "F468")]);
+
+    let f2408_range = guidance
+        .search(&reverse_article(
+            "Code du travail, art. L3221-3",
+            AudienceFilter::Particuliers,
+            Some("avantages"),
+        ))
+        .await
+        .unwrap();
+    assert_eq!(hits(&f2408_range), [(P, "F2408")]);
+    assert_eq!(f2408_range.page.hits[0].match_kind, Some(ReverseMatchKind::Range));
+    assert_eq!(
+        f2408_range.page.hits[0].matched_range.as_deref(),
+        Some("Code du travail, art. L3221-1 à L3221-10")
+    );
+
+    // 6. Fiche `F1903` : plage `L3121-13 à L3121-15` derrière `LEGISCTA` retrouvée par `L3121-14`,
+    //    et lecture `get` exposant `complement` et `cited_articles`.
+    let f1903_range = guidance
+        .search(&reverse_article(
+            "Code du travail, art. L3121-14",
+            AudienceFilter::Particuliers,
+            None,
+        ))
+        .await
+        .unwrap();
+    assert_eq!(hits(&f1903_range), [(P, "F1903")]);
+    assert_eq!(f1903_range.page.hits[0].match_kind, Some(ReverseMatchKind::Range));
+    assert_eq!(
+        f1903_range.page.hits[0].matched_range.as_deref(),
+        Some("Code du travail, art. L3121-13 à L3121-15")
+    );
+    let f1903_doc = guidance.get(P, &id("F1903")).await.unwrap().doc;
+    let f1903_refs = f1903_doc.legal_references().unwrap();
+    assert_eq!(f1903_refs.references()[0].complement(), Some("Heures d'équivalence"));
+    let f1903_cited = cited_articles_from_references(f1903_refs);
+    assert!(f1903_cited.articles.contains(&"Code du travail, art. L3121-13".to_owned()));
+    assert!(f1903_cited.articles.contains(&"Code du travail, art. L3121-15".to_owned()));
+
+    // 7. Fiche `pro/F37954` sur `Entreprendre` par `Code de commerce, art. L611-1`.
+    let pro_sheet = guidance
+        .search(&reverse_article(
+            "Code de commerce, art. L611-1",
+            AudienceFilter::Entreprendre,
+            None,
+        ))
+        .await
+        .unwrap();
+    assert_eq!(hits(&pro_sheet), [(E, "F37954")]);
+    assert_eq!(pro_sheet.page.hits[0].match_kind, Some(ReverseMatchKind::ExactArticle));
+
+    // G2 : toujours exactement 2 requêtes HTTP en tout (les 2 archives, 0 requête supplémentaire).
+    assert_eq!(server.received_requests().await.unwrap().len(), 2);
 }
 
 /// La source de production se construit sans E/S ni échec.

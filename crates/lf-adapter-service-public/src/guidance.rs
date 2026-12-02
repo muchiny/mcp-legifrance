@@ -16,7 +16,8 @@ use lf_application::ports::{
     ArchiveFile, Clock, GuidanceError, GuidanceFound, GuidanceRead, PublicGuidance,
 };
 use lf_domain::guidance::{
-    Audience, GuidanceDoc, GuidanceQuery, ServicePublicUrl, SheetId, search,
+    Audience, GuidanceCriterion, GuidanceDoc, GuidancePage, GuidanceQuery, ServicePublicUrl,
+    SheetId, search, search_reverse,
 };
 
 use crate::{
@@ -119,12 +120,9 @@ impl<F: Fetch, K: Clock> Source<F, K> {
         // Sur un fil bloquant : le classement parcourt les index, et ne doit pas retenir un fil
         // du runtime.
         let query = query.clone();
-        off_thread(move || {
-            let indexes = loaded.iter().map(|(audience, archive)| (*audience, &archive.index));
-            Ok(search(indexes, &query))
-        })
-        .await
-        .map(|page| GuidanceFound { page, files })
+        off_thread(move || run_search(&loaded, &query))
+            .await
+            .map(|page| GuidanceFound { page, files })
     }
 
     /// Lecture de la page `id` dans l'archive de `audience`.
@@ -138,6 +136,27 @@ impl<F: Fetch, K: Clock> Source<F, K> {
         let id = id.clone();
         let doc = off_thread(move || read(&archive, audience, &id)).await?;
         Ok(GuidanceRead { doc, file })
+    }
+}
+
+/// Exécute la recherche (textuelle ou inverse) sur les archives déjà chargées en mémoire.
+fn run_search(
+    loaded: &[(Audience, Arc<Loaded>)],
+    query: &GuidanceQuery,
+) -> Result<GuidancePage, GuidanceError> {
+    match &query.criterion {
+        GuidanceCriterion::Text(terms) => {
+            let indexes = loaded.iter().map(|(audience, archive)| (*audience, &archive.index));
+            Ok(search(indexes, terms, query.page, query.page_size))
+        }
+        GuidanceCriterion::Reverse { target, terms } => {
+            let mut archives = Vec::with_capacity(loaded.len());
+            for (audience, archive) in loaded {
+                let reverse = archive.reverse_index(*audience)?;
+                archives.push((*audience, &archive.index, reverse));
+            }
+            Ok(search_reverse(archives, target, terms.as_ref(), query.page, query.page_size))
+        }
     }
 }
 

@@ -185,10 +185,97 @@ fn an_archive_over_the_index_budget_is_refused() {
 
 #[test]
 fn a_loaded_archive_is_printed_without_its_bytes() {
-    let loaded = load(E, Download { etag: Some("\"e\"".to_owned()), ..download(PRO.to_vec()) });
+    let loaded =
+        load(E, Download { etag: Some("\"e\"".to_owned()), ..download(PRO.to_vec()) }).unwrap();
     assert_eq!(
-        format!("{:?}", loaded.unwrap()),
-        r#"Loaded { bytes: 7590, entries: 3, ignored: 0, pages: 2, menu_places: 100, etag: Some("\"e\""), last_modified: None }"#
+        format!("{loaded:?}"),
+        r#"Loaded { bytes: 7590, entries: 3, ignored: 0, pages: 2, menu_places: 100, etag: Some("\"e\""), last_modified: None, reverse_built: false }"#
+    );
+    assert!(!loaded.has_reverse_index());
+    let reverse = loaded.reverse_index(E).unwrap();
+    assert!(loaded.has_reverse_index());
+    assert!(reverse.keys() > 0 && reverse.postings() > 0);
+    assert_eq!(
+        format!("{loaded:?}"),
+        r#"Loaded { bytes: 7590, entries: 3, ignored: 0, pages: 2, menu_places: 100, etag: Some("\"e\""), last_modified: None, reverse_built: true }"#
+    );
+}
+
+/// L'index inverse paresseux est construit uniquement à la demande, survit à une revalidation `304`,
+/// repart à zéro sur une nouvelle archive `200`, ignore les dossiers `N*` et les fiches trop
+/// grandes ou illisibles, et échoue proprement si le budget V-260 est dépassé.
+#[tokio::test(start_paused = true)]
+async fn reverse_index_is_lazy_survives_304_resets_on_new_archive_and_enforces_budget() {
+    let fake = Fake::open([Ok(fresh(PART, "v1")), Ok(Fetched::NotModified), Ok(fresh(PART, "v2"))]);
+    let store = store(&fake);
+    let first = store.current(P).await.unwrap();
+    assert!(!first.has_reverse_index());
+    let rev = first.reverse_index(P).unwrap();
+    assert!(first.has_reverse_index());
+    assert!(rev.keys() > 0);
+
+    // Revalidation 304 : même `Loaded`, index inverse conservé.
+    advance(FRESH_FOR).await;
+    let same = store.current(P).await.unwrap();
+    assert!(Arc::ptr_eq(&first, &same));
+    assert!(same.has_reverse_index());
+
+    // Nouvelle archive 200 : nouveau `Loaded`, index inverse non construit (G3).
+    advance(FRESH_FOR).await;
+    let second = store.current(P).await.unwrap();
+    assert!(!Arc::ptr_eq(&first, &second));
+    assert!(!second.has_reverse_index());
+
+    // Une fiche de plus de 2 Mio (en-tête lisible, corps géant) est ignorée sans faire échouer
+    // l'index inverse des autres fiches.
+    let huge = format!(
+        r#"<Publication ID="F1"><dc:title>Géante</dc:title><Texte><Paragraphe>{}</Paragraphe></Texte></Publication>"#,
+        "a".repeat(2 << 20)
+    );
+    let normal = br#"<Publication ID="F2"><dc:title>Normale</dc:title><Reference URL="https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000025938454"><Titre>Code civil : article 1240</Titre></Reference></Publication>"#;
+    let folder = br#"<Publication ID="N5"><dc:title>Dossier</dc:title></Publication>"#;
+    let mixed = load(
+        P,
+        download(zip_of(&[("F1.xml", huge.as_bytes()), ("F2.xml", normal), ("N5.xml", folder)])),
+    )
+    .unwrap();
+    let rev = mixed.reverse_index(P).unwrap();
+    assert_eq!((rev.keys(), rev.postings()), (2, 2));
+
+    // Au-delà du budget de 100 000 clés (101 fiches × 1 000 `LEGIARTI` dans `dc:source`).
+    let mut entries: Vec<(String, Vec<u8>)> = Vec::with_capacity(101);
+    for page_idx in 0_u64..101 {
+        let mut sources = String::with_capacity(65_000);
+        for k in 0_u64..1_000 {
+            if k > 0 {
+                sources.push(',');
+            }
+            let id_num = page_idx * 1_000 + k;
+            let _ = std::fmt::Write::write_fmt(
+                &mut sources,
+                format_args!(
+                    "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI{id_num:012}"
+                ),
+            );
+        }
+        let xml = format!(
+            r#"<Publication ID="F{}"><dc:title>T{}</dc:title><dc:source>{sources}</dc:source></Publication>"#,
+            page_idx + 1,
+            page_idx + 1
+        );
+        entries.push((format!("F{}.xml", page_idx + 1), xml.into_bytes()));
+    }
+    let refs: Vec<(&str, &[u8])> =
+        entries.iter().map(|(name, xml)| (name.as_str(), xml.as_slice())).collect();
+    let over = load(P, download(zip_of(&refs))).unwrap();
+    let err = over.reverse_index(P).unwrap_err();
+    assert_eq!(
+        err,
+        GuidanceError::Decode {
+            detail: "reverse index refused: reverse index over budget (100000 keys, 250000 \
+                     postings, 8388608 bytes of text at most)"
+                .to_owned(),
+        }
     );
 }
 

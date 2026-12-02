@@ -770,6 +770,7 @@ pub fn domain_arg(tool: ToolName, arg: Option<&'static str>, error: &DomainError
         DomainError::InvalidSerie { input, .. } => invalid_serie(input),
         DomainError::InvalidSheetId { input, .. } => invalid_sheet_id(id, input),
         DomainError::InvalidJudilibreId { input, .. } => invalid_judilibre_id(id, input),
+        DomainError::InvalidCitedArticle { input, .. } => invalid_cited_article(input),
         DomainError::QueryWithoutWords => invalid_argument(QUERY_WITHOUT_WORDS),
         DomainError::HitKindMismatch { .. }
         | DomainError::TocTooDeep { .. }
@@ -808,6 +809,15 @@ fn invalid_judilibre_id(id: &str, input: &str) -> AppError {
     invalid_argument(format!(
         "{id}='{}' is not a Judilibre id (24 hexadecimal characters, e.g. \
          5fca624b7eeb384a40cafb85); find one with fr_search_judilibre.",
+        shown(input)
+    ))
+}
+
+/// Citation d'article de code mal formée pour la recherche inverse Service-Public (ADR-0038).
+fn invalid_cited_article(input: &str) -> AppError {
+    invalid_argument(format!(
+        "cited_article='{}' must name one code article from a known French code (for example \
+         \"Code civil, art. 1240\" or \"Code du travail, art. L1234-1\").",
         shown(input)
     ))
 }
@@ -2524,6 +2534,18 @@ mod tests {
             invalid(
                 "id='JURITEXT000045653019\\n' is not a Judilibre id (24 hexadecimal characters, \
                  e.g. 5fca624b7eeb384a40cafb85); find one with fr_search_judilibre."
+            )
+        );
+    }
+
+    #[test]
+    fn an_invalid_cited_article_escapes_and_gives_examples() {
+        let error = lf_domain::guidance::ArticleQuery::parse("art. 9\n").unwrap_err();
+        assert_eq!(
+            domain(ToolName::FR_SEARCH_SERVICE_PUBLIC, &error),
+            invalid(
+                "cited_article='art. 9\\n' must name one code article from a known French code \
+                 (for example \"Code civil, art. 1240\" or \"Code du travail, art. L1234-1\")."
             )
         );
     }

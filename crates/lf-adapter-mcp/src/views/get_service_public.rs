@@ -29,11 +29,13 @@ use super::{
 };
 
 /// `guidance_note` de la lecture : celle de la recherche, sans la phrase sur ce que la recherche
-/// lit, suivie d'une phrase fixe sur les textes cités (ADR-0033, décision 9).
+/// lit, suivie d'une phrase fixe sur les textes et articles cités (ADR-0033 décision 9, ADR-0038).
 pub(crate) const READ_GUIDANCE_NOTE: &str = concat!(
     guidance_note!(),
-    " Before relying on a precise point (an amount, a deadline, a condition), read the Legifrance \
-     texts listed in legal_references: the sheet may lag behind a change of the law."
+    " Before relying on a precise point (an amount, a deadline, a condition), check \
+     cited_articles once with fr_verify_citations (and fr_diff_article from updated if an article \
+     changed) and read the Legifrance texts listed in legal_references: the sheet may lag behind a \
+     change of the law."
 );
 
 // Les noms de champs et leur ordre sont ceux de 05 §5.17.
@@ -73,6 +75,15 @@ pub(crate) struct GuidanceView {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(description = "true when legal_references is incomplete.")]
     legal_references_truncated: Option<bool>,
+    // Fiche : articles de codes cités dans les références légales (ADR-0038).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[schemars(
+        description = "Code articles cited by the sheet's legal references, at most 50: check them with fr_verify_citations."
+    )]
+    cited_articles: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(description = "true when cited_articles is incomplete.")]
+    cited_articles_truncated: Option<bool>,
     // Dossier ou thème : ses fiches et sous-dossiers, sans texte.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(with = "Vec<EntryView>")]
@@ -97,6 +108,9 @@ struct LegalReferenceView {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(with = "String")]
     title: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "String")]
+    complement: Option<String>,
     source_url: String,
 }
 
@@ -105,6 +119,7 @@ impl From<&LegalReference> for LegalReferenceView {
         Self {
             id: reference.id().map(str::to_owned),
             title: reference.title().map(str::to_owned),
+            complement: reference.complement().map(str::to_owned),
             source_url: reference.source_url().to_owned(),
         }
     }
@@ -156,7 +171,7 @@ impl From<GetServicePublicOutput> for GuidanceView {
             date: archive_date(&output.file),
             entry: output.entry(),
         };
-        let GetServicePublicOutput { doc, reading, .. } = output;
+        let GetServicePublicOutput { doc, reading, cited, .. } = output;
         let citation = doc.citation();
         let kind = doc.kind().into();
         let (legal_references, legal_references_truncated, entries) = match doc.content {
@@ -183,6 +198,8 @@ impl From<GetServicePublicOutput> for GuidanceView {
             source_url: doc.source_url.as_str().to_owned(),
             legal_references,
             legal_references_truncated,
+            cited_articles: cited.articles,
+            cited_articles_truncated: cited.truncated.then_some(true),
             entries,
             reading: reading.map(ReadingView::from),
             attribution: attribution(doc.audience),
@@ -214,8 +231,9 @@ mod tests {
     use lf_domain::{
         date::CivilDate,
         guidance::{
-            Audience, Block, GuidanceDoc, GuidanceKind, Inline, LegalReferences, ServicePublicUrl,
-            SheetId, legal_references, render,
+            Audience, Block, CitedArticles, GuidanceDoc, GuidanceKind, Inline, LegalReferences,
+            RawLegalLink, ServicePublicUrl, SheetId, legal_references,
+            legal_references_with_complements, render,
         },
         text::{Summary, SummarySource},
     };
@@ -317,12 +335,14 @@ mod tests {
         let mut sheet = GuidanceView::from(GetServicePublicOutput {
             doc: sheet(),
             reading: Some(reading("Un texte court.", 15)),
+            cited: CitedArticles::default(),
             file: file(Audience::Particuliers),
         });
         assert!(sheet.degrade());
         let mut folder = GuidanceView::from(GetServicePublicOutput {
             doc: folder(),
             reading: None,
+            cited: CitedArticles::default(),
             file: file(Audience::Entreprendre),
         });
         assert!(!folder.degrade());
@@ -333,6 +353,10 @@ mod tests {
         let output = GetServicePublicOutput {
             doc: sheet(),
             reading: Some(reading("Un texte court.", 15)),
+            cited: CitedArticles {
+                articles: vec!["Code des procédures civiles d'exécution, art. R162-2".to_owned()],
+                truncated: false,
+            },
             file: file(Audience::Particuliers),
         };
         assert_eq!(
@@ -357,6 +381,7 @@ mod tests {
                     },
                     {"source_url": SECTION}
                 ],
+                "cited_articles": ["Code des procédures civiles d'exécution, art. R162-2"],
                 "text": "Un texte court.",
                 "text_length": 15,
                 "attribution": "Source : Service-Public.gouv.fr / DILA — Licence Ouverte 2.0",
@@ -376,6 +401,7 @@ mod tests {
         let output = GetServicePublicOutput {
             doc: folder(),
             reading: None,
+            cited: CitedArticles::default(),
             file: ArchiveFile { audience: Audience::Entreprendre, last_modified: None },
         };
         assert_eq!(
@@ -408,6 +434,7 @@ mod tests {
         let output = GetServicePublicOutput {
             doc: theme,
             reading: None,
+            cited: CitedArticles::default(),
             file: file(Audience::Entreprendre),
         };
         let value = json_of(output);
@@ -420,11 +447,17 @@ mod tests {
         let output = GetServicePublicOutput {
             doc: sheet_citing(references),
             reading: Some(reading("Un texte court.", 15)),
+            cited: CitedArticles {
+                articles: vec!["Code civil, art. 1240".to_owned()],
+                truncated: true,
+            },
             file: file(Audience::Particuliers),
         };
         let value = json_of(output);
         assert_eq!(value["legal_references"].as_array().unwrap().len(), 50);
         assert_eq!(value["legal_references_truncated"], true);
+        assert_eq!(value["cited_articles"], json!(["Code civil, art. 1240"]));
+        assert_eq!(value["cited_articles_truncated"], true);
         assert!(value["legal_references"][0].get("id").is_none());
     }
 
@@ -440,11 +473,14 @@ mod tests {
                 }),
                 ..reading("Un texte court.", 15)
             }),
+            cited: CitedArticles::default(),
             file: file(Audience::Particuliers),
         };
         let value = json_of(output);
         assert!(value.get("legal_references").is_none());
         assert!(value.get("legal_references_truncated").is_none());
+        assert!(value.get("cited_articles").is_none());
+        assert!(value.get("cited_articles_truncated").is_none());
         assert!(value.get("entries").is_none());
         assert_eq!(value["summary"], "Somme laissée sur le compte.");
         assert_eq!(value["summary_source"], "official");
@@ -455,12 +491,16 @@ mod tests {
     /// la vue casse ce test, et dit de reprendre le calcul.
     #[test]
     fn the_compact_json_of_a_reference_and_an_entry_is_the_one_the_application_counts() {
-        let references = legal_references([(Some("Code \"civil\""), ARTICLE)]);
+        let references = legal_references_with_complements([RawLegalLink {
+            title: Some("Code \"civil\""),
+            complement: Some("Principe \"clé\""),
+            url: ARTICLE,
+        }]);
         let view = LegalReferenceView::from(&references.references()[0]);
         assert_eq!(
             serde_json::to_string(&view).unwrap(),
             format!(
-                r#"{{"id":"LEGIARTI000032041571","title":"Code \"civil\"","source_url":"{ARTICLE}"}}"#
+                r#"{{"id":"LEGIARTI000032041571","title":"Code \"civil\"","complement":"Principe \"clé\"","source_url":"{ARTICLE}"}}"#
             )
         );
         let entry = EntryView::from(NavigationEntry {
@@ -481,6 +521,7 @@ mod tests {
         let output = GetServicePublicOutput {
             doc: folder(),
             reading: None,
+            cited: CitedArticles::default(),
             file: file(Audience::Entreprendre),
         };
         let value = json_of(output);
@@ -488,7 +529,7 @@ mod tests {
             r#","attribution":{},"source_file":{},"guidance_note":{}"#,
             value["attribution"], value["source_file"], value["guidance_note"]
         );
-        assert_eq!(mentions.chars().count(), 647);
+        assert_eq!(mentions.chars().count(), 759);
         assert!(mentions.chars().count() <= GUIDANCE_CONSTANTS_RESERVE_CHARS);
         assert_eq!(
             serde_json::to_string(READ_GUIDANCE_NOTE).unwrap(),
@@ -501,6 +542,10 @@ mod tests {
         let common = SEARCH_GUIDANCE_NOTE.split(" The search").next().unwrap();
         assert!(READ_GUIDANCE_NOTE.starts_with(common));
         assert!(READ_GUIDANCE_NOTE.contains("legal_references"));
+        assert!(READ_GUIDANCE_NOTE.contains("cited_articles"));
+        assert!(READ_GUIDANCE_NOTE.contains("fr_verify_citations"));
+        assert!(READ_GUIDANCE_NOTE.contains("fr_diff_article"));
+        assert!(!READ_GUIDANCE_NOTE.contains("312-11"));
         assert!(!READ_GUIDANCE_NOTE.contains("titles and summaries"));
         assert!(!READ_GUIDANCE_NOTE.contains("http"));
     }
@@ -514,6 +559,7 @@ mod tests {
         let output = GetServicePublicOutput {
             doc: sheet(),
             reading: Some(Reading { summary_truncated: false, ..reading(&text, length) }),
+            cited: CitedArticles::default(),
             file: file(Audience::Particuliers),
         };
         let view = GuidanceView::from(output);
@@ -526,6 +572,7 @@ mod tests {
         let mut folder = GuidanceView::from(GetServicePublicOutput {
             doc: folder(),
             reading: None,
+            cited: CitedArticles::default(),
             file: file(Audience::Entreprendre),
         });
         assert!(!folder.degrade());
