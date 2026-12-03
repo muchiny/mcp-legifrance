@@ -1940,21 +1940,21 @@ Arrêt immédiat et compte rendu au propriétaire dans ces cas :
 
 **Tâches.** Une seule PR courte (taille S).
 
-- [ ] T-MF-01 — **Mention de lacune dans `fr_coverage`.** Ajouter explicitement les décisions des juridictions financières (`JUFI`: Cour des comptes, chambres régionales et territoriales des comptes, Cour d'appel financière) dans la lacune `FR-009` (ou une entrée dédiée cohérente avec les filtres de surface) de `crates/lf-domain/src/coverage.rs`, sans toucher au schéma JSON ni à la surface MCP.\
+- [x] T-MF-01 — **Mention de lacune dans `fr_coverage`.** *Fait le 2026-12-02 (#137, `675f15f`).* Ajouter explicitement les décisions des juridictions financières (`JUFI`: Cour des comptes, chambres régionales et territoriales des comptes, Cour d'appel financière) dans la lacune `FR-009` (ou une entrée dédiée cohérente avec les filtres de surface) de `crates/lf-domain/src/coverage.rs`, sans toucher au schéma JSON ni à la surface MCP.\
   Où : `crates/lf-domain/src/coverage.rs` · Livrable : texte de lacune et tests unitaires · Vérification : `cargo nextest run -p lf-domain coverage` ; le texte servi par `fr_coverage` et `legifrance://coverage` cite les juridictions financières (`JUFI`) · Spéc. : Q48 = A, 05 §5.8 · Taille : S
-- [ ] T-MF-02 — **Vérification des tests et snapshots MCP.** Confirmer que les tests de `lf-adapter-mcp` et `lf-app` sur `fr_coverage` et `legifrance://coverage` passent (ou les mettre à jour si un snapshot porte le texte verbatim de `FR-009`) et que `make lock` ne relève aucun écart.\
+- [x] T-MF-02 — **Vérification des tests et snapshots MCP.** *Fait le 2026-12-02 (#137).* Confirmer que les tests de `lf-adapter-mcp` et `lf-app` sur `fr_coverage` et `legifrance://coverage` passent (ou les mettre à jour si un snapshot porte le texte verbatim de `FR-009`) et que `make lock` ne relève aucun écart.\
   Où : `crates/lf-adapter-mcp/`, `crates/lf-app/` · Livrable : tests verts, verrou inchangé · Vérification : `make lock`, `cargo nextest run -p lf-adapter-mcp coverage` · Spéc. : G1 · Taille : S · Après : T-MF-01
-- [ ] T-MF-03 — **Documentation et CHANGELOG.** Noter le changement dans `CHANGELOG.md` (`[Unreleased]`, `Changed`) et vérifier la cohérence avec `README.md` (aucune promesse sur JUFI).\
+- [x] T-MF-03 — **Documentation et CHANGELOG.** *Fait le 2026-12-02 (#137).* Noter le changement dans `CHANGELOG.md` (`[Unreleased]`, `Changed`) et vérifier la cohérence avec `README.md` (aucune promesse sur JUFI).\
   Où : `CHANGELOG.md`, `README.md` · Livrable : note `[Unreleased]` · Vérification : relecture · Spéc. : 06 §13.3 · Taille : S · Après : T-MF-01
-- [ ] T-MF-04 — **Mutation, revue et `make ci` final.** Lancer `make mutants FILE=crates/lf-domain/src/coverage.rs` (après contrôle RAM WSL), puis `make ci` complet ; vérifier G1 à G3.\
+- [x] T-MF-04 — **Mutation, revue et `make ci` final.** *Fait le 2026-12-02 (#137).* Lancer `make mutants FILE=crates/lf-domain/src/coverage.rs` (après contrôle RAM WSL), puis `make ci` complet ; vérifier G1 à G3.\
   Où : branche · Livrable : journal de `make ci` et de `make mutants` · Vérification : 0 mutant `MISSED`/`TIMEOUT`, couverture 100 %, `make ci` vert · Spéc. : 00 §10 · Taille : S · Après : T-MF-02, T-MF-03
-- [ ] T-MF-05 — **PR et fusion.** Ouvrir la PR (taille S ; version corrective `1.7.1` ou regroupement dans la PR de version `1.8.0` au choix du propriétaire).\
+- [x] T-MF-05 — **PR et fusion.** *Fait le 2026-12-02 (#137, `675f15f`, regroupé dans la version `1.8.0`).* Ouvrir la PR (taille S ; version corrective `1.7.1` ou regroupement dans la PR de version `1.8.0` au choix du propriétaire).\
   Où : GitHub · Livrable : PR fusionnée · Vérification : CI verte · Spéc. : 06 §13 · Taille : S · Après : T-MF-04
 
 **Critères d'acceptation.**
-- [ ] `fr_coverage` et `legifrance://coverage` annoncent explicitement l'exclusion des juridictions financières (`JUFI`).
-- [ ] G0 à G3 tenues (`tests/tools.lock.json` identique à l'octet, 100 % couverture, 0 mutant survivant, `make ci` vert).
-- [ ] Aucune requête PISTE envoyée ; V-184 et V-248 à V-253 restent archivées comme conditionnelles (09 §2.26).
+- [x] `fr_coverage` et `legifrance://coverage` annoncent explicitement l'exclusion des juridictions financières (`JUFI`).
+- [x] G0 à G3 tenues (`tests/tools.lock.json` identique à l'octet, 100 % couverture, 0 mutant survivant, `make ci` vert).
+- [x] Aucune requête PISTE envoyée ; V-184 et V-248 à V-253 restent archivées comme conditionnelles (09 §2.26).
 
 **Vérifications rattachées.** Aucune vérification bloquante (V-184 et V-248 à V-253 sont reportées/conditionnelles suite à Q48 = A et Q49 = Non).
 
@@ -2038,7 +2038,7 @@ PR 2 — Code (domaine, adaptateur Service-Public, application, MCP, verrou, ski
 
 Publication (ou regroupement avec MA en `1.8.0`).
 
-- [ ] T-ML-40 — **PR de version `1.8.0`.** Monter la version du workspace, des dépendances internes, de `plugin/.claude-plugin/plugin.json`, `Cargo.lock`, `fuzz/Cargo.lock`, `CHANGELOG.md` (section `[1.8.0]` et « Tool surface »), `README.md`, puis `cargo xtask lock-descriptors --update` et vérifier `lock-descriptors --compare v1.7.0` (mineure). *(Regroupable avec MA si décidé par le propriétaire.)*\
+- [x] T-ML-40 — **PR de version `1.8.0`.** *Fait le 2026-12-03 (branche `release/1.8.0`, groupée avec MF et MA).* Monter la version du workspace, des dépendances internes, de `plugin/.claude-plugin/plugin.json`, `Cargo.lock`, `fuzz/Cargo.lock`, `CHANGELOG.md` (section `[1.8.0]` et « Tool surface »), `README.md`, puis `cargo xtask lock-descriptors --update` et vérifier `lock-descriptors --compare v1.7.0` (mineure). *(Regroupable avec MA si décidé par le propriétaire.)*\
   Où : GitHub · Livrable : PR de version · Vérification : CI verte, `--compare v1.7.0` = Ajout (mineure) · Spéc. : 08 §7.3 · Taille : S · Après : T-ML-15
 - [ ] T-ML-41 — **Publication.** Étiquette `v1.8.0` posée par le propriétaire, release GitHub, puis approbations successives de l'environnement `release` pour l'image OCI et le registre MCP.\
   Où : GitHub · Livrable : release complète · Vérification : `git ls-remote --tags origin v1.8.0`, `gh run list --workflow Release` · Spéc. : 08 §7.3, §7.4 · Taille : S · Après : T-ML-40
@@ -2048,7 +2048,7 @@ Publication (ou regroupement avec MA en `1.8.0`).
 - [x] G0 à G8 tenues, chacune avec sa preuve.
 - [x] Sur les fixtures réelles (`F468`, `F1437`, `F1903`, `F2408`, `pro/F37954`), les articles de code cités derrière `LEGISCTA` apparaissent dans `cited_articles` et le sens inverse retrouve les fiches correspondantes par ID exact et par `(code, article)` / plage simple, avec 0 appel PISTE.
 - [x] `make ci` vert, couverture de 100 %, 0 mutant survivant ; revue de code et audit de sécurité faits.
-- [ ] Skill `droits-et-demarches`, `plugin.json`, `README.md`, `05` et rubrique « Tool surface » de `CHANGELOG.md` à jour. *(Reste la montée de `plugin.json` à la PR de version T-ML-40.)*
+- [x] Skill `droits-et-demarches`, `plugin.json`, `README.md`, `05` et rubrique « Tool surface » de `CHANGELOG.md` à jour.
 - [ ] Version `1.8.0` publiée en entier (ou livrée conjointement avec MA).
 
 **Vérifications rattachées.**
@@ -2122,12 +2122,12 @@ PR 2 — quatre skills enrichies, prompt `etat_du_droit` et validation (regroupa
   Où : `plugin/skills/*/SKILL.md`, `crates/lf-adapter-mcp/src/prompts.rs`, `tests/tools.lock.json` · Livrable : 4 skills + prompt + verrou · Vérification : `cargo nextest run -p lf-adapter-mcp skills`, `claude plugin validate .` et `./plugin` (« Validation passed »), G6 tenue · Spéc. : ADR-0039 décision 5, CONTRIBUTING · Taille : S · Après : T-MA-12
 - [x] T-MA-21 — **Documentation, revues, mutation et `make ci` final.** Compléter `[Unreleased]` du CHANGELOG (`Added`, « Tool surface »), exécuter la revue de code + audit de sécurité, la mutation fichier par fichier (`make mutants FILE=…` sur les fichiers touchés, y compris `.github/mutants-scope.txt`) et `make ci` complet.\
   Où : `CHANGELOG.md`, `.github/mutants-scope.txt`, branche · Livrable : constats traités, CI verte · Vérification : 0 constat bloquant/élevé, 100 % régions, 0 mutant survivant (79/79), G0 à G7 tenues · Spéc. : 06 §13 · Taille : S · Après : T-MA-20
-- [ ] T-MA-22 — **Fusion de la PR de code.**\
-  Où : GitHub · Livrable : PR fusionnée · Vérification : CI verte (matrice 3 OS + mutation du diff) · Spéc. : 06 §13 · Taille : S · Après : T-MA-21
+- [x] T-MA-22 — **Fusion de la PR de code.** *Fait le 2026-12-03 (#141, `b0fec29`, CI verte).* \
+  Où : GitHub · Livrable : PR #141 fusionnée · Vérification : CI verte (matrice 3 OS + mutation du diff) · Spéc. : 06 §13 · Taille : S · Après : T-MA-21
 
 Publication (si release dédiée ; sinon groupée avec `ML`).
 
-- [ ] T-MA-40 — **PR de version mineure (`1.9.0` ou groupée `1.8.0`).** Aligner `Cargo.toml`, `Cargo.lock`, `fuzz/Cargo.lock`, `plugin/.claude-plugin/plugin.json`, `CHANGELOG.md`, `README.md`, `tests/tools.lock.json`, `server.json`, `packaging/mcpb/manifest.json` ; vérifier `cargo xtask lock-descriptors --compare` (classe « ajout ») et le contrôle des variables du README.\
+- [x] T-MA-40 — **PR de version mineure (`1.9.0` ou groupée `1.8.0`).** *Fait le 2026-12-03 (branche `release/1.8.0`, groupée avec MF et ML).* Aligner `Cargo.toml`, `Cargo.lock`, `fuzz/Cargo.lock`, `plugin/.claude-plugin/plugin.json`, `CHANGELOG.md`, `README.md`, `tests/tools.lock.json`, `server.json`, `packaging/mcpb/manifest.json` ; vérifier `cargo xtask lock-descriptors --compare` (classe « ajout ») et le contrôle des variables du README.\
   Où : GitHub · Livrable : PR de version · Vérification : CI verte, `plugin_version_matches_the_crate` · Spéc. : 08 §7.3, CONTRIBUTING · Taille : S · Après : T-MA-22
 - [ ] T-MA-41 — **Publication.** Étiquette posée par le propriétaire, release GitHub, image OCI et registre MCP (approbations `release`).\
   Où : GitHub · Livrable : release complète · Vérification : `git ls-remote --tags origin`, `gh run list --workflow Release` · Spéc. : 08 §7.3, §7.4 · Taille : S · Après : T-MA-40
@@ -2342,10 +2342,10 @@ La PR de clôture (« close: Mx ») contient :
 | MJ (Judilibre) | livré : ADR-0035 et plan fusionnés le 2026-11-27 (PR #116), code fusionné le 2026-11-28 (PR #117), test en direct en production vert le même jour (T-MJ-23, lancé par le propriétaire), PR de version 1.6.0 ensuite, 1.6.0 publiée le même jour ; Q42 à Q45 = A le 2026-11-27 ; sondes en production faites le même jour par le propriétaire ; intitulés en clair (T-MJ-03, V-241) sondés le 2026-11-28, code fusionné le même jour (PR #119), en 1.6.1 ; mentions des CGU (V-242) confirmées le même jour par leur relecture ; un test chronométré préexistant instable (`scan_is_linear`), corrigé le 2026-11-29 par une garde relative (PT9) ; mesure d'apport (T-MJ-44, V-240) faite le 2026-11-29 : critère atteint, effet non démontré, deux défauts ouverts (V-243, V-244) ; leurs correctifs (T-MJ-46, ADR-0036) le même jour (PR #123), en 1.6.2, V-243 et V-244 levées | 25 / 26 (reste T-MJ-04) | 2 / 2 : V-241 et V-242 levées le 2026-11-28 | #117 | 2026-11-28 |
 | MK (skills de base) | en cours : ADR-0037 du 2026-12-01 ; Q46 et Q47 = 1 le même jour ; PR de documents (#127), PR 1 (#128 : skills, plugin, test de dérive, README) et PR 2 (#129 : serveur, verrou, prompts) fusionnées le 2026-12-01 ; essai réel du propriétaire le même jour (T-MK-20 à T-MK-22) ; PR de version 1.7.0 (T-MK-40) ouverte ; reste la publication (T-MK-41, étiquette posée par le propriétaire) | 20 / 21 | 2 / 2 : V-245 et V-246 levées le 2026-12-01 (V-247, non bloquante, levée aussi) | — | — |
 | MG (guide d'installation débutant) | à faire : Q64 = A, Q65 et Q66 = Oui le 2026-12-01 ; 1 PR purement documentaire (`docs/guide-installation.md` + 4 dérives doc), 0 code, 0 saut de version | 0 / 6 | 0 / 3 : V-276, V-277 et V-278 ouvertes (V-279 conditionnelle si Option B) | — | — |
-| MF (couverture JUFI) | à faire : Q48 = A et Q49 = Non décidées le 2026-12-01 ; ajout explicite de l'exclusion des juridictions financières (`JUFI`) dans `fr_coverage`, sans implémenter le fonds (1 PR, taille S) | 0 / 5 | — *(V-184 et V-248 à V-253 reportées / conditionnelles)* | — | — |
+| MF (couverture JUFI) | **livré** : Q48 = A et Q49 = Non décidées le 2026-12-01 ; mention explicite de l'exclusion des juridictions financières (`JUFI`) dans `FR-009` fusionnée le 2026-12-02 (#137, `675f15f`), groupée dans la version `1.8.0` | 5 / 5 | — *(V-184 et V-248 à V-253 reportées / conditionnelles)* | #137 | 2026-12-02 |
 | MP (autres installeurs : MSI, winget, Homebrew) | reporté le 2026-12-01 (Q51 = A ; Q52 et Q53 sans objet) ; réexamen si demande externe Windows/macOS et arbitrage Q5 (08 §12.2 point 7) | 0 / 0 | 0 / 0 *(V-254 à V-258 conditionnelles si réouverture)* | — | — |
-| ML (liens Service-Public et articles de loi) | en cours : ADR-0038 et AM-106 acceptés (#131, 2026-12-02) ; mesures locales DILA et prototype SemVer V-263 faits le 2026-12-02 (**B1 confirmée**, repli B2 écarté, plafonds figés, PR 1 `docs/ml-mesures-dila`) ; prêt pour la PR 2 de code, version mineure visée 1.8.0 | 6 / 14 | 4 / 4 : **V-259**, **V-260**, **V-261** et **V-263** levées le 2026-12-02 (V-262 et V-265 non bloquantes ; V-264 sans objet) | — | — |
-| MA (autorité des sources) | en cours : ADR-0039 et AM-107 acceptés (#131, 2026-12-02) ; Q61 à Q63 décidées (2026-12-01) ; `SourceAuthority`, neuf vues `fr_get_*`, notes harmonisées, quatre skills, `etat_du_droit`, verrou AM-63 (`59 603 / 61 400` o) livrés sur `feat/ma-autorite-des-sources` (regroupement PR 1 + PR 2) ; version mineure visée 1.8.0 (groupée avec ML) | 9 / 12 | 4 / 4 : **V-271**, **V-272**, **V-274** et **V-275** levées le 2026-12-03 sur fixtures/code/budgets (textes externes `NON VÉRIFIÉ VERBATIM` ; V-273 consignée, non bloquante) | — | — |
+| ML (liens Service-Public et articles de loi) | en cours (publication) : ADR-0038 et AM-106 acceptés (#131, 2026-12-02) ; mesures DILA (#138) et code B1 (#139, `a612d9a`) fusionnés le 2026-12-02 ; PR de version `1.8.0` (groupée avec MF et MA) préparée le 2026-12-03 ; reste la publication (T-ML-41, étiquette posée par le propriétaire) | 13 / 14 | 4 / 4 : **V-259**, **V-260**, **V-261** et **V-263** levées le 2026-12-02 (V-262 et V-265 non bloquantes ; V-264 sans objet) | #139 | 2026-12-02 |
+| MA (autorité des sources) | en cours (publication) : ADR-0039 et AM-107 acceptés (#131, 2026-12-02) ; Q61 à Q63 décidées (2026-12-01) ; code et skills fusionnés le 2026-12-03 (#141, `b0fec29`) ; PR de version `1.8.0` (groupée avec MF et ML) préparée le 2026-12-03 ; reste la publication (T-MA-41, étiquette posée par le propriétaire) | 11 / 12 | 4 / 4 : **V-271**, **V-272**, **V-274** et **V-275** levées le 2026-12-03 sur fixtures/code/budgets (textes externes `NON VÉRIFIÉ VERBATIM` ; V-273 consignée, non bloquante) | #141 | 2026-12-03 |
 | MT (calcul des délais) | à faire : ADR-0040 et AM-108 du 2026-12-01 ; Q58 à Q60 décidées le même jour ; en attente de la PR de documents (T-MT-01), de la levée de V-266 à V-269 puis des PR de code | 0 / 13 | 0 / 4 : V-266, V-267, V-268, V-269 ouvertes (V-270 non bloquante) | — | — |
 
 Statuts : `à faire`, `en cours`, `bloqué (prérequis)` avec le prérequis manquant, `terminé`. « Terminé » pour M0 et M1 vaut au sens du livré (plan 1) ; la colonne « Tâches cochées » y décompte les statuts des tâches (§2.0, §2.1) et les reliquats sont suivis par 00 §11.1. Les onze vérifications bloquantes de la recette v0.1.0 sont V-46, V-59, V-103, V-139, V-140, V-142, V-143, V-144, V-173 (si certificat), V-197 et V-204 (09 §2.18).
