@@ -195,7 +195,7 @@ mod tests {
     };
 
     use super::*;
-    use crate::testing::{closed_port, fixture, gzip, raw_server};
+    use crate::testing::{ClosedPort, fixture, gzip, raw_server};
 
     const AGENT: &str = "mcp-legifrance-tests/0";
     const SHORT: Duration = Duration::from_millis(200);
@@ -464,8 +464,8 @@ mod tests {
 
     #[tokio::test]
     async fn a_closed_port_is_a_connect_failure() {
-        let base = closed_port().await;
-        let reply = send_once(&test_client(), url(&base, "/records"), LONG, 100).await;
+        let closed = ClosedPort::new();
+        let reply = send_once(&test_client(), url(&closed.uri(), "/records"), LONG, 100).await;
         assert_eq!(reply, Err(network("connect")));
     }
 

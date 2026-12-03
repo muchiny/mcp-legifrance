@@ -223,7 +223,7 @@ mod tests {
         pace::DAILY_BUDGET,
         query::{GET_SELECT, SEARCH_SELECT},
         testing::{
-            MIDDAY, TestWall, closed_port, fixture, gzip, journal, raw_server, start_journal,
+            ClosedPort, MIDDAY, TestWall, fixture, gzip, journal, raw_server, start_journal,
         },
         time::ManualTimer,
     };
@@ -728,8 +728,8 @@ mod tests {
         };
         let quick = || BofipConfig::new(AGENT.to_owned(), Duration::from_millis(300), s(60));
 
-        // 1. Refus de connexion.
-        let refused = closed_port().await;
+        // 1. Refus de connexion (le garde reste vivant jusqu'à la fin du test).
+        let refused = ClosedPort::new();
         // 2. Délai dépassé.
         let slow = MockServer::start().await;
         Mock::given(method("GET"))
@@ -750,7 +750,7 @@ mod tests {
         let tls = plain.replacen("http://", "https://", 1);
 
         let rows = [
-            (refused, config(), network("connect")),
+            (refused.uri(), config(), network("connect")),
             (slow.uri(), quick(), DoctrineError::Timeout),
             (cut, config(), network("body")),
             (false_gzip.uri(), config(), network("body")),

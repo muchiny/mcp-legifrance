@@ -367,9 +367,17 @@ fn a_failure_is_a_timeout_first_then_one_of_three_labels() {
 
 #[tokio::test]
 async fn a_closed_port_is_a_connect_failure() {
-    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let base = format!("http://{}", listener.local_addr().unwrap());
-    drop(listener);
+    // Sous Linux et Windows, un TcpSocket lié sans listen garde le port exclusif et refuse toute
+    // connexion ; sous macOS (délai sur socket non écouté), le port privilégié 9 évite toute course.
+    #[cfg(not(target_os = "macos"))]
+    let (_guard, base) = {
+        let socket = tokio::net::TcpSocket::new_v4().unwrap();
+        socket.bind(std::net::SocketAddr::from(([127, 0, 0, 1], 0))).unwrap();
+        let base = format!("http://{}", socket.local_addr().unwrap());
+        (socket, base)
+    };
+    #[cfg(target_os = "macos")]
+    let base = "http://127.0.0.1:9".to_owned();
     let reply = local(&base, LONG, 1_000).fetch(Audience::Particuliers, None).await;
     assert_eq!(reply, Err(network("connect")));
 }
