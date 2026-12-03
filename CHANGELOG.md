@@ -15,6 +15,12 @@ Rubriques (`docs/plan/06-qualite.md` §13.3) : `Added`, `Changed`, `Deprecated`,
 
 ## [Unreleased]
 
+Rien depuis `1.8.0`.
+
+## [1.8.0] - 2026-12-03
+
+Jalons **MF** (couverture des juridictions financières `JUFI`, #137), **ML** (liens bidirectionnels entre fiches Service-Public et articles de loi, ADR-0038, #138 et #139) et **MA** (autorité des sources sur les neuf outils `fr_get_*`, notes harmonisées et quatre skills enrichies, ADR-0039, #141), ainsi que le remplacement de la dépendance retirée `pin-project-lite` (`0.2.17` → `0.2.19`, #140). `lock-descriptors --compare v1.7.0` relève 17 ajouts et 9 reformulations sans rupture, d'où une version mineure.
+
 ### Added
 
 - `fr_get_service_public` (jalon ML, ADR-0038) :
@@ -29,6 +35,7 @@ Rubriques (`docs/plan/06-qualite.md` §13.3) : `Added`, `Changed`, `Deprecated`,
 - Parseur de citations (`lf-domain`, jalon ML, ADR-0038) : `code_first` étendu de `art_item` à `art_list` pour lire les plages (`Code X : articles A à B`, singulier toléré) et listes derrière un titre de code, et table dédiée de 25 variantes d'intitulés de codes DILA avérées (dont les annexes CGI en chiffres arabes et « Code des procédures civiles de l'exécution »), sans modifier `CODES` ni affaiblir la non-régression du corpus.
 - Notes fixes harmonisées (jalon MA, ADR-0039) : `ConventionView::etat` reçoit `ETAT_GLOSSARY_SHORT` ; `guidance_note!` précise « and are not opposable to the administration » ; `doctrine_note!` ajoute « and it does not bind courts » et le rescrit individuel (art. L. 80 B LPF) ; `CASE_LAW_NOTE` ajoute l'absence de règle du précédent (art. 5 C. civ.) et la distinction Cour de cassation / juges du fond. Chaque constante reste sous sa réserve `*_CONSTANTS_RESERVE_CHARS`.
 - Quatre skills existantes (`verifier-une-regle-de-droit`, `doctrine-fiscale`, `lire-la-jurisprudence`, `droits-et-demarches`) et prompt `etat_du_droit` (`crates/lf-adapter-mcp/src/prompts.rs`) enrichis pour exploiter `authority` (préfixes L./LO./R*/R./D./A., ordonnances art. 38, L. 80 A/L. 80 B et actualités BOFiP, CRPA L. 312-2/L. 312-3 et non-opposabilité Service-Public, CNIL sanction vs droit souple, Bulletin/Recueil Lebon, consolidé Légifrance vs JO authentifié), sans créer de 7ᵉ skill (Q63) ni modifier les descriptions de routage (V-247) ; `droits-et-demarches` enrichie au jalon ML pour la recherche inverse, `complement` et `cited_articles`.
+- Dépendance `pin-project-lite` montée de `0.2.17` (retirée de crates.io) à `0.2.19` (#140).
 
 ### Tool surface
 
@@ -672,7 +679,8 @@ Verrou des descripteurs `tests/tools.lock.json` (format 1, version du serveur `0
 
 - Domaine seulement, visible par un client à partir de M4 : citation du Conseil constitutionnel sans « - objet » (P-035), plus de `eli_uri` (P-031, P-039), sentinelle de date omise (P-030).
 
-[Unreleased]: https://github.com/muchiny/mcp-legifrance/compare/v1.7.0...HEAD
+[Unreleased]: https://github.com/muchiny/mcp-legifrance/compare/v1.8.0...HEAD
+[1.8.0]: https://github.com/muchiny/mcp-legifrance/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/muchiny/mcp-legifrance/compare/v1.6.2...v1.7.0
 [1.6.2]: https://github.com/muchiny/mcp-legifrance/compare/v1.6.1...v1.6.2
 [1.6.1]: https://github.com/muchiny/mcp-legifrance/compare/v1.6.0...v1.6.1
