@@ -4,29 +4,45 @@
 //! `Capture` et `capture_at` : le journal `tracing` capté en mémoire.
 
 use std::io;
-use std::net::{SocketAddr, TcpListener};
+use std::net::SocketAddr;
 use std::sync::{Arc, Mutex};
 
+#[cfg(not(target_os = "macos"))]
+use tokio::net::TcpSocket;
 use tracing_subscriber::fmt::MakeWriter;
 
 /// Adresse de boucle locale où personne n'écoute : toute connexion y est refusée
-/// (`ECONNREFUSED`) sur Linux, macOS et Windows.
+/// (`ECONNREFUSED`) sur Linux, macOS et Windows, sans course de réattribution de port éphémère.
 ///
-/// Le port est obtenu en liant `127.0.0.1:0` puis en fermant le socket. Réserver le port en le
-/// gardant lié sans `listen` supprimerait la course avec un autre processus, mais macOS n'y
-/// répond pas par un refus : la connexion attend alors son délai (CI macos-15, plan 2d). Reste une
-/// course théorique, un autre processus devant lier exactement ce port entre la fermeture et la
-/// connexion, et les noyaux évitent de réattribuer aussitôt un port éphémère.
+/// - Sous Linux et Windows : un `TcpSocket` est lié à `127.0.0.1:0` sans `listen` et gardé ouvert
+///   pendant tout le test. Le noyau refuse toute connexion (`ECONNREFUSED`) et interdit à tout
+///   autre processus de prendre ce port (`AddrInUse`), ce qui évite la course avérée sur
+///   `ubuntu-24.04` (PR #142) tout en restant dans la plage locale WSL2 en réseau miroir.
+/// - Sous macOS : un socket lié sans `listen` ne répond pas par un refus (délai d'attente, CI
+///   macos-15, plan 2d) ; le port privilégié `127.0.0.1:9` (`< 1024`, hors plage éphémère, même
+///   port que `HTTP_PROXY` en CI) refuse la connexion sans course possible avec `bind("127.0.0.1:0")`.
+///
+/// À garder en vie pendant tout l'appel testé : sa fermeture libérerait le port réservé.
 pub(crate) struct ClosedPort {
+    #[cfg(not(target_os = "macos"))]
+    _socket: TcpSocket,
     addr: SocketAddr,
 }
 
 impl ClosedPort {
-    /// Relève un port libre de la boucle locale puis le libère.
+    /// Réserve un port fermé de la boucle locale (ou `127.0.0.1:9` sous macOS).
+    #[cfg(not(target_os = "macos"))]
     pub(crate) fn new() -> Self {
-        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-        let addr = listener.local_addr().unwrap();
-        Self { addr }
+        let socket = TcpSocket::new_v4().unwrap();
+        socket.bind(SocketAddr::from(([127, 0, 0, 1], 0))).unwrap();
+        let addr = socket.local_addr().unwrap();
+        Self { _socket: socket, addr }
+    }
+
+    /// Adresse locale fermée hors plage éphémère sous macOS (`127.0.0.1:9`).
+    #[cfg(target_os = "macos")]
+    pub(crate) fn new() -> Self {
+        Self { addr: SocketAddr::from(([127, 0, 0, 1], 9)) }
     }
 
     /// Adresse du port fermé.
@@ -86,6 +102,8 @@ pub(crate) fn capture_at(level: tracing::Level) -> (Capture, tracing::subscriber
 mod tests {
     use std::io::ErrorKind;
 
+    #[cfg(not(target_os = "macos"))]
+    use tokio::net::TcpListener;
     use tokio::net::TcpStream;
 
     use super::ClosedPort;
@@ -95,6 +113,21 @@ mod tests {
         let closed = ClosedPort::new();
         let error = TcpStream::connect(closed.addr()).await.unwrap_err();
         assert_eq!(error.kind(), ErrorKind::ConnectionRefused);
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    #[tokio::test]
+    async fn closed_port_cannot_be_taken_by_another_listener() {
+        let closed = ClosedPort::new();
+        let error = TcpListener::bind(closed.addr()).await.unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::AddrInUse);
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn closed_port_is_outside_ephemeral_range() {
+        let closed = ClosedPort::new();
+        assert!(closed.addr().port() < 1024);
     }
 
     #[test]

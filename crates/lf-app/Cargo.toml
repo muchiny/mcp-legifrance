@@ -47,8 +47,8 @@ lf-application = { workspace = true, features = ["test-support"] }
 wiremock.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true
-# pas d'assert_cmd : env!("CARGO_BIN_EXE_mcp-legifrance") suffit
-tokio = { workspace = true, features = ["process", "io-util", "time", "test-util"] }
+# pas d'assert_cmd : env!("CARGO_BIN_EXE_mcp-legifrance") suffit ; net : TcpSocket (port fermé sans course)
+tokio = { workspace = true, features = ["net", "process", "io-util", "time", "test-util"] }
 
 [lints]
 workspace = true

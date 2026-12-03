@@ -86,10 +86,37 @@ pub(crate) async fn raw_server(response: &[u8]) -> String {
     format!("http://{address}")
 }
 
-/// Base `http://127.0.0.1:<port>` d'un port où personne n'écoute.
-pub(crate) async fn closed_port() -> String {
-    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    format!("http://{}", listener.local_addr().unwrap())
+/// Port local fermé réservé pendant la durée du test (sans course de port éphémère).
+///
+/// Sous Linux et Windows, un `TcpSocket` lié sans `listen` refuse les connexions et garde le port
+/// exclusif ; sous macOS, où un socket lié sans `listen` attend son délai, le port privilégié 9
+/// (`< 1024`, hors plage éphémère) évite toute collision.
+pub(crate) struct ClosedPort {
+    #[cfg(not(target_os = "macos"))]
+    _socket: tokio::net::TcpSocket,
+    uri: String,
+}
+
+impl ClosedPort {
+    /// Réserve une base `http://127.0.0.1:<port>` qui refuse la connexion jusqu'à sa libération.
+    #[cfg(not(target_os = "macos"))]
+    pub(crate) fn new() -> Self {
+        let socket = tokio::net::TcpSocket::new_v4().unwrap();
+        socket.bind(std::net::SocketAddr::from(([127, 0, 0, 1], 0))).unwrap();
+        let uri = format!("http://{}", socket.local_addr().unwrap());
+        Self { _socket: socket, uri }
+    }
+
+    /// Base locale fermée hors plage éphémère sous macOS (`http://127.0.0.1:9`).
+    #[cfg(target_os = "macos")]
+    pub(crate) fn new() -> Self {
+        Self { uri: "http://127.0.0.1:9".to_owned() }
+    }
+
+    /// Base `http://127.0.0.1:<port>` sans barre finale.
+    pub(crate) fn uri(&self) -> String {
+        self.uri.clone()
+    }
 }
 
 thread_local! {

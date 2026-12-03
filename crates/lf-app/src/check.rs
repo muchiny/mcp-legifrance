@@ -588,11 +588,17 @@ mod tests {
 
     #[tokio::test]
     async fn check_config_online_reports_a_network_error() {
-        // Un port qui vient d'être libéré refuse la connexion ; le délai d'un appel est de 1 s.
-        let port = {
-            let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-            listener.local_addr().unwrap().port()
+        // Port réservé sans `listen` sous Linux/Windows (aucune course de réattribution) ; port
+        // privilégié 9 sous macOS (où un socket non écouté attend son délai).
+        #[cfg(not(target_os = "macos"))]
+        let (_guard, port) = {
+            let socket = tokio::net::TcpSocket::new_v4().unwrap();
+            socket.bind(std::net::SocketAddr::from(([127, 0, 0, 1], 0))).unwrap();
+            let port = socket.local_addr().unwrap().port();
+            (socket, port)
         };
+        #[cfg(target_os = "macos")]
+        let port: u16 = 9;
         let oauth = format!("http://127.0.0.1:{port}/api/oauth/token");
         let loaded = loaded(&[
             ("LF_PISTE_CLIENT_ID", ID),
