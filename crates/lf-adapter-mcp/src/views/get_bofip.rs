@@ -19,10 +19,12 @@
 use lf_application::output::get_bofip::{
     BofipChoice, BofipPublication, GetBofipOutput, PublicationRef,
 };
+use lf_domain::authority;
 use schemars::JsonSchema;
 use serde::Serialize;
 
 use super::{
+    authority::BofipAuthorityView,
     fit::fit_under_cap,
     reading::ReadingView,
     search_bofip::{BOFIP_ATTRIBUTION, BofipKindView, doctrine_note},
@@ -73,6 +75,9 @@ struct PublicationView {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(with = "String")]
     valid_from: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "BofipAuthorityView")]
+    authority: Option<BofipAuthorityView>,
     citation: String,
     // Omis quand le permalien du jeu ne suit pas la grammaire stricte.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -126,6 +131,7 @@ impl From<BofipPublication> for PublicationView {
             serie: doc.serie.map(|serie| serie.as_str().to_owned()),
             division: doc.division,
             valid_from: doc.valid_from.map(|date| date.to_string()),
+            authority: authority::for_bofip(doc.kind).and_then(BofipAuthorityView::from_source),
             source_url: doc.source_url.map(|url| url.as_str().to_owned()),
             reading: reading.into(),
             cited_articles: cited.articles,
@@ -282,6 +288,7 @@ mod tests {
                 "serie": "ENR",
                 "division": "DMTG",
                 "valid_from": "2023-05-24",
+                "authority": "tax_doctrine",
                 "citation": "BOFiP, BOI-ENR-DMTG-10-50-20, 24 mai 2023",
                 "source_url": URL,
                 "summary": "Les réductions de droits prévues à l'article 790 du CGI",
@@ -514,6 +521,7 @@ mod tests {
             names,
             [
                 "attribution",
+                "authority",
                 "citation",
                 "cited_articles",
                 "cited_articles_truncated",
@@ -538,6 +546,7 @@ mod tests {
             ]
         );
         assert_eq!(schema["properties"]["kind"]["enum"], json!(["doctrine", "news"]));
+        assert_eq!(schema["properties"]["authority"]["enum"], json!(["tax_doctrine"]));
         assert_eq!(
             schema["properties"]["publications"]["items"]["required"],
             json!(["publication_id", "title"])

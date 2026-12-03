@@ -201,6 +201,7 @@ mod tests {
             assert_eq!(structured["etat"], "VIGUEUR");
             assert_eq!(structured["date"], "2026-01-08");
             assert_eq!(structured["date_publication"], "2026-01-14");
+            assert_eq!(structured["authority"], "regulator_decision");
             assert_eq!(
                 structured["citation"],
                 "CNIL, délibération n° SAN-2026-002 du 8 janvier 2026"
@@ -213,8 +214,8 @@ mod tests {
             assert_eq!(structured["text_length"], 593);
             assert!(structured.get("summary").is_none());
             assert!(structured.get("next_offset").is_none());
-            // 1 099 caractères de JSON compact (05 §6.5).
-            assert_eq!(serde_json::to_string(&structured).unwrap().chars().count(), 1_099);
+            // 1 132 caractères de JSON compact (05 §6.5).
+            assert_eq!(serde_json::to_string(&structured).unwrap().chars().count(), 1_132);
             // Le bloc texte est le même JSON (compatibilité des clients sans structuredContent).
             let text = result.content[0].as_text().unwrap().text.clone();
             assert_eq!(serde_json::from_str::<Value>(&text).unwrap(), structured);

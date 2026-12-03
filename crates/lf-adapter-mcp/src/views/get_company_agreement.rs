@@ -13,7 +13,10 @@ use lf_domain::{
 use schemars::JsonSchema;
 use serde::Serialize;
 
-use super::common::{date_unless_sentinel, title_unless_in_citation};
+use super::{
+    authority::CompanyAgreementAuthorityView,
+    common::{date_unless_sentinel, title_unless_in_citation},
+};
 
 // Les noms de champs sont ceux de la référence (parité, 05 §5.7).
 #[derive(Debug, Serialize, JsonSchema)]
@@ -44,6 +47,9 @@ pub(crate) struct CompanyAgreementView {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) date_depot: Option<String>,
     pub(crate) attachment_note: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "CompanyAgreementAuthorityView")]
+    pub(crate) authority: Option<CompanyAgreementAuthorityView>,
     pub(crate) citation: String,
     pub(crate) source_url: String,
 }
@@ -88,6 +94,7 @@ impl From<GetCompanyAgreementOutput> for CompanyAgreementView {
             date_effet: date_unless_sentinel(*date_effet),
             date_depot: date_unless_sentinel(*date_depot),
             attachment_note: ATTACHMENT_NOTE.to_owned(),
+            authority: Some(CompanyAgreementAuthorityView::CompanyAgreement),
             citation: contract.citation.as_str().to_owned(),
             source_url: contract.source_url.to_string(),
         }
@@ -162,13 +169,14 @@ mod tests {
             "date_effet": "2025-12-20",
             "date_depot": "2026-02-27",
             "attachment_note": "Full text is only distributed by Legifrance as a .docx attachment; consult source_url for the human-readable page. This tool returns metadata only.",
+            "authority": "company_agreement",
             "citation": "Accord d'entreprise relatif au télétravail (CORSAIR (Télétravail))",
             "source_url": "https://www.legifrance.gouv.fr/acco/id/ACCOTEXT000053643828"
         });
         let actual = view(corsair());
         assert_eq!(actual, expected);
-        // 664 caractères de JSON compact (05 §5.7).
-        assert_eq!(serde_json::to_string(&actual).unwrap().chars().count(), 664);
+        // 696 caractères de JSON compact (05 §5.7).
+        assert_eq!(serde_json::to_string(&actual).unwrap().chars().count(), 696);
     }
 
     #[test]
@@ -199,7 +207,7 @@ mod tests {
         // Seuls les champs toujours présents restent, dans l'ordre de la référence.
         assert_eq!(
             keys.iter().copied().collect::<std::collections::BTreeSet<_>>(),
-            ["agreement_id", "attachment_note", "citation", "source_url"].into()
+            ["agreement_id", "attachment_note", "authority", "citation", "source_url"].into()
         );
         // Sans titre ni raison sociale, la citation est le repli sur l'identifiant.
         assert_eq!(actual["citation"], "Légifrance ACCOTEXT000053643828");
@@ -255,6 +263,7 @@ mod tests {
             schema["required"],
             json!(["agreement_id", "attachment_note", "citation", "source_url"])
         );
+        assert_eq!(schema["properties"]["authority"]["enum"], json!(["company_agreement"]));
         assert!(schema.get("$schema").is_none());
     }
 

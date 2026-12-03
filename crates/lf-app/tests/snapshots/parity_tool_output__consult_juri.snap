@@ -3,6 +3,7 @@ source: crates/lf-app/tests/parity_tool_output.rs
 expression: consult_juri
 ---
 {
+  "authority": "supreme_court",
   "citation": "Cour de cassation, civile, Chambre civile 1, 4 juin 2025, 24-13.470, Publié au bulletin",
   "date": "2025-06-04",
   "decision_id": "JURITEXT000051743650",

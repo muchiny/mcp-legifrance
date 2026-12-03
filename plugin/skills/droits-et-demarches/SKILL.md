@@ -5,7 +5,7 @@ description: Aider à trouver ses droits et démarches en France avec les fiches
 
 # Droits et démarches : de la fiche Service-Public aux textes
 
-Les fiches de Service-Public (DILA) expliquent en langage courant les droits et les démarches : quoi faire, auprès de qui, avec quelles pièces. Ce sont des guides, pas la loi. Cette méthode part de la fiche, puis lit les textes qu'elle cite pour tout point précis. La fiche est un guide, le texte cité prime.
+Les fiches de Service-Public (DILA) expliquent en langage courant les droits et les démarches : quoi faire, auprès de qui, avec quelles pièces. Ce sont des guides informatifs (`authority` vaut `public_guidance`), jamais la loi, et elles ne sont pas opposables à l'administration. Cette méthode part de la fiche, puis lit les textes qu'elle cite pour tout point précis. La fiche est un guide, le texte cité prime.
 
 ## Méthode
 
@@ -27,7 +27,7 @@ Les fiches de Service-Public (DILA) expliquent en langage courant les droits et 
    - Convention collective (KALITEXT) : `fr_get_convention`, puis `fr_get_text` sur les articles.
    - Décision : `fr_get_decision`.
    - Référence sans identifiant : `fr_resolve` avec la référence écrite en toutes lettres.
-   - Comparer la fiche et le texte. S'ils divergent, suivre le texte et le dire.
+   - Comparer la fiche (`authority: "public_guidance"`) et le texte sous-jacent (dont l'`authority` précise le rang : `legislation`, `regulation`, `ordinance`, `collective_agreement`… ; omis sur un article sans préfixe ou une nature ambiguë). S'ils divergent, suivre le texte et le dire.
 4. Pour un salarié, regarder si une convention collective précise ou modifie la règle, dans un sens plus favorable ou dans les limites que la loi permet : `fr_search` avec `fond: "KALI"` sur quelques mots de la branche, ou `fr_resolve` avec la citation « IDCC » suivie du numéro. Ne pas activer `in_force_only` : un texte DENONCE peut encore s'appliquer. Lire `etat` et signaler un texte DENONCE. Puis `fr_get_convention` avec `convention_id`. Un accord d'entreprise peut primer sur la branche dans certains domaines : le signaler. Un accord d'entreprise (`fond: "ACCO"`, `fr_get_company_agreement`) ne rend que des métadonnées : renvoyer l'utilisateur à `source_url`.
 5. Si aucune fiche ne convient, chercher le texte avec `fr_search_all` (`query`), puis `fr_search` sur le fond utile. Si rien n'est trouvé, le dire sans inventer le contenu d'une fiche.
 
@@ -35,7 +35,7 @@ Les fiches de Service-Public (DILA) expliquent en langage courant les droits et 
 
 - D'abord la marche à suivre d'après la fiche : étapes, interlocuteur, pièces, avec le titre, l'identifiant, `updated` et `source_url` de la fiche.
 - Ensuite, séparément, les conditions et délais lus dans les textes : `citation`, version lue, `source_url`.
-- Dire que la fiche est un guide et que le texte cité prime.
+- Dire que la fiche est un guide informatif non opposable à l'administration et que le texte cité prime. Si l'utilisateur demande s'il peut opposer une information administrative à l'administration, rappeler la distinction avec les instructions et circulaires publiées sur les supports officiels désignés par le code des relations entre le public et l'administration (articles L. 312-2 et L. 312-3 du CRPA et leur décret d'application) et lire ces articles avec `fr_resolve` puis `fr_get_text` (`detail: "full"`) avant de conclure.
 - Dire que le serveur ne décide pas si la règle s'applique à la situation de la personne : éligibilité et calcul restent à confirmer auprès de l'organisme compétent.
 - Reprendre `attribution` de la fiche et la date de consultation.
 

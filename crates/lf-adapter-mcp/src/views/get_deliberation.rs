@@ -14,6 +14,7 @@ use schemars::JsonSchema;
 use serde::Serialize;
 
 use super::{
+    authority::DeliberationAuthorityView,
     common::{date_unless_sentinel, etat_code, title_unless_in_citation},
     fit::fit_under_cap,
     reading::ReadingView,
@@ -49,6 +50,9 @@ pub(crate) struct DeliberationView {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(with = "String", description = "Omitted when citation already contains it.")]
     pub(crate) title: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "DeliberationAuthorityView")]
+    pub(crate) authority: Option<DeliberationAuthorityView>,
     pub(crate) citation: String,
     pub(crate) source_url: String,
     #[serde(flatten)]
@@ -97,6 +101,7 @@ impl From<GetDeliberationOutput> for DeliberationView {
             etat: etat_code(deliberation.etat.as_ref()),
             date: date_unless_sentinel(deliberation.date_texte),
             date_publication: date_unless_sentinel(deliberation.date_publication),
+            authority: Some(DeliberationAuthorityView::RegulatorDecision),
             citation: citation.to_owned(),
             source_url: contract.source_url.to_string(),
             reading: ReadingView::from(reading),
@@ -211,15 +216,16 @@ mod tests {
             "date": "2026-01-08",
             "date_publication": "2026-01-14",
             "title": TITLE_LONG,
+            "authority": "regulator_decision",
             "citation": CITATION,
             "source_url": "https://www.legifrance.gouv.fr/cnil/id/CNILTEXT000053352643",
             "text": PARAGRAPHS.join("\n\n"),
             "text_length": 593
         });
         assert_eq!(actual, expected);
-        // 1 099 caractères de JSON compact (05 §5.5, §6.5) ; l'ordre des clés est celui du tableau.
+        // 1 132 caractères de JSON compact (05 §5.5, §6.5) ; l'ordre des clés est celui du tableau.
         let written = serde_json::to_string(&DeliberationView::from(output(free(), whole(&text))));
-        assert_eq!(written.unwrap().chars().count(), 1_099);
+        assert_eq!(written.unwrap().chars().count(), 1_132);
     }
 
     #[test]
@@ -237,6 +243,7 @@ mod tests {
             "date",
             "date_publication",
             "title",
+            "authority",
             "citation",
             "source_url",
             "text",
@@ -404,7 +411,7 @@ mod tests {
             actual.as_object().unwrap().keys().map(String::as_str).collect();
         assert_eq!(
             keys,
-            ["citation", "deliberation_id", "source_url", "text_length"].into(),
+            ["authority", "citation", "deliberation_id", "source_url", "text_length"].into(),
             "{actual}"
         );
         // Sans numéro, titre ni date, la citation est le repli sur l'identifiant.
@@ -534,6 +541,7 @@ mod tests {
             "date",
             "date_publication",
             "title",
+            "authority",
             "summary",
             "summary_source",
             "text",
@@ -543,6 +551,7 @@ mod tests {
         ] {
             assert!(properties.contains_key(name), "{name}");
         }
+        assert_eq!(properties["authority"]["enum"], json!(["regulator_decision"]));
         // Les champs de sortie sont décrits par leur nom : pas de `null` dans le schéma.
         let written = serde_json::to_string(&schema).unwrap();
         assert!(written.is_ascii());

@@ -7,6 +7,13 @@ expression: schema
     "attribution": {
       "type": "string"
     },
+    "authority": {
+      "enum": [
+        "lower_court",
+        "supreme_court"
+      ],
+      "type": "string"
+    },
     "case_law_note": {
       "description": "Terms of reuse of these decisions.",
       "type": "string"

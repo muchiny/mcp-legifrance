@@ -156,6 +156,7 @@ mod tests {
                 "container_title": "Convention collective nationale de l'édition",
                 "etat": "VIGUEUR_ETEN",
                 "bulletin": "BO n°2024-20",
+                "authority": "collective_agreement",
                 "citation": "Annexe IX - Stipulations spécifiques",
                 "source_url": format!("https://www.legifrance.gouv.fr/conv_coll/id/{ID}"),
                 "toc": [

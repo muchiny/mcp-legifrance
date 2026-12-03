@@ -34,6 +34,7 @@ mod versions;
 
 pub use act::{Act, Convention, TextBody};
 pub use agreement::{ATTACHMENT_NOTE, CompanyAgreement};
+pub(crate) use article::fold_label;
 pub use article::{ArticleText, ParentNature, ParentText};
 pub use codes::CodeListing;
 pub use decision::Decision;

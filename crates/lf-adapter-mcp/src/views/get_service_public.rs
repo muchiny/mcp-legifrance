@@ -21,6 +21,7 @@ use schemars::JsonSchema;
 use serde::Serialize;
 
 use super::{
+    authority::GuidanceAuthorityView,
     fit::fit_under_cap,
     reading::ReadingView,
     search_service_public::{
@@ -64,6 +65,9 @@ pub(crate) struct GuidanceView {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(with = "String")]
     updated: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "GuidanceAuthorityView")]
+    authority: Option<GuidanceAuthorityView>,
     citation: String,
     source_url: String,
     // Fiche : textes de Légifrance cités, omis s'il n'y en a aucun.
@@ -194,6 +198,7 @@ impl From<GetServicePublicOutput> for GuidanceView {
             theme: doc.theme,
             path: doc.path,
             updated: doc.updated.map(|date| date.to_string()),
+            authority: Some(GuidanceAuthorityView::PublicGuidance),
             citation,
             source_url: doc.source_url.as_str().to_owned(),
             legal_references,
@@ -371,6 +376,7 @@ mod tests {
                 "theme": "Argent",
                 "path": ["Justice", "Saisies et recouvrements"],
                 "updated": "2026-04-01",
+                "authority": "public_guidance",
                 "citation": "Service-Public.gouv.fr, Solde bancaire insaisissable (SBI) (F1437), mise à jour du 1er avril 2026",
                 "source_url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F1437",
                 "legal_references": [
@@ -411,6 +417,7 @@ mod tests {
                 "audience": "entreprendre",
                 "kind": "folder",
                 "title": "Rémunération",
+                "authority": "public_guidance",
                 "citation": "Entreprendre.Service-Public.gouv.fr, Rémunération (N31901)",
                 "source_url": "https://entreprendre.service-public.gouv.fr/vosdroits/N31901",
                 "entries": [
@@ -513,6 +520,21 @@ mod tests {
             serde_json::to_string(&entry).unwrap(),
             r#"{"id":"F1437","kind":"sheet","title":"Compte","group":"Banque"}"#
         );
+        // Parité exacte des métadonnées racine (dont `authority`) avec `metadata_cost`.
+        let bare_folder = GuidanceDoc { content: GuidanceContent::Folder(Vec::new()), ..folder() };
+        let rendered = GuidanceView::from(GetServicePublicOutput {
+            doc: bare_folder.clone(),
+            reading: None,
+            cited: CitedArticles::default(),
+            file: ArchiveFile { audience: Audience::Entreprendre, last_modified: None },
+        });
+        let raw = serde_json::to_string(&rendered).unwrap();
+        let expected_prefix = format!(
+            r#"{{"id":"N31901","audience":"entreprendre","kind":"folder","title":"Rémunération","authority":"public_guidance","citation":"{}","source_url":"{}","entries":[]"#,
+            bare_folder.citation(),
+            bare_folder.source_url.as_str()
+        );
+        assert!(raw.starts_with(&expected_prefix), "{raw}");
     }
 
     /// Les mentions de la lecture tiennent dans la réserve que l'application leur garde.
@@ -529,7 +551,7 @@ mod tests {
             r#","attribution":{},"source_file":{},"guidance_note":{}"#,
             value["attribution"], value["source_file"], value["guidance_note"]
         );
-        assert_eq!(mentions.chars().count(), 759);
+        assert_eq!(mentions.chars().count(), 803);
         assert!(mentions.chars().count() <= GUIDANCE_CONSTANTS_RESERVE_CHARS);
         assert_eq!(
             serde_json::to_string(READ_GUIDANCE_NOTE).unwrap(),
@@ -541,6 +563,7 @@ mod tests {
     fn the_note_of_the_reading_sends_to_the_legal_references() {
         let common = SEARCH_GUIDANCE_NOTE.split(" The search").next().unwrap();
         assert!(READ_GUIDANCE_NOTE.starts_with(common));
+        assert!(READ_GUIDANCE_NOTE.contains("not opposable to the administration"));
         assert!(READ_GUIDANCE_NOTE.contains("legal_references"));
         assert!(READ_GUIDANCE_NOTE.contains("cited_articles"));
         assert!(READ_GUIDANCE_NOTE.contains("fr_verify_citations"));
@@ -602,6 +625,7 @@ mod tests {
         assert_eq!(entry["required"], json!(["id", "kind", "title"]));
         let file = &schema["properties"]["source_file"];
         assert_eq!(file["required"], json!(["url", "name", "entry"]));
+        assert_eq!(schema["properties"]["authority"]["enum"], json!(["public_guidance"]));
         assert!(schema["properties"].get("text_length").is_some());
         assert!(schema.get("$schema").is_none());
     }

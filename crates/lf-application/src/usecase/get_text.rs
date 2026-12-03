@@ -31,8 +31,8 @@ use crate::{
 const TOOL: ToolName = ToolName::FR_GET_TEXT;
 
 /// Champs de la réponse hors lecture : `article_id`, `num`, `etat`, `code_title`, `parent_id`,
-/// `path`, `date_debut`, `date_fin`, `nota`, `eli`, `citation`, `source_url`.
-const ARTICLE_FIELDS: usize = 12;
+/// `path`, `date_debut`, `date_fin`, `nota`, `eli`, `authority`, `citation`, `source_url`.
+const ARTICLE_FIELDS: usize = 13;
 
 /// Champs de la lecture : `summary`, `summary_source`, `summary_truncated`, `text`, `text_length`,
 /// `next_offset`, `passages` et `note`.
@@ -656,8 +656,8 @@ mod tests {
         let per_field = ResponseBudget::ESTIMATE_PER_FIELD;
         for passages in [0_usize, 2, 5] {
             let room = room_for_reading(&heavy, None, &reading_of(Some(passages)));
-            // Champs : 12 de l'article, 1 niveau de plan, 8 de la lecture, 4 par passage.
-            let fields = 12 + 1 + 8 + 4 * passages;
+            // Champs : 13 de l'article, 1 niveau de plan, 8 de la lecture, 4 par passage.
+            let fields = 13 + 1 + 8 + 4 * passages;
             assert_eq!(room, target - estimate_chars(fields, metadata_chars), "{passages}");
             // Sans `summary_truncated` ni les scores : 1 champ de lecture et 1 par passage de moins.
             let ignoring_them = target - estimate_chars(fields - 1 - passages, metadata_chars);
@@ -665,7 +665,7 @@ mod tests {
         }
         // Sans passages (lecture en résumé ou en fenêtre), seul `summary_truncated` pèse en plus.
         let none = room_for_reading(&heavy, None, &reading_of(None));
-        assert_eq!(none, target - estimate_chars(12 + 1 + 8, metadata_chars));
+        assert_eq!(none, target - estimate_chars(13 + 1 + 8, metadata_chars));
     }
 
     /// Une fenêtre qui remplit pile la place restante est gardée telle quelle. La relire avec

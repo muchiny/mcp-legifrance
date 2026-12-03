@@ -7,11 +7,15 @@
 //! `//` : un doc comment partirait dans l'`outputSchema`, dont la taille compte (05 §3.4).
 
 use lf_application::output::get_act::GetActOutput;
-use lf_domain::contract::{Citable, Eli, Nor};
+use lf_domain::{
+    authority,
+    contract::{Citable, Eli, Nor},
+};
 use schemars::JsonSchema;
 use serde::Serialize;
 
 use super::{
+    authority::ActAuthorityView,
     common::{date_unless_sentinel, etat_code, title_unless_in_citation},
     fit::fit_under_cap,
     toc::TocView,
@@ -52,6 +56,9 @@ pub(crate) struct ActView {
     // ELI natif, jamais fabriqué.
     #[serde(skip_serializing_if = "Option::is_none")]
     eli: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "ActAuthorityView")]
+    authority: Option<ActAuthorityView>,
     citation: String,
     source_url: String,
     #[serde(flatten)]
@@ -80,6 +87,7 @@ impl From<GetActOutput> for ActView {
             date_fin_version: date_unless_sentinel(body.date_fin_version),
             date: date.to_string(),
             eli: contract.eli.as_ref().map(Eli::as_str).map(str::to_owned),
+            authority: authority::for_act(&act).and_then(ActAuthorityView::from_source),
             citation: citation.to_owned(),
             source_url: contract.source_url.to_string(),
             toc: TocView::new(&toc, toc_total, next_toc_offset, body.etat.as_ref()),
@@ -201,6 +209,7 @@ mod tests {
                 "aliases": ["loi Lemaire", "loi numérique", "loi Lemaire [2016]"],
                 "date_debut_version": "2023-09-08",
                 "date": "2026-10-15",
+                "authority": "legislation",
                 "citation": CITATION,
                 "source_url": "https://www.legifrance.gouv.fr/loda/id/LEGITEXT000033205014",
                 "toc": [
@@ -291,10 +300,23 @@ mod tests {
         let mut output = example_output();
         output.act.body.nature = Some("CODE".to_owned());
 
+        let view = view_json(output);
         assert_eq!(
-            view_json(output)["source_url"],
+            view["source_url"],
             "https://www.legifrance.gouv.fr/codes/texte_lc/LEGITEXT000033205014"
         );
+        assert!(view.get("authority").is_none());
+    }
+
+    #[test]
+    fn authority_distinguishes_ordinance_and_regulation() {
+        let mut ord = example_output();
+        ord.act.body.nature = Some("ORDONNANCE".to_owned());
+        assert_eq!(view_json(ord)["authority"], "ordinance");
+
+        let mut decree = example_output();
+        decree.act.body.nature = Some("DECRET".to_owned());
+        assert_eq!(view_json(decree)["authority"], "regulation");
     }
 
     #[test]
@@ -352,12 +374,18 @@ mod tests {
                 "{required}"
             );
         }
-        for optional in ["title", "etat", "next_toc_offset", "note", "aliases", "eli"] {
+        for optional in ["title", "etat", "next_toc_offset", "note", "aliases", "eli", "authority"]
+        {
             assert!(
                 !schema["required"].as_array().unwrap().contains(&json!(optional)),
                 "{optional}"
             );
         }
+        assert_eq!(
+            schema["properties"]["authority"]["enum"],
+            json!(["legislation", "ordinance", "regulation"])
+        );
+        assert!(!schema.to_string().contains("null"));
     }
 
     #[test]

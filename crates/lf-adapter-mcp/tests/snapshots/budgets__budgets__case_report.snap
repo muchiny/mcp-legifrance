@@ -110,7 +110,7 @@ expression: report
   {
     "case": "act_500_toc_entries_with_escape_rich_titles",
     "kept": {
-      "toc_entries": 77,
+      "toc_entries": 76,
       "toc_total": 500
     },
     "outcome": "rendered",
@@ -268,7 +268,7 @@ expression: report
   {
     "case": "bofip_get_choice_of_10_publications_with_1000_char_titles",
     "kept": {
-      "chars": 12589,
+      "chars": 12687,
       "publications": 10
     },
     "outcome": "rendered",
@@ -324,7 +324,7 @@ expression: report
     "case": "service_public_get_40000_char_window_with_50_references_complements_and_50_cited_articles",
     "kept": {
       "cited_articles": 50,
-      "complements_dropped": 39,
+      "complements_dropped": 40,
       "references": 50,
       "window": {
         "text_length": 58498,
@@ -348,7 +348,7 @@ expression: report
   {
     "case": "service_public_get_folder_with_100_entries",
     "kept": {
-      "chars": 12751,
+      "chars": 12825,
       "entries": 100
     },
     "outcome": "rendered",
@@ -398,7 +398,7 @@ expression: report
     "case": "judilibre_get_with_150_long_visas_and_100_long_related",
     "kept": {
       "related": 0,
-      "visa": 105
+      "visa": 104
     },
     "outcome": "rendered",
     "tool": "fr_get_judilibre",

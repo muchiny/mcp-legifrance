@@ -29,7 +29,7 @@ use super::fit::fit_under_cap;
 /// pour que les deux notes le reprennent mot pour mot (`concat!` n'accepte que des littéraux).
 macro_rules! guidance_note {
     () => {
-        "Service-Public sheets are administrative guidance written for the public by the DILA: they explain rules in plain language, they are not the law. Only today's version is available."
+        "Service-Public sheets are administrative guidance written for the public by the DILA: they explain rules in plain language, they are not the law and are not opposable to the administration. Only today's version is available."
     };
 }
 pub(crate) use guidance_note;
@@ -465,7 +465,7 @@ mod tests {
     #[test]
     fn the_constants_fit_in_the_reserve_of_the_application() {
         let widest = constants(AudienceFilter::All).chars().count();
-        assert_eq!(widest, 861);
+        assert_eq!(widest, 905);
         assert!(widest <= GUIDANCE_CONSTANTS_RESERVE_CHARS);
         assert_eq!(GUIDANCE_CONSTANTS_RESERVE_CHARS, 1_500);
         for audience in Audience::ALL {
@@ -484,6 +484,7 @@ mod tests {
             SEARCH_GUIDANCE_NOTE.starts_with("Service-Public sheets are administrative guidance")
         );
         assert!(SEARCH_GUIDANCE_NOTE.contains("they are not the law"));
+        assert!(SEARCH_GUIDANCE_NOTE.contains("not opposable to the administration"));
         assert!(SEARCH_GUIDANCE_NOTE.contains("Only today's version is available."));
         assert!(SEARCH_GUIDANCE_NOTE.contains("titles and summaries only"));
         // Aucune adresse : seuls les liens vers Légifrance sont admis dans les textes fixes.

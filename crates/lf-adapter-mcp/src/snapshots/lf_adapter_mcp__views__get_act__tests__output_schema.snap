@@ -10,6 +10,14 @@ expression: schema
       },
       "type": "array"
     },
+    "authority": {
+      "enum": [
+        "legislation",
+        "ordinance",
+        "regulation"
+      ],
+      "type": "string"
+    },
     "citation": {
       "type": "string"
     },

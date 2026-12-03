@@ -7,6 +7,15 @@ expression: schema
     "article_id": {
       "type": "string"
     },
+    "authority": {
+      "enum": [
+        "collective_agreement",
+        "legislation",
+        "ordinance",
+        "regulation"
+      ],
+      "type": "string"
+    },
     "citation": {
       "type": "string"
     },

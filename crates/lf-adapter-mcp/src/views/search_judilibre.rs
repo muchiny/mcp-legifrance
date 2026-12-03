@@ -25,8 +25,9 @@ pub(crate) const ATTRIBUTION: &str = "Source : Cour de cassation, base Open Data
 
 /// Note fixe de chaque réponse de Judilibre : décisions pseudonymisées et telles que publiées,
 /// réidentification et profilage des magistrats et des greffiers interdits (ADR-0035, décisions 6
-/// et 7 ; article L. 111-13 du code de l'organisation judiciaire).
-pub(crate) const CASE_LAW_NOTE: &str = "Decisions are pseudonymised and given as published by the Cour de cassation. Never try to re-identify a party. French law (article L. 111-13 of the Code de l'organisation judiciaire) forbids using the identity of judges and court clerks to evaluate, analyse, compare or predict their professional practices.";
+/// et 7 ; article L. 111-13 du code de l'organisation judiciaire), absence de règle du précédent
+/// (article 5 du code civil) et distinction Cour de cassation / juges du fond (ADR-0039).
+pub(crate) const CASE_LAW_NOTE: &str = "Decisions are pseudonymised and given as published by the Cour de cassation. Never try to re-identify a party. French law (article L. 111-13 of the Code de l'organisation judiciaire) forbids using the identity of judges and court clerks to evaluate, analyse, compare or predict their professional practices. French law has no binding precedent (Civil Code, article 5): distinguish the Cour de cassation from lower courts.";
 
 // Un résultat : de quoi citer la décision et la lire avec `fr_get_judilibre`. Ordre et champs
 // sont ceux que compte `hit_cost` de l'application.
@@ -338,6 +339,9 @@ mod tests {
             "L. 111-13",
             "judges and court clerks",
             "evaluate, analyse, compare or predict",
+            "no binding precedent",
+            "Civil Code, article 5",
+            "lower courts",
         ] {
             assert!(CASE_LAW_NOTE.contains(words), "{words}");
         }

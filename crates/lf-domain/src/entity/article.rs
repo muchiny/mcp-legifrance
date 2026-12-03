@@ -1,6 +1,7 @@
 //! Article seul (`fr_get_text`, `citations.py:248-276`).
 
 use crate::{
+    authority::{SourceAuthority, for_folded_loda_nature},
     contract::{Citable, CitationContract, article_citation_for},
     date::CivilDate,
     id::{ArticleId, DocumentId},
@@ -23,13 +24,17 @@ pub enum ParentNature {
     Unknown,
 }
 
-/// Texte parent d'un article : identifiant (`cid`) et nature.
+/// Texte parent d'un article : identifiant (`cid`), famille de citation et autorité fine du texte
+/// parent quand il s'agit d'un acte non codifié (ADR-0039, V-271).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ParentText {
     /// Identifiant du texte parent.
     pub id: DocumentId,
     /// Famille du texte parent.
     pub nature: ParentNature,
+    /// Autorité fine du texte parent LODA (`LOI`, `ORDONNANCE`, `DECRET`, `ARRETE`), conservée
+    /// avant l'agrégation dans [`ParentNature::Text`].
+    pub(crate) text_authority: Option<SourceAuthority>,
 }
 
 impl ParentText {
@@ -39,25 +44,28 @@ impl ParentText {
     /// casse ni aux accents, `_` et `-` valant espace : `CODE` donne [`ParentNature::Code`] ; `LOI`,
     /// `LOI ORGANIQUE`, `LOI CONSTITUTIONNELLE`, `ORDONNANCE`, `DECRET`, `DECRET LOI` et
     /// `ARRETE` donnent [`ParentNature::Text`] ; le reste, ou l'absence de libellé, donne
-    /// [`ParentNature::Unknown`]. Les valeurs réelles de `textTitles[].nature` pour un article
-    /// de loi sont **NON VÉRIFIÉES** (V-142).
+    /// [`ParentNature::Unknown`]. Les valeurs `CODE`, `LOI`, `ORDONNANCE`, `ARRETE` et `Annexe`
+    /// (`KALITEXT`) sont attestées par les fixtures enregistrées (V-142, V-271).
     pub fn new(id: DocumentId, nature_raw: Option<&str>) -> Self {
-        let nature = parent_nature(&id, nature_raw);
-        Self { id, nature }
+        let folded = nature_raw.map(fold_label);
+        let nature = parent_nature(&id, folded.as_deref());
+        let text_authority = (nature == ParentNature::Text)
+            .then(|| folded.as_deref().and_then(for_folded_loda_nature))
+            .flatten();
+        Self { id, nature, text_authority }
     }
 }
 
-/// Famille du parent : le préfixe `KALITEXT` l'emporte ; sinon le libellé brut, replié (casse,
-/// accents, `_` et `-` vaut espace, blancs en une seule espace), est cherché dans la table :
-/// `CODE` donne [`ParentNature::Code`] ; `LOI`, `LOI ORGANIQUE`, `LOI CONSTITUTIONNELLE`,
-/// `ORDONNANCE`, `DECRET`, `DECRET LOI` et `ARRETE` donnent [`ParentNature::Text`] ; tout le
-/// reste, y compris l'absence de libellé, donne [`ParentNature::Unknown`]. Table **NON
-/// VÉRIFIÉE** contre l'API réelle (V-142).
-fn parent_nature(id: &DocumentId, raw: Option<&str>) -> ParentNature {
+/// Famille du parent : le préfixe `KALITEXT` l'emporte ; sinon le libellé déjà replié par
+/// [`fold_label`] est cherché dans la table : `CODE` donne [`ParentNature::Code`] ; `LOI`,
+/// `LOI ORGANIQUE`, `LOI CONSTITUTIONNELLE`, `ORDONNANCE`, `DECRET`, `DECRET LOI` et `ARRETE`
+/// donnent [`ParentNature::Text`] ; tout le reste, y compris l'absence de libellé, donne
+/// [`ParentNature::Unknown`] (V-142, V-271).
+fn parent_nature(id: &DocumentId, folded: Option<&str>) -> ParentNature {
     if matches!(id, DocumentId::KaliText(_)) {
         return ParentNature::Kali;
     }
-    match raw.map(fold_label).as_deref() {
+    match folded {
         Some("CODE") => ParentNature::Code,
         Some(
             "LOI"
@@ -73,14 +81,24 @@ fn parent_nature(id: &DocumentId, raw: Option<&str>) -> ParentNature {
 }
 
 /// Libellé de nature replié : majuscules, accents retirés (`ARRÊTÉ` vaut `ARRETE`, forme
-/// décomposée comprise), `_` et `-` en espaces, blancs repliés.
-fn fold_label(raw: &str) -> String {
-    let spaced: String = raw
-        .chars()
-        .flat_map(char::to_uppercase)
-        .filter(|c| !('\u{300}'..='\u{36f}').contains(c))
-        .map(|c| match c {
-            '_' | '-' => ' ',
+/// décomposée comprise), `_` et `-` en espaces, blancs repliés en une passe sans allocation
+/// intermédiaire.
+pub(crate) fn fold_label(raw: &str) -> String {
+    let mut out = String::new();
+    let mut need_space = false;
+    for ch in raw.chars().flat_map(char::to_uppercase) {
+        if ('\u{300}'..='\u{36f}').contains(&ch) {
+            continue;
+        }
+        if ch.is_whitespace() || matches!(ch, '_' | '-') {
+            need_space = !out.is_empty();
+            continue;
+        }
+        if need_space {
+            out.push(' ');
+            need_space = false;
+        }
+        out.push(match ch {
             'À' | 'Â' | 'Ä' => 'A',
             'Ç' => 'C',
             'É' | 'È' | 'Ê' | 'Ë' => 'E',
@@ -88,9 +106,9 @@ fn fold_label(raw: &str) -> String {
             'Ô' | 'Ö' => 'O',
             'Ù' | 'Û' | 'Ü' => 'U',
             other => other,
-        })
-        .collect();
-    spaced.split_whitespace().collect::<Vec<_>>().join(" ")
+        });
+    }
+    out
 }
 
 /// Texte d'un article de code, de loi ou de convention collective.
@@ -126,7 +144,7 @@ pub struct ArticleText {
 impl Citable for ArticleText {
     /// Citation selon la nature du parent (03 §5.4) ; l'URL ne dépend que du type
     /// d'identifiant : `code_article` pour un article `LEGIARTI`, `conv_coll` pour un article
-    /// `KALIARTI`. `loda_article` n'est pas employé tant que V-140 et V-142 ne sont pas levées.
+    /// `KALIARTI` (Q17, V-140 et V-142 levées).
     fn contract(&self) -> CitationContract {
         let kind = match self.article_id {
             ArticleId::Legi(_) => ResourceKind::CodeArticle,
@@ -230,6 +248,11 @@ mod tests {
             assert_eq!(parent.nature, expected, "{id} {raw:?}");
             assert_eq!(parent.id.as_str(), id);
         }
+        // Un parent `KALITEXT` n'emporte jamais de `text_authority` LODA, même si son libellé vaut `LOI`.
+        assert_eq!(
+            parent("KALITEXT000005635534", None),
+            parent("KALITEXT000005635534", Some("LOI"))
+        );
     }
 
     #[test]
@@ -312,10 +335,10 @@ mod tests {
         assert_eq!(
             (&full.parent, full.path.len(), full.nota.is_some(), full.etat.is_some()),
             (
-                &Some(ParentText {
-                    id: DocumentId::parse("LEGITEXT000006070721").unwrap(),
-                    nature: ParentNature::Code
-                }),
+                &Some(ParentText::new(
+                    DocumentId::parse("LEGITEXT000006070721").unwrap(),
+                    Some("CODE"),
+                )),
                 2,
                 true,
                 true

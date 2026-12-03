@@ -5,6 +5,7 @@
 //! (garde du plafond dur). `reading` et `toc` sont les vues partagées des lectures longues et des
 //! tables des matières ; chaque fichier d'outil est réduit à sa doc jusqu'à sa tranche.
 
+mod authority;
 mod common;
 mod fit;
 mod reading;

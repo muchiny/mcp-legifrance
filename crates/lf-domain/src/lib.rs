@@ -4,6 +4,7 @@
 //! URL Légifrance, contrat de citation, entités, utilitaires texte, valeurs du BOFiP
 //! (doctrine fiscale) et de Service-Public (fiches pratiques).
 
+pub mod authority;
 pub mod citation;
 pub mod contract;
 pub mod coverage;

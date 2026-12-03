@@ -171,7 +171,7 @@ fn convention_view(convention_text: &Convention) -> Value {
 
 /// Texte parent d'un article : identifiant et nature.
 fn parent_view(parent: &ParentText) -> Value {
-    let ParentText { id, nature } = parent;
+    let ParentText { id, nature, .. } = parent;
     json!({"id": shown(id), "nature": format!("{nature:?}").to_lowercase()})
 }
 
