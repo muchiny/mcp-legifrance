@@ -40,7 +40,7 @@ pub struct CodeEntry {
 /// Un code du dictionnaire (77 entrées, `codes-table.md`).
 ///
 /// L'ordre des variantes est celui du tableau : `CODES[key as usize]` est l'entrée de `key`.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub enum CodeKey {
     /// 1. Code civil.
     CodeCivil,
@@ -761,6 +761,54 @@ impl CodeKey {
     }
 }
 
+/// Variantes d'intitulés de codes relevées dans les archives Service-Public (DILA, V-259,
+/// 2026-12-02), distinctes du tableau officiel `codes-table.md` (que garde [`CODES`]).
+///
+/// Seules les formes complètes et non ambiguës sont retenues (aucune coquille ni abréviation
+/// AGPL). [`CodeKey::title`] continue de rendre le titre officiel.
+pub(crate) const CODE_TITLE_ALIASES: &[(&str, CodeKey)] = &[
+    ("Code du commerce", CodeKey::CodeDeCommerce),
+    ("Code général des impôts, annexe 1", CodeKey::CodeGeneralDesImpotsAnnexeI),
+    ("Code général des impôts, annexe 2", CodeKey::CodeGeneralDesImpotsAnnexeIi),
+    ("Code général des impôts, annexe 3", CodeKey::CodeGeneralDesImpotsAnnexeIii),
+    ("Code général des impôts, annexe 4", CodeKey::CodeGeneralDesImpotsAnnexeIv),
+    ("Code général des impôts - Annexe 1", CodeKey::CodeGeneralDesImpotsAnnexeI),
+    ("Code général des impôts - Annexe 2", CodeKey::CodeGeneralDesImpotsAnnexeIi),
+    ("Code général des impôts - Annexe 3", CodeKey::CodeGeneralDesImpotsAnnexeIii),
+    ("Code général des impôts - Annexe 4", CodeKey::CodeGeneralDesImpotsAnnexeIv),
+    ("Code de justice pénale des mineurs", CodeKey::CodeDeLaJusticePenaleDesMineurs),
+    ("Code de la construction de l'habitation", CodeKey::CodeDeLaConstructionEtDeLHabitation),
+    (
+        "Code des pensions militaires d'invalidité et des victimes de la guerre",
+        CodeKey::CodeDesPensionsMilitairesDInvaliditeEtDesVictimesDeGuerre,
+    ),
+    ("Code des procédures civiles de l'exécution", CodeKey::CodeDesProceduresCivilesDExecution),
+    (
+        "Code de l'imposition des biens et des services",
+        CodeKey::CodeDesImpositionsSurLesBiensEtServices,
+    ),
+    (
+        "Code des impositions sur les biens et les services",
+        CodeKey::CodeDesImpositionsSurLesBiensEtServices,
+    ),
+    (
+        "Code de l'imposition des biens et services",
+        CodeKey::CodeDesImpositionsSurLesBiensEtServices,
+    ),
+    (
+        "Code des impositions des biens et des services",
+        CodeKey::CodeDesImpositionsSurLesBiensEtServices,
+    ),
+    ("Code général des collectivités locales", CodeKey::CodeGeneralDesCollectivitesTerritoriales),
+    ("Code de la justice administrative", CodeKey::CodeDeJusticeAdministrative),
+    ("Code de santé publique", CodeKey::CodeDeLaSantePublique),
+    ("Code de sécurité sociale", CodeKey::CodeDeLaSecuriteSociale),
+    ("Code de l'action sociale et de la famille", CodeKey::CodeDeLActionSocialeEtDesFamilles),
+    ("Code de la fonction publique", CodeKey::CodeGeneralDeLaFonctionPublique),
+    ("Code de l'expropriation", CodeKey::CodeDeLExpropriationPourCauseDUtilitePublique),
+    ("Code du transport", CodeKey::CodeDesTransports),
+];
+
 #[cfg(test)]
 #[expect(
     clippy::as_conversions,
@@ -927,5 +975,17 @@ mod tests {
     fn code_ref_key_distinguishes_known_and_other() {
         assert_ne!(CodeRefKey::Known(CodeKey::CodeCivil), CodeRefKey::Other);
         assert_eq!(CodeRefKey::Known(CodeKey::CodeCivil), CodeRefKey::Known(CodeKey::CodeCivil));
+    }
+
+    #[test]
+    fn dila_title_aliases_are_unique_and_distinct_from_official_titles() {
+        let official: HashSet<String> = CODES.iter().map(|e| e.title.to_lowercase()).collect();
+        let mut seen = HashSet::new();
+        for &(alias, key) in CODE_TITLE_ALIASES {
+            let lower = alias.to_lowercase();
+            assert!(!official.contains(&lower), "{alias}");
+            assert!(seen.insert(lower), "{alias}");
+            assert_ne!(key.title(), "");
+        }
     }
 }

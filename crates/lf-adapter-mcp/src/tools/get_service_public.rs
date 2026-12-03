@@ -23,9 +23,10 @@ use crate::{
     views::get_service_public::GuidanceView,
 };
 
-/// Description du descripteur, mot pour mot (05 §5.17, 641 caractères, 5 phrases, sans adresse ;
-/// les points de suspension sont en ASCII). Elle nomme les outils qui lisent les références.
-pub(crate) const DESCRIPTION: &str = "Read one Service-Public.gouv.fr practical sheet (F...) or folder (N...) by its id from fr_search_service_public, for its audience. A sheet returns its title, description, date, citation, source_url and legal_references: the Légifrance texts it relies on, with the ids that fr_get_text, fr_get_act, fr_get_convention or fr_get_decision read. A folder lists its sheets. The sheet is read from the day's archive kept in memory (downloaded once if no search came first). This is administrative guidance written for the public, not the law, and only today's version is served: read the texts in legal_references before relying on a precise point.";
+/// Description du descripteur, mot pour mot (05 §5.17, ADR-0038, 784 caractères, 5 phrases, sans
+/// adresse ; les points de suspension sont en ASCII). Elle nomme les outils qui lisent les
+/// références et contrôlent `cited_articles`.
+pub(crate) const DESCRIPTION: &str = "Read one Service-Public.gouv.fr practical sheet (F...) or folder (N...) by its id from fr_search_service_public, for its audience. A sheet returns its title, description, date, citation, source_url, legal_references (Légifrance texts it relies on, with ids for fr_get_text, fr_get_act, fr_get_convention or fr_get_decision and their complement) and cited_articles (up to 50 canonical code articles to check with fr_verify_citations). A folder lists its sheets. The sheet is read from the day's archive kept in memory (downloaded once if no search came first). This is administrative guidance written for the public, not the law, and only today's version is served: check cited_articles with fr_verify_citations and read the texts in legal_references before relying on a precise point.";
 
 #[tool_router(router = get_service_public_router, vis = "pub(crate)")]
 impl<C: LegalCorpus, A: AuditLog, K: Clock, D: TaxDoctrine, G: PublicGuidance, J: JudicialOpenData>
@@ -64,11 +65,13 @@ mod tests {
 
     #[test]
     fn the_description_is_the_documented_text() {
-        assert_eq!(DESCRIPTION.chars().count(), 641);
+        assert_eq!(DESCRIPTION.chars().count(), 784);
         assert!(DESCRIPTION.starts_with("Read one Service-Public.gouv.fr practical sheet (F...)"));
         assert!(
             DESCRIPTION.contains("fr_get_text, fr_get_act, fr_get_convention or fr_get_decision")
         );
+        assert!(DESCRIPTION.contains("cited_articles"));
+        assert!(DESCRIPTION.contains("fr_verify_citations"));
         assert!(DESCRIPTION.contains("not the law"));
         assert!(DESCRIPTION.ends_with("before relying on a precise point."));
         assert!(!DESCRIPTION.contains("http"));
@@ -85,8 +88,8 @@ mod tests {
         use lf_domain::{
             date::CivilDate,
             guidance::{
-                Audience, Block, GuidanceContent, GuidanceDoc, Inline, ServicePublicUrl, SheetId,
-                legal_references, render,
+                Audience, Block, GuidanceContent, GuidanceDoc, Inline, RawLegalLink,
+                ServicePublicUrl, SheetId, legal_references_with_complements, render,
             },
         };
         use pretty_assertions::assert_eq;
@@ -113,7 +116,11 @@ mod tests {
                 updated: CivilDate::new(2026, 4, 1),
                 content: GuidanceContent::Sheet {
                     text: render(&blocks).unwrap(),
-                    references: legal_references([(Some("Code civil"), ARTICLE)]),
+                    references: legal_references_with_complements([RawLegalLink {
+                        title: Some("Code civil : article 1240"),
+                        complement: Some("Principe"),
+                        url: ARTICLE,
+                    }]),
                 },
             };
             GuidanceRead { doc, file: ArchiveFile { audience, last_modified: None } }
@@ -140,6 +147,13 @@ mod tests {
             assert_eq!(input["required"], json!(["id"]));
             let output = Value::Object(tool.output_schema.as_ref().unwrap().as_ref().clone());
             assert!(output["properties"].get("legal_references").is_some());
+            assert!(
+                output["properties"]["legal_references"]["items"]["properties"]
+                    .get("complement")
+                    .is_some()
+            );
+            assert!(output["properties"].get("cited_articles").is_some());
+            assert!(output["properties"].get("cited_articles_truncated").is_some());
             assert!(output.get("$schema").is_none());
         }
 
@@ -156,6 +170,8 @@ mod tests {
             assert_eq!(structured["audience"], "entreprendre");
             assert_eq!(structured["text"], "Le texte de la fiche.");
             assert_eq!(structured["legal_references"][0]["id"], "LEGIARTI000032041571");
+            assert_eq!(structured["legal_references"][0]["complement"], "Principe");
+            assert_eq!(structured["cited_articles"], json!(["Code civil, art. 1240"]));
             assert_eq!(structured["source_file"]["entry"], "F1437.xml");
             let text = result.content[0].as_text().unwrap().text.clone();
             assert_eq!(serde_json::from_str::<Value>(&text).unwrap(), structured);

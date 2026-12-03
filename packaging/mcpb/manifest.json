@@ -99,7 +99,7 @@
       "name": "fr_get_related"
     },
     {
-      "description": "Read one Service-Public.gouv.fr practical sheet (F...) or folder (N...) by its id from fr_search_service_public, for its audience. A sheet returns its title, description, date, citation, source_url and legal_references: the Légifrance texts it relies on, with the ids that fr_get_text, fr_get_act, fr_get_convention or fr_get_decision read. A folder lists its sheets. The sheet is read from the day's archive kept in memory (downloaded once if no search came first). This is administrative guidance written for the public, not the law, and only today's version is served: read the texts in legal_references before relying on a precise point.",
+      "description": "Read one Service-Public.gouv.fr practical sheet (F...) or folder (N...) by its id from fr_search_service_public, for its audience. A sheet returns its title, description, date, citation, source_url, legal_references (Légifrance texts it relies on, with ids for fr_get_text, fr_get_act, fr_get_convention or fr_get_decision and their complement) and cited_articles (up to 50 canonical code articles to check with fr_verify_citations). A folder lists its sheets. The sheet is read from the day's archive kept in memory (downloaded once if no search came first). This is administrative guidance written for the public, not the law, and only today's version is served: check cited_articles with fr_verify_citations and read the texts in legal_references before relying on a precise point.",
       "name": "fr_get_service_public"
     },
     {
@@ -127,7 +127,7 @@
       "name": "fr_search_judilibre"
     },
     {
-      "description": "Search the practical sheets of Service-Public.gouv.fr, the French administration's plain-language guide to rights and procedures (DILA): what the rules mean for a given situation, not the law itself. The search runs locally on the titles and summaries of the sheets and folders, never on their full text: use a few plain words, accents and case aside; a word also matches the longer words it starts. `audience` picks particuliers (default), entreprendre (businesses and the self-employed) or all. The first search of the day downloads the day's archive (about 24 MB). Returns ids (F for a sheet, N for a folder) to read with fr_get_service_public, never the text.",
+      "description": "Search the practical sheets of Service-Public.gouv.fr, the French administration's plain-language guide to rights and procedures (DILA): what the rules mean for a given situation, not the law itself. Pass `query` (matched locally on titles and summaries, never the full text; accents and case aside; a word also matches the longer words it starts), or pass `legifrance_id` or `cited_article` (for example \"Code civil, article 1240\") to find sheets citing a legal text or code article, optionally narrowed with `query`. `audience` picks particuliers (default), entreprendre (businesses and the self-employed) or all. The first search of the day downloads the day's archive (about 24 MB), and the first reverse lookup indexes it locally with no network call. Returns ids (F for a sheet, N for a folder) to read with fr_get_service_public, never the text.",
       "name": "fr_search_service_public"
     },
     {

@@ -23,8 +23,9 @@ use lf_domain::{
     date::CivilDate,
     guidance::{
         Audience, Block, GuidanceContent, GuidanceDoc, GuidanceKind, GuidanceMenu, HeadingLevel,
-        IndexedPage, Inline, Label, LegalReferences, MenuEntry, NavigationEntry, ServicePublicUrl,
-        SheetId, clean_line, legal_references, render, source_urls,
+        IndexedPage, Inline, Label, LegalReferences, MenuEntry, NavigationEntry, RawLegalLink,
+        ServicePublicUrl, SheetId, clean_line, legal_references_with_complements, render,
+        source_urls,
     },
 };
 use thiserror::Error;
@@ -432,23 +433,52 @@ fn inline(element: &Node) -> Vec<Inline> {
     }
 }
 
-/// Références de Légifrance de la page, dans l'ordre du document.
-fn references(root: &Node) -> LegalReferences {
-    let mut links: Vec<(Option<String>, String)> = Vec::new();
-    collect_links(root, &mut links);
-    legal_references(links.iter().map(|(title, url)| (title.as_deref(), url.as_str())))
+/// Lien brut collecté dans un document XML (`dc:source` ou `<Reference>`).
+pub(crate) struct CollectedLink {
+    pub(crate) title: Option<String>,
+    pub(crate) complement: Option<String>,
+    pub(crate) url: String,
 }
 
-fn collect_links(node: &Node, links: &mut Vec<(Option<String>, String)>) {
+/// Liens Légifrance bruts d'une fiche (`dc:source` et `<Reference>`), pour la construction
+/// paresseuse de l'index inverse sans rendre le corps de la fiche (ADR-0038).
+pub(crate) fn reference_links(root: &Node) -> Vec<CollectedLink> {
+    let mut links = Vec::new();
+    if root.name == ROOT {
+        collect_links(root, &mut links);
+    }
+    links
+}
+
+/// Références de Légifrance de la page, dans l'ordre du document.
+fn references(root: &Node) -> LegalReferences {
+    let mut links = Vec::new();
+    collect_links(root, &mut links);
+    legal_references_with_complements(links.iter().map(|link| RawLegalLink {
+        title: link.title.as_deref(),
+        complement: link.complement.as_deref(),
+        url: link.url.as_str(),
+    }))
+}
+
+fn collect_links(node: &Node, links: &mut Vec<CollectedLink>) {
     for element in node.elements() {
         match element.name.as_str() {
             "dc:source" => {
                 let text = element.text();
-                links.extend(source_urls(&text).map(|url| (None, url.to_owned())));
+                links.extend(source_urls(&text).map(|url| CollectedLink {
+                    title: None,
+                    complement: None,
+                    url: url.to_owned(),
+                }));
             }
             "Reference" => {
                 if let Some(url) = element.attr("URL") {
-                    links.push((element.child("Titre").map(Node::text), url.to_owned()));
+                    links.push(CollectedLink {
+                        title: element.child("Titre").map(Node::text),
+                        complement: element.child("Complement").map(Node::text),
+                        url: url.to_owned(),
+                    });
                 }
             }
             _ => collect_links(element, links),

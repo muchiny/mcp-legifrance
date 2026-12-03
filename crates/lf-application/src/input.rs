@@ -253,11 +253,16 @@ pub struct GetBofipInput {
     pub reading: ReadingInput,
 }
 
-/// Arguments de `fr_search_service_public` (05 §5.16).
+/// Arguments de `fr_search_service_public` (05 §5.16, ADR-0038).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct SearchServicePublicInput {
-    /// Mots cherchés dans les titres et résumés des fiches.
+    /// Mots cherchés dans les titres et résumés des fiches (ou affinage d'une recherche inverse).
     pub query: Option<String>,
+    /// Identifiant Légifrance exact cherché dans les références des fiches (`LEGIARTI…`,
+    /// `LEGITEXT…`, `LEGISCTA…`, `JORFTEXT…`…).
+    pub legifrance_id: Option<String>,
+    /// Article de code cherché dans les références des fiches (ex. « Code civil, art. 1240 »).
+    pub cited_article: Option<String>,
     /// Public : `particuliers` (défaut), `entreprendre` ou `all`.
     pub audience: Option<String>,
     /// Numéro de page, à partir de 1.

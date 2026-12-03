@@ -17,7 +17,8 @@ use lf_application::{
     output::search_service_public::SearchServicePublicOutput, ports::ArchiveFile,
 };
 use lf_domain::guidance::{
-    ARCHIVE_NAME, Audience, AudienceFilter, GuidanceHit, GuidanceKind, archive_url,
+    ARCHIVE_NAME, Audience, AudienceFilter, GuidanceHit, GuidanceKind, ReverseMatchKind,
+    archive_url,
 };
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -34,11 +35,13 @@ macro_rules! guidance_note {
 pub(crate) use guidance_note;
 
 /// `guidance_note` de la recherche : nature des fiches, version du jour, et ce que la recherche
-/// lit (titres et résumés seulement).
+/// lit (titres et résumés pour la recherche textuelle, références légales pour la recherche
+/// inverse).
 pub(crate) const SEARCH_GUIDANCE_NOTE: &str = concat!(
     guidance_note!(),
-    " The search reads titles and summaries only, never the full text: an empty result does not \
-     mean nothing is published on the subject."
+    " The search reads titles and summaries only, never the full text; reverse lookups read each \
+     sheet's legal references only. An empty result does not mean nothing is published on the \
+     subject."
 );
 
 /// « Source : {site} / DILA — Licence Ouverte 2.0 » : paternité exigée par la DILA, propre à
@@ -96,6 +99,26 @@ impl From<GuidanceKind> for GuidanceKindView {
     }
 }
 
+// Mode de correspondance d'une recherche inverse (ADR-0038, Q57).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+#[schemars(inline)]
+pub(crate) enum ReverseMatchKindView {
+    ExactId,
+    ExactArticle,
+    Range,
+}
+
+impl From<ReverseMatchKind> for ReverseMatchKindView {
+    fn from(kind: ReverseMatchKind) -> Self {
+        match kind {
+            ReverseMatchKind::ExactId => Self::ExactId,
+            ReverseMatchKind::ExactArticle => Self::ExactArticle,
+            ReverseMatchKind::Range => Self::Range,
+        }
+    }
+}
+
 // L'archive cherchée d'un public, dans les termes de la DILA.
 #[derive(Debug, Serialize, JsonSchema)]
 #[schemars(inline)]
@@ -136,6 +159,20 @@ struct GuidanceHitView {
     #[schemars(with = "String")]
     updated: Option<String>,
     source_url: String,
+    // Mode de correspondance (recherche inverse seulement).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(
+        with = "ReverseMatchKindView",
+        description = "Present on reverse lookups: exact_id, exact_article, or range."
+    )]
+    match_kind: Option<ReverseMatchKindView>,
+    // Plage citée par la fiche quand match_kind == "range" (Q57).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(
+        with = "String",
+        description = "Cited article range matched when match_kind is range."
+    )]
+    matched_range: Option<String>,
 }
 
 impl From<GuidanceHit> for GuidanceHitView {
@@ -148,6 +185,8 @@ impl From<GuidanceHit> for GuidanceHitView {
             path: hit.path,
             updated: hit.updated.map(|date| date.to_string()),
             source_url: hit.source_url.as_str().to_owned(),
+            match_kind: hit.match_kind.map(ReverseMatchKindView::from),
+            matched_range: hit.matched_range,
         }
     }
 }
@@ -221,6 +260,8 @@ mod tests {
             title: title.to_owned(),
             path: vec!["Argent".to_owned(), "Banque".to_owned(), "Compte bancaire".to_owned()],
             updated: CivilDate::new(2026, 4, 1),
+            match_kind: None,
+            matched_range: None,
         }
     }
 
@@ -358,6 +399,14 @@ mod tests {
                 audience.name()
             );
         }
+        for match_kind in
+            [ReverseMatchKind::ExactId, ReverseMatchKind::ExactArticle, ReverseMatchKind::Range]
+        {
+            assert_eq!(
+                serde_json::to_value(ReverseMatchKindView::from(match_kind)).unwrap(),
+                match_kind.as_str()
+            );
+        }
     }
 
     /// Parité avec le calcul de taille de l'application (`hit_cost`, `envelope_cost` de
@@ -365,10 +414,20 @@ mod tests {
     /// champ renommé, déplacé ou ajouté dans la vue casse ce test, et dit de reprendre le calcul.
     #[test]
     fn the_compact_json_is_the_one_the_application_counts() {
-        let full = GuidanceHitView::from(hit(Audience::Entreprendre, "F31901", "Compte \"pro\""));
+        let base = hit(Audience::Entreprendre, "F31901", "Compte \"pro\"");
+        let full = GuidanceHitView::from(base.clone());
         assert_eq!(
             serde_json::to_string(&full).unwrap(),
             r#"{"id":"F31901","audience":"entreprendre","kind":"sheet","title":"Compte \"pro\"","path":["Argent","Banque","Compte bancaire"],"updated":"2026-04-01","source_url":"https://entreprendre.service-public.gouv.fr/vosdroits/F31901"}"#
+        );
+        let ranged = GuidanceHitView::from(GuidanceHit {
+            match_kind: Some(ReverseMatchKind::Range),
+            matched_range: Some("Code civil, art. 1240 à 1244".to_owned()),
+            ..base
+        });
+        assert_eq!(
+            serde_json::to_string(&ranged).unwrap(),
+            r#"{"id":"F31901","audience":"entreprendre","kind":"sheet","title":"Compte \"pro\"","path":["Argent","Banque","Compte bancaire"],"updated":"2026-04-01","source_url":"https://entreprendre.service-public.gouv.fr/vosdroits/F31901","match_kind":"range","matched_range":"Code civil, art. 1240 à 1244"}"#
         );
         let reduced = GuidanceHitView::from(bare(Audience::Particuliers, "N5"));
         assert_eq!(
@@ -406,7 +465,7 @@ mod tests {
     #[test]
     fn the_constants_fit_in_the_reserve_of_the_application() {
         let widest = constants(AudienceFilter::All).chars().count();
-        assert_eq!(widest, 804);
+        assert_eq!(widest, 861);
         assert!(widest <= GUIDANCE_CONSTANTS_RESERVE_CHARS);
         assert_eq!(GUIDANCE_CONSTANTS_RESERVE_CHARS, 1_500);
         for audience in Audience::ALL {
@@ -468,6 +527,11 @@ mod tests {
         assert_eq!(hit["required"], json!(["id", "audience", "kind", "title", "source_url"]));
         assert_eq!(hit["properties"]["kind"]["enum"], json!(["sheet", "folder", "theme"]));
         assert_eq!(hit["properties"]["audience"]["enum"], json!(["particuliers", "entreprendre"]));
+        assert_eq!(
+            hit["properties"]["match_kind"]["enum"],
+            json!(["exact_id", "exact_article", "range"])
+        );
+        assert_eq!(hit["properties"]["matched_range"]["type"], "string");
         let file = &schema["properties"]["source_files"]["items"];
         assert_eq!(file["required"], json!(["url", "name"]));
         assert!(schema.get("$schema").is_none());

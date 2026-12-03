@@ -101,7 +101,7 @@ fn within_bound(text: &str) -> (&str, bool) {
 
 /// Formes canoniques d'un article d'un code du dictionnaire : une, ou les deux bornes d'une
 /// plage. Rien pour toute autre citation.
-fn code_articles(citation: &CitationRef) -> Vec<String> {
+pub(crate) fn code_articles(citation: &CitationRef) -> Vec<String> {
     let CitationRef::CodeArticle { code: code @ CodeRef::Known(_), article, .. } = citation else {
         return Vec::new();
     };

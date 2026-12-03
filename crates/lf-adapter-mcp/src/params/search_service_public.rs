@@ -1,10 +1,11 @@
-//! Paramètres de `fr_search_service_public` (05 §5.16).
+//! Paramètres de `fr_search_service_public` (05 §5.16, ADR-0038).
 //!
-//! Tous les champs sont des `Option` : la validation (mots de la requête, public, bornes de la
-//! pagination) reste au cas d'usage, qui rédige les messages. `query` est pourtant annoncée
-//! `required` dans le schéma d'entrée, et son absence rend `query is required.`. Les descriptions
-//! du schéma sont en anglais (Q14), posées par `#[schemars(description)]` ; les doc comments
-//! restent des notes de code.
+//! Tous les champs sont des `Option` : la validation (au moins un critère parmi `query`,
+//! `legifrance_id`, `cited_article`, exclusivité des deux clés inverses, public, bornes de la
+//! pagination) reste au cas d'usage, qui rédige les messages. Aucun combinateur JSON Schema
+//! (`anyOf`/`oneOf`/`allOf`/`dependentRequired`/`minProperties`) n'est émis (V-263). Les
+//! descriptions du schéma sont en anglais (Q14), posées par `#[schemars(description)]` ; les doc
+//! comments restent des notes de code.
 
 use lf_application::input::SearchServicePublicInput;
 use schemars::JsonSchema;
@@ -12,18 +13,34 @@ use serde::Deserialize;
 
 use crate::lenient;
 
-/// Les quatre paramètres de `fr_search_service_public`.
+/// Les six paramètres de `fr_search_service_public`.
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct SearchServicePublicParams {
-    /// Mots cherchés, 1 à 450 caractères (comme `fr_search`).
+    /// Mots cherchés, 1 à 450 caractères (optionnel si `legifrance_id` ou `cited_article` est fourni).
+    #[serde(default)]
     #[schemars(
-        required,
         with = "String",
-        description = "A few plain words, matched against sheet and folder titles and summaries (accents and case aside; a word also matches the longer words it starts).",
+        description = "A few plain words, matched against sheet and folder titles and summaries (accents and case aside; a word also matches the longer words it starts). Required unless legifrance_id or cited_article is given; can also narrow a reverse lookup.",
         length(min = 1, max = 450)
     )]
     pub(crate) query: Option<String>,
+    /// Identifiant Légifrance exact pour recherche inverse.
+    #[serde(default)]
+    #[schemars(
+        with = "String",
+        description = "Exact Legifrance id (for example LEGIARTI..., LEGITEXT..., LEGISCTA..., JORFTEXT...) to find sheets citing it locally. Mutually exclusive with cited_article.",
+        length(min = 12, max = 40)
+    )]
+    pub(crate) legifrance_id: Option<String>,
+    /// Article de code pour recherche inverse (correspondance exacte et plage simple Q57).
+    #[serde(default)]
+    #[schemars(
+        with = "String",
+        description = "Code article citation (for example \"Code civil, art. 1240\" or \"Code du travail, art. L1234-1\") to find sheets citing that article or a simple numeric range containing it. Mutually exclusive with legifrance_id.",
+        length(min = 3, max = 200)
+    )]
+    pub(crate) cited_article: Option<String>,
     /// Public cherché ; insensible à la casse, vérifié par le cas d'usage.
     #[serde(default)]
     #[schemars(
@@ -51,6 +68,8 @@ impl From<SearchServicePublicParams> for SearchServicePublicInput {
     fn from(params: SearchServicePublicParams) -> Self {
         Self {
             query: params.query,
+            legifrance_id: params.legifrance_id,
+            cited_article: params.cited_article,
             audience: params.audience,
             page: params.page,
             page_size: params.page_size,
@@ -79,15 +98,22 @@ mod tests {
     }
 
     #[test]
-    fn the_four_arguments_reach_the_application_input() {
+    fn the_six_arguments_reach_the_application_input() {
         let input = decoded(&json!({
-            "query": "solde bancaire", "audience": "ALL", "page": 2, "page_size": 25,
+            "query": "solde bancaire",
+            "legifrance_id": "LEGIARTI000025938454",
+            "cited_article": "Code civil, art. 1240",
+            "audience": "ALL",
+            "page": 2,
+            "page_size": 25,
         }))
         .unwrap();
         assert_eq!(
             input,
             SearchServicePublicInput {
                 query: Some("solde bancaire".to_owned()),
+                legifrance_id: Some("LEGIARTI000025938454".to_owned()),
+                cited_article: Some("Code civil, art. 1240".to_owned()),
                 audience: Some("ALL".to_owned()),
                 page: Some(2),
                 page_size: Some(25),
@@ -98,7 +124,14 @@ mod tests {
     #[test]
     fn no_argument_and_null_mean_absent_and_integers_read_a_string() {
         assert_eq!(decoded(&json!({})).unwrap(), SearchServicePublicInput::default());
-        let nulls = json!({"query": null, "audience": null, "page": null, "page_size": null});
+        let nulls = json!({
+            "query": null,
+            "legifrance_id": null,
+            "cited_article": null,
+            "audience": null,
+            "page": null,
+            "page_size": null,
+        });
         assert_eq!(decoded(&nulls).unwrap(), SearchServicePublicInput::default());
         let lenient = decoded(&json!({"page": "3", "page_size": 20.0})).unwrap();
         assert_eq!((lenient.page, lenient.page_size), (Some(3), Some(20)));
@@ -108,7 +141,8 @@ mod tests {
     fn an_unknown_argument_is_refused_with_the_expected_names() {
         assert_eq!(
             decoded(&json!({"query": "loyer", "serie": "IR"})).unwrap_err(),
-            "serie: unknown field `serie`, expected one of `query`, `audience`, `page`, `page_size`"
+            "serie: unknown field `serie`, expected one of `query`, `legifrance_id`, \
+             `cited_article`, `audience`, `page`, `page_size`"
         );
     }
 
@@ -125,12 +159,15 @@ mod tests {
     }
 
     #[test]
-    fn the_input_schema_requires_only_the_query() {
+    fn the_input_schema_has_no_required_field_and_no_combinators() {
         let schema = schema();
         assert_eq!(schema["type"], "object");
         assert_eq!(schema["additionalProperties"], false);
-        assert_eq!(schema["required"], json!(["query"]));
+        assert!(schema.get("required").is_none());
         assert!(schema.get("$schema").is_none());
+        for forbidden in ["anyOf", "oneOf", "allOf", "dependentRequired", "minProperties"] {
+            assert!(schema.get(forbidden).is_none());
+        }
     }
 
     #[test]
@@ -139,6 +176,10 @@ mod tests {
         let properties = &schema["properties"];
         assert_eq!(properties["query"]["minLength"], 1);
         assert_eq!(properties["query"]["maxLength"], 450);
+        assert_eq!(properties["legifrance_id"]["minLength"], 12);
+        assert_eq!(properties["legifrance_id"]["maxLength"], 40);
+        assert_eq!(properties["cited_article"]["minLength"], 3);
+        assert_eq!(properties["cited_article"]["maxLength"], 200);
         assert_eq!(properties["audience"]["enum"], json!(["particuliers", "entreprendre", "all"]));
         assert_eq!(properties["audience"]["default"], "particuliers");
         assert_eq!(properties["page"]["minimum"], 1);
@@ -155,6 +196,10 @@ mod tests {
         names.sort_unstable();
         assert_eq!(names, ["all", "entreprendre", "particuliers"]);
         assert_eq!(lf_domain::search::QUERY_MAX_CHARS, 450);
+        assert_eq!(lf_domain::guidance::LEGIFRANCE_ID_MIN_CHARS, 12);
+        assert_eq!(lf_domain::guidance::LEGIFRANCE_ID_MAX_CHARS, 40);
+        assert_eq!(lf_domain::guidance::CITED_ARTICLE_MIN_CHARS, 3);
+        assert_eq!(lf_domain::guidance::CITED_ARTICLE_MAX_CHARS, 200);
     }
 
     #[test]

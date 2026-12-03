@@ -80,12 +80,14 @@ crates/lf-adapter-piste/src/stats.rs
 crates/lf-domain/src/citation/grammar/fond.rs
 crates/lf-domain/src/guidance/audience.rs
 crates/lf-domain/src/guidance/blocks.rs
+crates/lf-domain/src/guidance/cited.rs
 crates/lf-domain/src/guidance/doc.rs
 crates/lf-domain/src/guidance/id.rs
 crates/lf-domain/src/guidance/index.rs
 crates/lf-domain/src/guidance/line.rs
 crates/lf-domain/src/guidance/menu.rs
 crates/lf-domain/src/guidance/references.rs
+crates/lf-domain/src/guidance/reverse.rs
 crates/lf-domain/src/guidance/terms.rs
 crates/lf-domain/src/guidance/url.rs
 crates/lf-application/src/ports/guidance.rs

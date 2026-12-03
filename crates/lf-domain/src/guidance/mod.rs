@@ -5,27 +5,35 @@
 //! identifiant de la forme d'un [`Id`](crate::id::Id), et ce n'est pas de la doctrine. Elle a donc
 //! ses propres types, tous validés sans réseau : une valeur construite est déjà conforme.
 //!
-//! - entrées : [`SheetId`], [`Audience`], [`AudienceFilter`], [`GuidanceTerms`] ;
+//! - entrées : [`SheetId`], [`Audience`], [`AudienceFilter`], [`GuidanceTerms`], [`ArticleQuery`],
+//!   [`GuidanceCriterion`] ;
 //! - forme de comparaison d'un mot, commune à la requête et à l'index : [`fold_word`] ;
-//! - textes de Légifrance cités par une fiche : [`legal_references`] (ADR-0033, décision 8) ;
-//! - recherche locale : [`GuidanceIndex`] et [`search`] (BM25, ADR-0033, décision 3) ;
+//! - textes de Légifrance cités par une fiche : [`legal_references`],
+//!   [`legal_references_with_complements`] et [`cited_articles_from_references`] (ADR-0033,
+//!   ADR-0038) ;
+//! - recherche locale : [`GuidanceIndex`] / [`search`] (BM25) et index inverse [`ReverseIndex`] /
+//!   [`search_reverse`] (identifiants Légifrance, articles et plages simples Q57, ADR-0038) ;
 //! - chemin d'une page dans le site, tiré du menu : [`GuidanceMenu`] (Q41) ;
 //! - page lue : [`GuidanceDoc`], son texte rendu à partir de ses [`Block`] ([`render`]), son
 //!   adresse publique [`ServicePublicUrl`].
 
 mod audience;
 mod blocks;
+mod cited;
 mod doc;
 mod id;
 mod index;
 mod line;
 mod menu;
 mod references;
+mod reverse;
 mod terms;
 mod url;
 
+pub use crate::doctrine::{CITED_ARTICLES_MAX, CitedArticles};
 pub use audience::{Audience, AudienceFilter};
 pub use blocks::{BLOCK_DEPTH_MAX, Block, HeadingLevel, Inline, Label, SheetText, render};
+pub use cited::cited_articles_from_references;
 pub use doc::{GuidanceContent, GuidanceDoc, GuidanceKind, NavigationEntry};
 pub use id::{SHEET_ID_MAX_DIGITS, SheetId};
 pub use index::{
@@ -36,7 +44,15 @@ pub use index::{
 pub use line::{LINE_MAX_CHARS, clean_line};
 pub use menu::{GuidanceMenu, MENU_DEPTH_MAX, MENU_ENTRIES_MAX, MENU_TITLE_MAX_CHARS, MenuEntry};
 pub use references::{
-    LEGAL_REFERENCES_MAX, LegalReference, LegalReferences, legal_references, source_urls,
+    COMPLEMENT_MAX_CHARS, LEGAL_REFERENCES_MAX, LegalReference, LegalReferences, RawLegalLink,
+    legal_references, legal_references_with_complements, legifrance_target_id, source_urls,
+};
+pub use reverse::{
+    ArticleQuery, CITED_ARTICLE_MAX_CHARS, CITED_ARTICLE_MIN_CHARS, GuidanceCriterion,
+    LEGIFRANCE_ID_MAX_CHARS, LEGIFRANCE_ID_MIN_CHARS, REVERSE_INDEX_MAX_KEYS,
+    REVERSE_INDEX_MAX_POSTINGS, REVERSE_INDEX_MAX_TEXT_BYTES, ReverseIndex, ReverseIndexBuilder,
+    ReverseIndexTooLarge, ReverseLink, ReverseMatchKind, ReverseTarget, SIMPLE_RANGE_MAX_SPAN,
+    search_reverse,
 };
 pub use terms::{GuidanceTerms, fold_word};
 pub use url::{

@@ -19,6 +19,7 @@
 use crate::{
     date::CivilDate,
     id::{ID_DIGITS, PREFIX_LEN},
+    text::{flatten_whitespace, strip_invisible},
     url::WEB_BASE,
 };
 
@@ -27,6 +28,10 @@ use super::line::clean_line;
 /// Nombre maximal de références rendues par fiche (05 §5.17). Relevé du 2026-11-23 : 4 liens
 /// distincts en médiane, 37 au 99ᵉ centile, 56 au plus ; trois fiches dépassent 50.
 pub const LEGAL_REFERENCES_MAX: usize = 50;
+
+/// Longueur maximale d'un complément de référence légale (`<Complement>`), en caractères
+/// (ADR-0038, V-261 du 2026-12-02 : p50 = 43, p99 = 138, max = 405 ; > 99,85 % sans coupe).
+pub const COMPLEMENT_MAX_CHARS: usize = 200;
 
 /// Couples fonds et vue admis, triés : ceux du relevé (dont `conv_coll/article`, trois liens vers
 /// des articles de convention), plus `cons/id` pour les décisions du Conseil constitutionnel, que
@@ -54,11 +59,23 @@ const READABLE: [&str; 8] = [
     "CETATEXT", "CNILTEXT", "CONSTEXT", "JURITEXT", "KALIARTI", "KALITEXT", "LEGIARTI", "LEGITEXT",
 ];
 
+/// Lien brut d'une fiche de Service-Public vers Légifrance (titre, complément éventuel et URL).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RawLegalLink<'a> {
+    /// Titre du lien (`<Titre>` d'une `<Reference>`), `None` pour `dc:source`.
+    pub title: Option<&'a str>,
+    /// Précision sur le point fondé par le texte (`<Complement>` d'une `<Reference>`).
+    pub complement: Option<&'a str>,
+    /// Adresse brute du lien.
+    pub url: &'a str,
+}
+
 /// Un texte de Légifrance cité par une fiche.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LegalReference {
     id: Option<String>,
     title: Option<String>,
+    complement: Option<String>,
     source_url: String,
 }
 
@@ -74,9 +91,22 @@ impl LegalReference {
         self.title.as_deref()
     }
 
+    /// Précision donnée par la fiche (élément `Complement` d'une `Reference`), sur une ligne et
+    /// bornée à [`COMPLEMENT_MAX_CHARS`] caractères (ADR-0038).
+    pub fn complement(&self) -> Option<&str> {
+        self.complement.as_deref()
+    }
+
     /// Adresse Légifrance reconstruite : `https://www.legifrance.gouv.fr/{fonds}/{vue}/{ID}…`.
     pub fn source_url(&self) -> &str {
         &self.source_url
+    }
+
+    /// Retire le complément de la référence ; vrai s'il était présent. Sert au second niveau de
+    /// dégradation du plafond de métadonnées (ADR-0038, 05 §5.17) : le numéro, le titre et
+    /// l'adresse restent intacts.
+    pub fn drop_complement(&mut self) -> bool {
+        self.complement.take().is_some()
     }
 
     /// Raccourcit le titre à `max_chars` caractères, `…` compris ; vrai s'il était plus long. Le
@@ -152,6 +182,12 @@ pub fn source_urls(dc_source: &str) -> impl Iterator<Item = &str> {
         .filter(|url| url.strip_prefix(WEB_BASE).is_some_and(|rest| rest.starts_with('/')))
 }
 
+/// Identifiant Légifrance cible d'une adresse reconnue par la grammaire du module (`LEGIARTI`,
+/// `LEGITEXT`, `LEGISCTA`, `JORFTEXT`…), ou `None` hors grammaire (ADR-0038).
+pub fn legifrance_target_id(url: &str) -> Option<&str> {
+    Link::parse(url).map(|link| link.target())
+}
+
 /// Références de Légifrance tirées des liens d'une fiche, chacun donné avec son titre éventuel,
 /// dans l'ordre du document.
 ///
@@ -177,26 +213,67 @@ pub fn source_urls(dc_source: &str) -> impl Iterator<Item = &str> {
 pub fn legal_references<'a>(
     links: impl IntoIterator<Item = (Option<&'a str>, &'a str)>,
 ) -> LegalReferences {
+    legal_references_with_complements(links.into_iter().map(|(title, url)| RawLegalLink {
+        title,
+        complement: None,
+        url,
+    }))
+}
+
+/// Comme [`legal_references`], en gardant aussi le `<Complement>` nettoyé de chaque lien
+/// (ADR-0038). Un même texte (même cible, même date) garde le premier titre non vide et le premier
+/// complément non vide rencontrés.
+pub fn legal_references_with_complements<'a>(
+    links: impl IntoIterator<Item = RawLegalLink<'a>>,
+) -> LegalReferences {
+    collect_legal_references(&mut links.into_iter())
+}
+
+fn collect_legal_references<'a>(
+    links: &mut dyn Iterator<Item = RawLegalLink<'a>>,
+) -> LegalReferences {
     let mut found = LegalReferences::default();
     // Clé de chaque référence gardée, au même rang : cible et date.
     let mut keys: Vec<(&'a str, Option<&'a str>)> = Vec::new();
-    for (title, url) in links {
-        let Some(link) = Link::parse(url) else { continue };
+    for raw in links {
+        let Some(link) = Link::parse(raw.url) else { continue };
         let key = (link.target(), link.date);
-        let title = title.map(clean_line).filter(|title| !title.is_empty());
+        let title = raw.title.map(clean_line).filter(|title| !title.is_empty());
+        let complement = raw.complement.and_then(clean_complement);
         let known = keys.iter().position(|seen| *seen == key);
         if let Some(known) = known.and_then(|index| found.references.get_mut(index)) {
             if known.title.is_none() {
                 known.title = title;
             }
+            if known.complement.is_none() {
+                known.complement = complement;
+            }
         } else if found.references.len() < LEGAL_REFERENCES_MAX {
             keys.push(key);
-            found.references.push(link.into_reference(title));
+            found.references.push(link.into_reference(title, complement));
         } else {
             found.truncated = true;
         }
     }
     found
+}
+
+/// Nettoie `<Complement>` : caractères invisibles retirés, blancs repliés, borné à
+/// [`COMPLEMENT_MAX_CHARS`] caractères (`…` compris si coupé) ; `None` s'il ne reste rien.
+fn clean_complement(raw: &str) -> Option<String> {
+    let (visible, _) = strip_invisible(raw);
+    let flat = flatten_whitespace(&visible);
+    if flat.is_empty() {
+        return None;
+    }
+    let mut chars = flat.chars();
+    let head: String = chars.by_ref().take(COMPLEMENT_MAX_CHARS).collect();
+    if chars.next().is_none() {
+        return Some(head);
+    }
+    let mut cut: String = head.chars().take(COMPLEMENT_MAX_CHARS.saturating_sub(1)).collect();
+    cut.push('…');
+    Some(cut)
 }
 
 /// Un lien reconnu par la grammaire.
@@ -248,11 +325,16 @@ impl<'a> Link<'a> {
         url
     }
 
-    fn into_reference(self, title: Option<String>) -> LegalReference {
+    fn into_reference(self, title: Option<String>, complement: Option<String>) -> LegalReference {
         let target = self.target();
         let readable =
             target.get(..PREFIX_LEN).is_some_and(|prefix| READABLE.binary_search(&prefix).is_ok());
-        LegalReference { id: readable.then(|| target.to_owned()), title, source_url: self.url() }
+        LegalReference {
+            id: readable.then(|| target.to_owned()),
+            title,
+            complement,
+            source_url: self.url(),
+        }
     }
 }
 
@@ -689,6 +771,70 @@ mod tests {
                 ),
             ]
         );
+    }
+
+    #[test]
+    fn complements_are_cleaned_bounded_deduplicated_and_droppable() {
+        let long = "é".repeat(COMPLEMENT_MAX_CHARS + 5);
+        let exact = "a".repeat(COMPLEMENT_MAX_CHARS);
+        let mut found = legal_references_with_complements([
+            RawLegalLink { title: None, complement: None, url: ARTICLE },
+            RawLegalLink {
+                title: Some("Code civil : article 1240"),
+                complement: Some("  \u{200b}  "),
+                url: ARTICLE,
+            },
+            RawLegalLink {
+                title: Some("Autre titre"),
+                complement: Some("  Principe\tde\nresponsabilité\u{200b} "),
+                url: ARTICLE,
+            },
+            RawLegalLink {
+                title: Some("Ignoré"),
+                complement: Some("Second complément ignoré"),
+                url: ARTICLE,
+            },
+            RawLegalLink { title: Some("Borne exacte"), complement: Some(&exact), url: SECTION },
+            RawLegalLink {
+                title: Some("Trop long"),
+                complement: Some(&long),
+                url: "https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000051393086",
+            },
+        ]);
+        let refs = found.references();
+        assert_eq!(refs.len(), 3);
+        assert_eq!(refs[0].title(), Some("Code civil : article 1240"));
+        assert_eq!(refs[0].complement(), Some("Principe de responsabilité"));
+        assert_eq!(refs[1].complement(), Some(exact.as_str()));
+        let expected_cut = format!("{}…", "é".repeat(COMPLEMENT_MAX_CHARS - 1));
+        assert_eq!(refs[2].complement(), Some(expected_cut.as_str()));
+        assert_eq!(refs[2].complement().unwrap().chars().count(), COMPLEMENT_MAX_CHARS);
+
+        // Retrait du complément : vrai une fois, puis faux ; titre, id et adresse restent intacts.
+        let first = &mut found.references_mut()[0];
+        assert!(first.drop_complement());
+        assert_eq!(first.complement(), None);
+        assert!(!first.drop_complement());
+        assert_eq!(first.id(), Some("LEGIARTI000025938454"));
+        assert_eq!(first.title(), Some("Code civil : article 1240"));
+        assert_eq!(first.source_url(), ARTICLE);
+    }
+
+    #[test]
+    fn legifrance_target_id_extracts_every_valid_target_including_sections() {
+        assert_eq!(legifrance_target_id(ARTICLE), Some("LEGIARTI000025938454"));
+        assert_eq!(legifrance_target_id(SECTION), Some("LEGISCTA000006150009"));
+        assert_eq!(
+            legifrance_target_id(
+                "https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000051393086/2025-03-30?x=1#top"
+            ),
+            Some("JORFTEXT000051393086")
+        );
+        assert_eq!(
+            legifrance_target_id("https://www.legifrance.gouv.fr/circulaire/id/34124"),
+            None
+        );
+        assert_eq!(legifrance_target_id("https://example.org/codes/id/LEGIARTI000025938454"), None);
     }
 
     proptest! {

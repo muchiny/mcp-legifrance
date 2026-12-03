@@ -51,8 +51,8 @@ mod budgets {
         fond::{Fond, PaginationMode},
         guidance::{
             Audience, Block, GuidanceContent, GuidanceDoc, GuidanceHit, GuidanceKind, GuidancePage,
-            Inline, LegalReferences, NavigationEntry, ServicePublicUrl, SheetId, legal_references,
-            render,
+            Inline, LegalReferences, NavigationEntry, RawLegalLink, ReverseMatchKind,
+            ServicePublicUrl, SheetId, legal_references, legal_references_with_complements, render,
         },
         id::{
             AccoTextId, ArticleId, CnilTextId, DecisionId, DocumentId, KaliTextId, LegiArtiId,
@@ -442,6 +442,8 @@ mod budgets {
             title: title.to_owned(),
             path: path.to_vec(),
             updated: CivilDate::new(2026, 4, 1),
+            match_kind: None,
+            matched_range: None,
         }
     }
 
@@ -1333,6 +1335,87 @@ mod budgets {
                         observed.note()
                     );
                     json!({"window": kept, "references": 50, "titles_shortened": shortened})
+                },
+            },
+            Case {
+                name: "service_public_get_40000_char_window_with_50_references_complements_and_50_cited_articles",
+                tool: "fr_get_service_public",
+                arguments: json!({"id": "F1437", "detail": "full", "max_chars": 40_000}),
+                extreme: Extreme::OverTheCap,
+                setup: |fixture| {
+                    // Cinquante références à titres longs (chacune citant un article distinct du
+                    // Code civil) + compléments de 200 caractères riches en guillemets : les 50
+                    // `cited_articles` restent entiers (extraits avant dégradation), titres puis
+                    // compléments se dégradent par la fin, puis la fenêtre raccourcit sous 45 000.
+                    let complement = "\"".repeat(200);
+                    let links: Vec<(String, String)> = (1..=50_u32)
+                        .map(|n| {
+                            let prefix = "x".repeat(950);
+                            let title = format!("{prefix} Code civil : article {n}");
+                            let url = format!(
+                                "https://www.legifrance.gouv.fr/codes/section_lc/LEGITEXT000006070721/LEGISCTA{n:012}"
+                            );
+                            (title, url)
+                        })
+                        .collect();
+                    let references =
+                        legal_references_with_complements(links.iter().map(|(title, url)| {
+                            RawLegalLink {
+                                title: Some(title.as_str()),
+                                complement: Some(complement.as_str()),
+                                url: url.as_str(),
+                            }
+                        }));
+                    let doc = guidance_sheet(&nasty_paragraphs(6_500), references);
+                    let titles = links.iter().map(|(title, _)| title.as_str());
+                    let raw = Raw::of(titles.chain([guidance_window_of(&doc, 40_000).as_str()]));
+                    fixture.guidance.push_get(Ok(guidance_read(doc)));
+                    raw
+                },
+                check: |observed| {
+                    let kept = reading_window(observed);
+                    let references = observed.value["legal_references"].as_array().expect("a list");
+                    assert_eq!(references.len(), 50);
+                    let cited = observed.value["cited_articles"].as_array().expect("cited list");
+                    assert_eq!(cited.len(), 50);
+                    let dropped =
+                        references.iter().filter(|r| r.get("complement").is_none()).count();
+                    assert!(dropped > 0, "les compléments doivent se dégrader");
+                    json!({
+                        "window": kept,
+                        "references": 50,
+                        "cited_articles": 50,
+                        "complements_dropped": dropped,
+                    })
+                },
+            },
+            Case {
+                name: "service_public_reverse_search_50_hits_with_matched_range",
+                tool: "fr_search_service_public",
+                arguments: json!({"cited_article": "Code civil, art. 1240", "page_size": 50}),
+                extreme: Extreme::OverTheCap,
+                setup: |fixture| {
+                    let path = vec!["Justice".to_owned(), "Responsabilité".to_owned()];
+                    let (mut found, raw) =
+                        guidance_page(|n| format!("{n} {}", "é".repeat(995)), &path);
+                    for hit in &mut found.page.hits {
+                        hit.match_kind = Some(ReverseMatchKind::Range);
+                        hit.matched_range = Some(
+                            "Code de la construction et de l'habitation, art. L1240-1 à L1240-99"
+                                .to_owned(),
+                        );
+                    }
+                    fixture.guidance.push_search(Ok(found));
+                    raw
+                },
+                check: |observed| {
+                    let hits = hits_of(observed);
+                    assert_eq!(hits.len(), 50);
+                    assert!(hits.iter().all(|h| h["match_kind"] == "range"));
+                    assert!(hits.iter().all(|h| h["matched_range"].is_string()));
+                    let shortened = shortened_titles(hits);
+                    assert!(shortened > 0, "{shortened}");
+                    json!({"hits": 50, "titles_shortened": shortened})
                 },
             },
             Case {

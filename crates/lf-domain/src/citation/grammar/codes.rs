@@ -29,7 +29,7 @@
 use std::ops::Range;
 use std::sync::LazyLock;
 
-use crate::citation::dict::codes::{CODES, CodeKey};
+use crate::citation::dict::codes::{CODE_TITLE_ALIASES, CODES, CodeKey};
 use crate::citation::normalize::{Normalized, fold_char};
 use crate::citation::scan::{Anchor, AnchorClass};
 use crate::citation::types::{
@@ -918,6 +918,9 @@ fn patterns() -> Vec<Pat> {
             out.push(abbr_pat(abbreviation, entry.key, confidence));
         }
     }
+    for &(alias, key) in CODE_TITLE_ALIASES {
+        out.push(title_pat(alias, key, Confidence::High, None));
+    }
     out
 }
 
@@ -1347,23 +1350,25 @@ fn coded(code: &CodeHit) -> impl Fn(ArticleRef, Option<VersionQualifier>) -> Cit
     }
 }
 
-/// `code_ref SEP art_kw WS art_item` : « Code civil, art. 9 », « C. civ., art. 1240 ».
+/// `code_ref SEP art_kw WS art_list` : « Code civil, art. 9 », « C. civ., art. 1240 »,
+/// « Code des procédures civiles d'exécution : articles L162-1 à L162-2 » ou
+/// « Code civil : articles 1240, 1241 et 1242 » (ADR-0038, décision 1).
 fn code_first(text: &str, start: usize) -> Option<Hit> {
     let code = dict_at(text, start)?;
-    let item = code_sep(text, code.end)
+    let list = code_sep(text, code.end)
         .and_then(|pos| art_kw(text, pos))
-        .and_then(|pos| art_item(text, pos))?;
+        .and_then(|pos| art_list(text, pos))?;
     // Un code appartient à une seule citation : un article qui porte le sien n'emprunte pas
     // celui-ci. Un code qui ouvre à son tour une forme « code, art. » n'est pas le sien. Seul un
     // code sans réserve compte comme le sien : un sigle ambigu (« CE »), une anaphore ou un titre
     // hors dictionnaire qui suit l'article ne fait pas perdre le code explicite.
-    let own = gap(text, after_list(text, item.end))
+    let own = gap(text, after_list(text, list.end))
         .and_then(|pos| code_part(text, pos))
         .filter(|own| matches!(own.code, CodeRef::Known(_)) && own.ambiguity.is_none());
     if own.is_some_and(|own| code_sep(text, own.end).and_then(|pos| art_kw(text, pos)).is_none()) {
         return None;
     }
-    let end = item.end;
+    let end = list.end;
     let tail = Tail {
         span_end: end,
         group_end: end,
@@ -1372,7 +1377,6 @@ fn code_first(text: &str, start: usize) -> Option<Hit> {
         flags: Vec::new(),
         version: None,
     };
-    let list = ArtList { items: vec![item], end };
     Some(Hit { end, found: article_founds(start, &[], &list, &tail, &coded(&code)) })
 }
 
@@ -3455,5 +3459,59 @@ mod tests {
         // Collé à une lettre : pas de frontière de mot (en fin de texte, `at * len` en aurait vu une).
         assert_eq!(end("xx CEz", 3), None);
         assert_eq!(end("xx ce ", 3), None);
+    }
+
+    #[test]
+    fn code_first_reads_ranges_lists_and_dila_title_variants() {
+        use crate::citation::{format, parse};
+
+        let canonical = |text: &str| -> Vec<String> {
+            parse(text).iter().filter_map(|c| format::canonical(&c.value)).collect()
+        };
+
+        // Plage sur une variante d'intitulé DILA (F1437.xml, ADR-0038).
+        assert_eq!(
+            canonical("Code des procédures civiles de l'exécution : articles L162-1 à L162-2"),
+            ["Code des procédures civiles d'exécution, art. L162-1 à L162-2"]
+        );
+        // Liste d'articles derrière un code.
+        assert_eq!(
+            canonical("Code civil : articles 1240, 1241 et 1242"),
+            ["Code civil, art. 1240", "Code civil, art. 1241", "Code civil, art. 1242"]
+        );
+        // Singulier « article » devant une plage (198 occurrences DILA, V-259).
+        assert_eq!(
+            canonical("Code de la sécurité sociale : article L351-2 à L351-6-1"),
+            ["Code de la sécurité sociale, art. L351-2 à L351-6-1"]
+        );
+        // Principales variantes d'intitulés DILA (V-259) rendues sous le titre officiel.
+        assert_eq!(
+            canonical("Code du commerce : articles R444-2 à R444-3"),
+            ["Code de commerce, art. R444-2 à R444-3"]
+        );
+        assert_eq!(
+            canonical("Code général des impôts, annexe 3 : article 49 B"),
+            ["Code général des impôts, annexe III, art. 49 B"]
+        );
+        assert_eq!(
+            canonical("Code de justice pénale des mineurs : articles L412-1 à L412-2"),
+            ["Code de la justice pénale des mineurs, art. L412-1 à L412-2"]
+        );
+        assert_eq!(
+            canonical(
+                "Code de l’imposition des biens et des services : articles D421-35 à D421-39"
+            ),
+            ["Code des impositions sur les biens et services, art. D421-35 à D421-39"]
+        );
+        // Un code qui suit une liste d'articles garde ses articles ; un second « code, art. »
+        // reste séparé.
+        assert_eq!(
+            canonical("Code civil, art. 1240 et 1241 du code pénal"),
+            ["Code pénal, art. 1240", "Code pénal, art. 1241"]
+        );
+        assert_eq!(
+            canonical("Code civil, art. 1240, Code pénal, art. 121-3"),
+            ["Code civil, art. 1240", "Code pénal, art. 121-3"]
+        );
     }
 }

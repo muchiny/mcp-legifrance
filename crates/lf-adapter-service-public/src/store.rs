@@ -40,7 +40,7 @@
 use std::{
     fmt,
     future::Future,
-    sync::{Arc, Mutex, MutexGuard, PoisonError},
+    sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError},
     time::Duration,
 };
 
@@ -49,7 +49,10 @@ use lf_application::{
     deadline::Deadline,
     ports::{Clock, GuidanceError},
 };
-use lf_domain::guidance::{Audience, GuidanceIndex, GuidanceMenu, SheetId};
+use lf_domain::guidance::{
+    Audience, GuidanceIndex, GuidanceKind, GuidanceMenu, ReverseIndex, ReverseIndexTooLarge,
+    ReverseLink, SheetId,
+};
 use tokio::{
     sync::watch,
     time::{Instant, timeout},
@@ -107,13 +110,39 @@ impl Fetch for ArchiveClient {
     }
 }
 
-/// Une archive chargée : ses entrées, l'index de ses pages, son menu, ses en-têtes HTTP.
+/// Une archive chargée : ses entrées, l'index de ses pages, son menu, ses en-têtes HTTP et son
+/// index inverse paresseux (ADR-0038).
 pub(crate) struct Loaded {
     pub(crate) archive: Archive,
     pub(crate) index: GuidanceIndex,
     pub(crate) menu: GuidanceMenu,
     pub(crate) etag: Option<String>,
     pub(crate) last_modified: Option<DateTime<Utc>>,
+    /// Index inverse des références Légifrance, construit uniquement au premier appel inverse
+    /// (garantie G3). Jeté quand `Loaded` est remplacé au renouvellement de l'archive ; gardé sur
+    /// `304 Not Modified`.
+    reverse: OnceLock<Result<ReverseIndex, ReverseIndexTooLarge>>,
+}
+
+impl Loaded {
+    /// Index inverse de cette archive, construit au premier appel seulement (bloquant : à appeler
+    /// sur un fil `off_thread`).
+    ///
+    /// # Errors
+    ///
+    /// [`GuidanceError::Decode`] si l'index inverse dépasse son budget (`V-260`).
+    pub(crate) fn reverse_index(&self, audience: Audience) -> Result<&ReverseIndex, GuidanceError> {
+        self.reverse
+            .get_or_init(|| build_reverse_index(audience, &self.archive, &self.index))
+            .as_ref()
+            .map_err(|error| decode(format!("reverse index refused: {error}")))
+    }
+
+    /// Vrai si l'index inverse a déjà été initialisé (preuve G3 dans les tests).
+    #[cfg(test)]
+    pub(crate) fn has_reverse_index(&self) -> bool {
+        self.reverse.get().is_some()
+    }
 }
 
 impl fmt::Debug for Loaded {
@@ -126,8 +155,50 @@ impl fmt::Debug for Loaded {
             .field("menu_places", &self.menu.len())
             .field("etag", &self.etag)
             .field("last_modified", &self.last_modified)
+            .field("reverse_built", &self.reverse.get().is_some())
             .finish()
     }
+}
+
+/// Construit l'index inverse de toutes les fiches (`F*`) présentes dans `index`, sous le budget
+/// `V-260`. Les dossiers/thèmes (`N*`) et les entrées illisibles ou au-delà de 2 Mio sont ignorés
+/// sans faire échouer l'archive.
+fn build_reverse_index(
+    audience: Audience,
+    archive: &Archive,
+    index: &GuidanceIndex,
+) -> Result<ReverseIndex, ReverseIndexTooLarge> {
+    let mut builder = ReverseIndex::builder();
+    for (rank, indexed) in index.pages().iter().enumerate() {
+        if indexed.kind != GuidanceKind::Sheet {
+            continue;
+        }
+        let name = format!("{}.xml", indexed.id.as_str());
+        let Some(root) = archive
+            .read(&name, ENTRY_MAX_BYTES)
+            .ok()
+            .flatten()
+            .and_then(|bytes| xml::parse(&bytes).ok())
+        else {
+            continue;
+        };
+        let links = page::reference_links(&root);
+        let rank = u32::try_from(rank).unwrap_or(u32::MAX);
+        builder.add_page(
+            rank,
+            links
+                .iter()
+                .map(|link| ReverseLink { title: link.title.as_deref(), url: link.url.as_str() }),
+        )?;
+    }
+    let built = builder.finish();
+    tracing::info!(
+        audience = audience.name(),
+        keys = built.keys(),
+        postings = built.postings(),
+        "Service-Public reverse index built"
+    );
+    Ok(built)
 }
 
 /// Charge une archive reçue : lecture du répertoire, du menu et des en-têtes des pages.
@@ -174,7 +245,14 @@ pub(crate) fn load(audience: Audience, download: Download) -> Result<Loaded, Gui
             "Service-Public archive: many pages could not be read"
         );
     }
-    Ok(Loaded { index, archive, menu, etag: download.etag, last_modified: download.last_modified })
+    Ok(Loaded {
+        index,
+        archive,
+        menu,
+        etag: download.etag,
+        last_modified: download.last_modified,
+        reverse: OnceLock::new(),
+    })
 }
 
 /// Numéro d'une fiche ou d'une page de navigation nommée `{numéro}.xml`, écrit tel quel. Le

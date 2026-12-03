@@ -6,7 +6,7 @@
 //! officiel se tirent de la page ([`GuidanceDoc::citation`]) ; `attribution`, `source_file` et
 //! `guidance_note` sont écrits par la vue à partir de la page et de `file`.
 
-use lf_domain::guidance::{GuidanceContent, GuidanceDoc};
+use lf_domain::guidance::{CitedArticles, GuidanceContent, GuidanceDoc};
 
 use crate::{
     audited::AuditMetric, budget::Reading, output::get_text::returned_chars, ports::ArchiveFile,
@@ -21,6 +21,9 @@ pub struct GetServicePublicOutput {
     /// La lecture du texte d'une fiche selon le mode demandé ; `None` pour une page de
     /// navigation.
     pub reading: Option<Reading>,
+    /// Articles de code cités par les références légales d'une fiche (vide pour une page de
+    /// navigation ; ADR-0038).
+    pub cited: CitedArticles,
     /// L'archive du public lu.
     pub file: ArchiveFile,
 }
@@ -73,6 +76,7 @@ mod tests {
         let output = GetServicePublicOutput {
             doc: sheet(Audience::Particuliers, "F1437", ""),
             reading: Some(reading("Œuvre d'art")),
+            cited: CitedArticles::default(),
             file: file(Audience::Particuliers),
         };
         assert_eq!(output.output_count_or_size(), 11);
@@ -85,6 +89,7 @@ mod tests {
         let output = GetServicePublicOutput {
             doc: folder(Audience::Entreprendre, "N31901", entries),
             reading: None,
+            cited: CitedArticles::default(),
             file: file(Audience::Entreprendre),
         };
         assert_eq!(output.output_count_or_size(), 2);
@@ -102,6 +107,7 @@ mod tests {
         let unread = GetServicePublicOutput {
             doc: sheet(Audience::Particuliers, "F1437", "Texte."),
             reading: None,
+            cited: CitedArticles::default(),
             file: file(Audience::Particuliers),
         };
         assert_eq!(unread.output_count_or_size(), 0);

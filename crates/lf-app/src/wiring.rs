@@ -837,7 +837,9 @@ mod tests {
 
     fn guidance_query() -> GuidanceQuery {
         GuidanceQuery {
-            terms: GuidanceTerms::parse("logement").unwrap(),
+            criterion: lf_domain::guidance::GuidanceCriterion::Text(
+                GuidanceTerms::parse("logement").unwrap(),
+            ),
             audience: AudienceFilter::Particuliers,
             page: NonZeroU32::MIN,
             page_size: PageSize::new(10).unwrap(),

@@ -28,7 +28,7 @@ use std::sync::LazyLock;
 use aho_corasick::{AhoCorasick, MatchKind};
 use regex::Regex;
 
-use crate::citation::dict::codes::CODES;
+use crate::citation::dict::codes::{CODE_TITLE_ALIASES, CODES};
 use crate::citation::dict::courts::{CaaCode, CcType};
 use crate::citation::normalize::{Normalized, fold_char};
 use crate::citation::types::IdPrefix;
@@ -341,6 +341,9 @@ fn code_patterns() -> Vec<String> {
             patterns.insert(spaced.split_whitespace().collect::<Vec<_>>().join(" "));
             patterns.insert(folded);
         }
+    }
+    for &(alias, _) in CODE_TITLE_ALIASES {
+        patterns.insert(fold_str(alias));
     }
     patterns.into_iter().collect()
 }

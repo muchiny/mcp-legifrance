@@ -22,14 +22,18 @@
 //! # Plafond de réponse (05 §6.4)
 //!
 //! La vue raccourcit la fenêtre de texte pour tenir sous le plafond dur ; les métadonnées, elles,
-//! doivent tenir seules sous `METADATA_TARGET_CHARS` (20 000). Mesure du 2026-11-24 sur les deux
-//! archives : 13 279 caractères de références au plus (F39649, 50 références), 7 516 d'entrées
-//! (N31901). Au-delà, les titres des dernières références sont raccourcis à 120 caractères, avec
-//! une note, sans jamais retirer une référence ; une page qui ne tient toujours pas se lit sur le
-//! site (`EntryTooLarge`, le message donne son adresse).
+//! doivent tenir seules sous `METADATA_TARGET_CHARS` (20 000). Les articles cités (`cited_articles`,
+//! ADR-0038) sont extraits des titres de références avant toute dégradation. Au-delà de 20 000
+//! caractères, les titres des dernières références sont raccourcis à 120 caractères, puis les
+//! `<Complement>` des dernières références sont retirés (chacun avec sa note), sans jamais retirer
+//! une référence ; une page qui ne tient toujours pas se lit sur le site (`EntryTooLarge`, le
+//! message donne son adresse).
 
 use lf_domain::{
-    guidance::{Audience, GuidanceContent, GuidanceDoc, LegalReference, NavigationEntry, SheetId},
+    guidance::{
+        Audience, CitedArticles, GuidanceContent, GuidanceDoc, LegalReference, NavigationEntry,
+        SheetId, cited_articles_from_references,
+    },
     text::DispositifRule,
 };
 
@@ -98,7 +102,9 @@ impl<'a, G: PublicGuidance> GetServicePublicUseCase<'a, G> {
         let found = found.and_then(|found| conforming(&id, audience, found));
         let GuidanceRead { mut doc, file } =
             found.map_err(|error| guidance_failure(TOOL, Some((&id, audience)), &error))?;
-        let note = fit_metadata(&mut doc)
+        // Extraire `cited_articles` avant `fit_metadata`, qui peut raccourcir les titres.
+        let cited = doc.legal_references().map(cited_articles_from_references).unwrap_or_default();
+        let note = fit_metadata(&mut doc, &cited)
             .map_err(|error| guidance_failure(TOOL, Some((&id, audience)), &error))?;
         let body = match &mut doc.content {
             GuidanceContent::Sheet { text, .. } => Some(std::mem::take(&mut text.text)),
@@ -112,7 +118,7 @@ impl<'a, G: PublicGuidance> GetServicePublicUseCase<'a, G> {
                 reading.note = join_notes([reading.note.take(), note]);
                 reading
             });
-        Ok(GetServicePublicOutput { doc, reading, file })
+        Ok(GetServicePublicOutput { doc, reading, cited, file })
     }
 }
 
@@ -137,21 +143,32 @@ fn conforming(
 }
 
 /// Tient les métadonnées de `doc` sous [`METADATA_TARGET_CHARS`] : raccourcit les titres des
-/// dernières références d'une fiche, puis refuse une page qui ne tient toujours pas. Rend la note
-/// des titres raccourcis, s'il y en a.
-fn fit_metadata(doc: &mut GuidanceDoc) -> Result<Option<String>, GuidanceError> {
-    let fixed = metadata_cost(doc)
+/// dernières références d'une fiche, puis retire les compléments des dernières références, puis
+/// refuse une page qui ne tient toujours pas (ADR-0038, 05 §5.17).
+fn fit_metadata(
+    doc: &mut GuidanceDoc,
+    cited: &CitedArticles,
+) -> Result<Option<String>, GuidanceError> {
+    let fixed = metadata_cost(doc, cited)
         .saturating_add(GUIDANCE_CONSTANTS_RESERVE_CHARS)
         .saturating_add(DEGRADE_NOTE_RESERVE)
         .saturating_add(LIST_FIELD_RESERVE);
     let over = |list: usize| fixed.saturating_add(list) > METADATA_TARGET_CHARS;
-    let shortened = match &mut doc.content {
-        GuidanceContent::Sheet { references, .. } => strip_from_end(
-            references.references_mut(),
-            |kept| over(list_cost(kept, reference_cost)),
-            |reference| reference.shorten_title(REFERENCE_TITLE_SHORT_CHARS),
-        ),
-        GuidanceContent::Folder(_) | GuidanceContent::Theme(_) => 0,
+    let (shortened, dropped_complements) = match &mut doc.content {
+        GuidanceContent::Sheet { references, .. } => {
+            let shortened = strip_from_end(
+                references.references_mut(),
+                |kept| over(list_cost(kept, reference_cost)),
+                |reference| reference.shorten_title(REFERENCE_TITLE_SHORT_CHARS),
+            );
+            let dropped = strip_from_end(
+                references.references_mut(),
+                |kept| over(list_cost(kept, reference_cost)),
+                LegalReference::drop_complement,
+            );
+            (shortened, dropped)
+        }
+        GuidanceContent::Folder(_) | GuidanceContent::Theme(_) => (0, 0),
     };
     let list = match &doc.content {
         GuidanceContent::Sheet { references, .. } => {
@@ -164,7 +181,9 @@ fn fit_metadata(doc: &mut GuidanceDoc) -> Result<Option<String>, GuidanceError> 
     if over(list) {
         return Err(GuidanceError::EntryTooLarge { source_url: doc.source_url.clone() });
     }
-    Ok((shortened > 0).then(|| references_note(shortened)))
+    let titles = (shortened > 0).then(|| references_note(shortened));
+    let complements = (dropped_complements > 0).then(|| complements_note(dropped_complements));
+    Ok(join_notes([titles, complements]))
 }
 
 /// Note des titres de références raccourcis : leur nombre, et ce qui reste entier.
@@ -180,10 +199,24 @@ fn references_note(count: usize) -> String {
     )
 }
 
+/// Note des compléments de références retirés : leur nombre, et ce qui reste entier.
+fn complements_note(count: usize) -> String {
+    let subject = if count == 1 {
+        "1 reference complement was".to_owned()
+    } else {
+        format!("{count} reference complements were")
+    };
+    format!(
+        "{subject} left out to keep the response under 45,000 characters; each reference keeps \
+         its id and source_url."
+    )
+}
+
 /// Longueur du JSON compact des métadonnées de `doc`, sans sa liste ni la lecture : `id`,
 /// `audience`, `kind`, `title`, `citation` et `source_url` toujours ; `sheet_type`,
-/// `description`, `theme`, `path`, `updated` et `legal_references_truncated` s'ils sont présents.
-fn metadata_cost(doc: &GuidanceDoc) -> usize {
+/// `description`, `theme`, `path`, `updated`, `legal_references_truncated`, `cited_articles` et
+/// `cited_articles_truncated` s'ils sont présents.
+fn metadata_cost(doc: &GuidanceDoc, cited: &CitedArticles) -> usize {
     let mut json = JsonObject::default();
     json.text("id", doc.id.as_str());
     json.text("audience", doc.audience.name());
@@ -201,6 +234,10 @@ fn metadata_cost(doc: &GuidanceDoc) -> usize {
     if matches!(&doc.content, GuidanceContent::Sheet { references, .. } if references.truncated()) {
         json.raw("legal_references_truncated", 4);
     }
+    json.optional_texts("cited_articles", &cited.articles);
+    if cited.truncated {
+        json.raw("cited_articles_truncated", 4);
+    }
     json.total()
 }
 
@@ -213,12 +250,13 @@ fn list_cost<T>(items: &[T], cost: fn(&T) -> usize) -> usize {
         .saturating_add(items.len().saturating_sub(1))
 }
 
-/// Longueur du JSON compact d'une référence : `source_url` toujours, `id` et `title` s'ils sont
-/// présents.
+/// Longueur du JSON compact d'une référence : `source_url` toujours, `id`, `title` et `complement`
+/// s'ils sont présents.
 fn reference_cost(reference: &LegalReference) -> usize {
     let mut json = JsonObject::default();
     json.optional_text("id", reference.id());
     json.optional_text("title", reference.title());
+    json.optional_text("complement", reference.complement());
     json.text("source_url", reference.source_url());
     json.total()
 }
@@ -236,7 +274,10 @@ fn entry_cost(entry: &NavigationEntry) -> usize {
 
 #[cfg(test)]
 mod tests {
-    use lf_domain::{guidance::legal_references, text::SummarySource};
+    use lf_domain::{
+        guidance::{RawLegalLink, legal_references, legal_references_with_complements},
+        text::SummarySource,
+    };
     use pretty_assertions::assert_eq;
 
     use super::*;
@@ -305,6 +346,8 @@ mod tests {
         assert_eq!(output.doc.text().map(lf_domain::text::LongText::as_str), Some(""));
         assert_eq!((&output.doc.title, output.doc.citation()), (&doc.title, doc.citation()));
         assert_eq!(references_of(&output.doc)[0].source_url(), ARTICLE_URL);
+        assert_eq!(output.cited.articles, ["Code civil, art. 1240"]);
+        assert!(!output.cited.truncated);
         assert_eq!(output.file, file(Audience::Particuliers));
         let returned = 34 + summary.text.chars().count();
         assert_eq!(output.output_count_or_size(), u64::try_from(returned).unwrap());
@@ -337,6 +380,7 @@ mod tests {
         let (output, _) = run(input, Ok(found(doc))).await;
         let output = output.unwrap();
         assert_eq!(output.reading, None);
+        assert_eq!(output.cited, CitedArticles::default());
         assert_eq!(output.doc.content, GuidanceContent::Folder(entries));
         assert_eq!((output.output_count_or_size(), output.entry()), (2, "N31675.xml".to_owned()));
     }
@@ -474,7 +518,7 @@ mod tests {
             assert!(reference.id().is_some());
         }
         let list = list_cost(kept, reference_cost);
-        let fixed = metadata_cost(&output.doc)
+        let fixed = metadata_cost(&output.doc, &output.cited)
             + GUIDANCE_CONSTANTS_RESERVE_CHARS
             + DEGRADE_NOTE_RESERVE
             + LIST_FIELD_RESERVE;
@@ -486,32 +530,75 @@ mod tests {
     /// titre de la dernière référence.
     #[test]
     fn metadata_exactly_at_the_target_are_kept_whole() {
+        let none = CitedArticles::default();
         let doc_with = |description: usize| GuidanceDoc {
             description: Some("d".repeat(description)),
             ..with_references(10, 200)
         };
         let probe = doc_with(1);
-        let fixed = metadata_cost(&probe)
+        let fixed = metadata_cost(&probe, &none)
             + GUIDANCE_CONSTANTS_RESERVE_CHARS
             + DEGRADE_NOTE_RESERVE
             + LIST_FIELD_RESERVE;
         let list = list_cost(references_of(&probe), reference_cost);
         let description = 1 + METADATA_TARGET_CHARS - fixed - list;
         let mut exact = doc_with(description);
-        assert_eq!(fit_metadata(&mut exact), Ok(None));
+        assert_eq!(fit_metadata(&mut exact, &none), Ok(None));
         assert!(references_of(&exact).iter().all(|r| r.title().unwrap().chars().count() == 200));
         let mut over = doc_with(description + 1);
-        assert_eq!(fit_metadata(&mut over), Ok(Some(references_note(1))));
+        assert_eq!(fit_metadata(&mut over, &none), Ok(Some(references_note(1))));
+    }
+
+    /// `cited_articles` est calculé avant que `fit_metadata` ne raccourcisse les titres, et les
+    /// compléments sont retirés par la fin après les titres si nécessaire.
+    #[tokio::test]
+    async fn cited_articles_precede_title_shortening_and_complements_drop_after_titles() {
+        let long_title = format!("{} Code civil : article 1240", "Préambule long ".repeat(40));
+        let complement = "c".repeat(200);
+        let urls: Vec<String> = (0..50)
+            .map(|n| {
+                format!(
+                    "https://www.legifrance.gouv.fr/codes/section_lc/LEGITEXT000006070721/LEGISCTA{n:012}"
+                )
+            })
+            .collect();
+        let filler = "t".repeat(120);
+        let refs = legal_references_with_complements(urls.iter().enumerate().map(|(i, url)| {
+            let title = if i == 49 { long_title.as_str() } else { filler.as_str() };
+            RawLegalLink { title: Some(title), complement: Some(complement.as_str()), url }
+        }));
+        let doc = GuidanceDoc {
+            description: Some("d".repeat(2_000)),
+            ..sheet_citing(Audience::Particuliers, "F1437", "Texte.", refs)
+        };
+        let (output, _) = run(asking("F1437"), Ok(found(doc))).await;
+        let output = output.unwrap();
+        // L'article à la fin du 50e titre long (raccourci à 120 car.) est bien dans `cited_articles`.
+        assert_eq!(output.cited.articles, ["Code civil, art. 1240"]);
+        let kept = references_of(&output.doc);
+        let dropped = kept.iter().filter(|r| r.complement().is_none()).count();
+        assert!(dropped > 0 && dropped < 50);
+        assert!(kept[49].title().unwrap().ends_with('…'));
+        assert_eq!(
+            output.reading.unwrap().note,
+            Some(format!("{} {}", references_note(1), complements_note(dropped)))
+        );
     }
 
     #[test]
-    fn one_shortened_reference_title_is_named_in_the_singular() {
+    fn one_shortened_reference_title_and_dropped_complement_are_named_in_the_singular() {
         assert_eq!(
             references_note(1),
             "1 long reference title was shortened to keep the response under 45,000 characters; \
              each reference keeps its id and source_url."
         );
         assert!(references_note(3).starts_with("3 long reference titles were"));
+        assert_eq!(
+            complements_note(1),
+            "1 reference complement was left out to keep the response under 45,000 characters; \
+             each reference keeps its id and source_url."
+        );
+        assert!(complements_note(3).starts_with("3 reference complements were"));
     }
 
     /// Des métadonnées qui ne tiennent pas, même titres raccourcis, ou des entrées trop
@@ -544,13 +631,21 @@ mod tests {
     /// Les tailles calculées sont celles du JSON compact que la vue écrira.
     #[test]
     fn references_and_entries_cost_their_compact_json() {
-        let found = legal_references([
-            (Some("Code \"civil\""), ARTICLE_URL),
-            (None, "https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000000886460"),
+        let found = legal_references_with_complements([
+            RawLegalLink {
+                title: Some("Code \"civil\""),
+                complement: Some("Principe \"clé\""),
+                url: ARTICLE_URL,
+            },
+            RawLegalLink {
+                title: None,
+                complement: None,
+                url: "https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000000886460",
+            },
         ]);
         let (with_id, without) = (&found.references()[0], &found.references()[1]);
         let json = format!(
-            r#"{{"id":"LEGIARTI000032041571","title":"Code \"civil\"","source_url":"{ARTICLE_URL}"}}"#
+            r#"{{"id":"LEGIARTI000032041571","title":"Code \"civil\"","complement":"Principe \"clé\"","source_url":"{ARTICLE_URL}"}}"#
         );
         assert_eq!(reference_cost(with_id), json.chars().count());
         assert_eq!(
@@ -570,9 +665,10 @@ mod tests {
         assert_eq!(list_cost::<NavigationEntry>(&[], entry_cost), 0);
     }
 
-    /// Les métadonnées comptent chaque champ présent, et le drapeau des références coupées.
+    /// Les métadonnées comptent chaque champ présent, les articles cités et les drapeaux de coupe.
     #[test]
     fn metadata_cost_follows_the_fields_present() {
+        let none = CitedArticles::default();
         let full = sheet(Audience::Particuliers, "F1437", "Texte.");
         let bare = GuidanceDoc {
             sheet_type: None,
@@ -587,14 +683,22 @@ mod tests {
         );
         let citation_gap = full.citation().chars().count() - bare.citation().chars().count();
         assert_eq!(
-            metadata_cost(&full) - metadata_cost(&bare),
+            metadata_cost(&full, &none) - metadata_cost(&bare, &none),
             extra.chars().count() + citation_gap
         );
         let truncated = with_references(51, 10);
         let fifty = with_references(50, 10);
         assert_eq!(
-            metadata_cost(&truncated) - metadata_cost(&fifty),
+            metadata_cost(&truncated, &none) - metadata_cost(&fifty, &none),
             r#","legal_references_truncated":true"#.len()
+        );
+        let cited =
+            CitedArticles { articles: vec!["Code civil, art. 1240".to_owned()], truncated: true };
+        assert_eq!(
+            metadata_cost(&full, &cited) - metadata_cost(&full, &none),
+            r#","cited_articles":["Code civil, art. 1240"],"cited_articles_truncated":true"#
+                .chars()
+                .count()
         );
     }
 }

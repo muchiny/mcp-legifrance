@@ -3,9 +3,11 @@
 //!
 //! # Validation
 //!
-//! Sans réseau et dans l'ordre de la référence : `query` (requise, puis réduite à ses mots : une
-//! requête sans lettre ni chiffre est refusée ici), `audience`, `page_size` (1 à 50), `page`. Le
-//! premier échec est rendu ; aucun appel au port ne part.
+//! Sans réseau et dans l'ordre de la référence (ADR-0038, variante B1) : au moins un critère
+//! parmi `query`, `legifrance_id` ou `cited_article` (`legifrance_id` et `cited_article` sont
+//! mutuellement exclusifs ; `query` peut affiner l'un ou l'autre, sinon est réduit à ses mots),
+//! puis `audience`, `page_size` (1 à 50), `page`. Le premier échec est rendu ; aucun appel au port
+//! ne part.
 //!
 //! # Réponse du port
 //!
@@ -29,7 +31,12 @@
 use std::num::NonZeroU32;
 
 use lf_domain::{
-    guidance::{AudienceFilter, GuidanceHit, GuidanceQuery, GuidanceTerms},
+    DomainError,
+    guidance::{
+        ArticleQuery, AudienceFilter, GuidanceCriterion, GuidanceHit, GuidanceQuery, GuidanceTerms,
+        ReverseMatchKind, ReverseTarget,
+    },
+    id::AnyId,
     search::{PageSize, has_more},
 };
 
@@ -51,12 +58,31 @@ const TOOL: ToolName = ToolName::FR_SEARCH_SERVICE_PUBLIC;
 /// `page_size` maximal (05 §5.16).
 pub(crate) const PAGE_SIZE_MAX: u32 = 50;
 
-/// Note d'une recherche sans résultat : ce que la recherche lit, ce que l'appelant peut changer,
-/// et que le vide ne prouve rien.
+/// Note d'une recherche textuelle sans résultat : ce que la recherche lit, ce que l'appelant peut
+/// changer, et que le vide ne prouve rien.
 pub(crate) const NO_MATCH_NOTE: &str = "No sheet or folder has these words in its title or \
      summary (the search does not read the full text). Try fewer or other words, \
      audience=\"entreprendre\" or \"all\", or browse a folder (N... id) with \
      fr_get_service_public; an empty result does not mean nothing is published on the subject.";
+
+/// Note d'une recherche inverse sans résultat (ADR-0038) : rappelle le périmètre et les pistes.
+pub(crate) const NO_REVERSE_MATCH_NOTE: &str = "No Service-Public sheet matches this legal \
+     reference in its legal_references for the selected audience. Try audience=\"all\", \
+     cited_article instead of legifrance_id (a sheet may link to a section or another version), \
+     or a word search with query; an empty result does not mean nothing is published on the \
+     subject.";
+
+/// Message quand aucun des trois critères de recherche n'est fourni (ADR-0038, B1).
+pub(crate) const CRITERIA_REQUIRED: &str =
+    "At least one of query, legifrance_id, or cited_article is required.";
+
+/// Message quand `legifrance_id` et `cited_article` sont passés ensemble.
+pub(crate) const REVERSE_FILTERS_CONFLICT: &str = "legifrance_id and cited_article cannot be used \
+     together; pass legifrance_id for an exact Legifrance id, or cited_article for a code article.";
+
+/// Message quand `query` est fourni vide ou blanc alors qu'un filtre inverse est présent.
+pub(crate) const OPTIONAL_QUERY_EMPTY: &str = "query, when provided, must contain at least one \
+     searchable word; omit it or give a few plain words.";
 
 /// Détail de journal d'une page plus longue que demandé.
 const TOO_MANY_HITS: &str = "more hits than the requested page_size";
@@ -102,12 +128,43 @@ impl<'a, G: PublicGuidance> SearchServicePublicUseCase<'a, G> {
 
 /// Requête validée du port, ou premier argument refusé.
 fn query_of(input: &SearchServicePublicInput) -> Result<GuidanceQuery, AppError> {
-    let raw = input.query.as_deref().ok_or_else(|| messages::required("query"))?;
-    let terms = GuidanceTerms::parse(raw).map_err(|error| messages::domain(TOOL, &error))?;
+    let criterion = match (
+        input.query.as_deref(),
+        input.legifrance_id.as_deref(),
+        input.cited_article.as_deref(),
+    ) {
+        (None, None, None) => return Err(messages::invalid_argument(CRITERIA_REQUIRED)),
+        (_, Some(_), Some(_)) => return Err(messages::invalid_argument(REVERSE_FILTERS_CONFLICT)),
+        (Some(raw), None, None) => GuidanceCriterion::Text(
+            GuidanceTerms::parse(raw).map_err(|error| messages::domain(TOOL, &error))?,
+        ),
+        (raw_query, Some(raw_id), None) => {
+            let terms = optional_terms(raw_query)?;
+            let id = AnyId::parse(raw_id)
+                .map_err(|error| messages::domain_arg(TOOL, Some("legifrance_id"), &error))?;
+            GuidanceCriterion::Reverse { target: ReverseTarget::LegifranceId(id), terms }
+        }
+        (raw_query, None, Some(raw_article)) => {
+            let terms = optional_terms(raw_query)?;
+            let article =
+                ArticleQuery::parse(raw_article).map_err(|error| messages::domain(TOOL, &error))?;
+            GuidanceCriterion::Reverse { target: ReverseTarget::CitedArticle(article), terms }
+        }
+    };
     let audience = audience_of(input.audience.as_deref())?;
     let page_size = page_size_of(input.page_size)?;
     let page: NonZeroU32 = page_of(input.page)?;
-    Ok(GuidanceQuery { terms, audience, page, page_size })
+    Ok(GuidanceQuery { criterion, audience, page, page_size })
+}
+
+/// Analyse `query` quand elle sert d'affinage facultatif d'une recherche inverse : une chaîne
+/// vide ou blanche n'émet pas le message contradictoire « `query` is required ».
+fn optional_terms(raw: Option<&str>) -> Result<Option<GuidanceTerms>, AppError> {
+    let Some(raw) = raw else { return Ok(None) };
+    GuidanceTerms::parse(raw).map(Some).map_err(|error| match error {
+        DomainError::EmptyQuery => messages::invalid_argument(OPTIONAL_QUERY_EMPTY),
+        other => messages::domain(TOOL, &other),
+    })
 }
 
 /// `audience` : `particuliers` par défaut, insensible à la casse et aux espaces de bord.
@@ -161,6 +218,10 @@ fn present(query: &GuidanceQuery, found: GuidanceFound) -> SearchServicePublicOu
         .map(|&audience| ArchiveFile { audience, last_modified: date_of(audience) })
         .collect();
     let empty = page.total == 0 && page.hits.is_empty();
+    let empty_note = match query.criterion {
+        GuidanceCriterion::Text(_) => NO_MATCH_NOTE,
+        GuidanceCriterion::Reverse { .. } => NO_REVERSE_MATCH_NOTE,
+    };
     let mut output = SearchServicePublicOutput {
         audience: query.audience,
         total: page.total,
@@ -168,7 +229,7 @@ fn present(query: &GuidanceQuery, found: GuidanceFound) -> SearchServicePublicOu
         has_more: has_more(query.page, query.page_size, page.total),
         hits: page.hits,
         files,
-        note: empty.then(|| NO_MATCH_NOTE.to_owned()),
+        note: empty.then(|| empty_note.to_owned()),
     };
     fit_under_target(&mut output);
     output
@@ -254,7 +315,8 @@ fn page_cost(hits: &[GuidanceHit]) -> usize {
 }
 
 /// Longueur du JSON compact d'un résultat, telle que la vue l'écrit : `id`, `audience`, `kind`,
-/// `title` et `source_url` toujours ; `path` s'il n'est pas vide, `updated` s'il est connu.
+/// `title` et `source_url` toujours ; `path` s'il n'est pas vide, `updated` s'il est connu,
+/// `match_kind` et `matched_range` sur une recherche inverse.
 fn hit_cost(hit: &GuidanceHit) -> usize {
     let mut json = JsonObject::default();
     json.text("id", hit.id.as_str());
@@ -266,6 +328,8 @@ fn hit_cost(hit: &GuidanceHit) -> usize {
         json.raw("updated", ISO_DATE_CHARS.saturating_add(2));
     }
     json.text("source_url", hit.source_url.as_str());
+    json.optional_text("match_kind", hit.match_kind.map(ReverseMatchKind::as_str));
+    json.optional_text("matched_range", hit.matched_range.as_deref());
     json.total()
 }
 
@@ -377,9 +441,53 @@ mod tests {
     #[tokio::test]
     async fn arguments_are_checked_in_order_before_any_call() {
         let without_words = messages::domain(TOOL, &GuidanceTerms::parse("?!").unwrap_err());
+        let bad_id =
+            messages::domain_arg(TOOL, Some("legifrance_id"), &AnyId::parse("BAD").unwrap_err());
+        let bad_article = messages::domain(TOOL, &ArticleQuery::parse("article 9").unwrap_err());
         let rows = [
-            (SearchServicePublicInput::default(), "query is required."),
+            (SearchServicePublicInput::default(), CRITERIA_REQUIRED),
+            (
+                SearchServicePublicInput {
+                    legifrance_id: Some("LEGIARTI000025938454".to_owned()),
+                    cited_article: Some("Code civil, art. 1240".to_owned()),
+                    ..Default::default()
+                },
+                REVERSE_FILTERS_CONFLICT,
+            ),
+            (words(""), "query is required."),
             (words(" ?! "), without_words.message()),
+            (
+                SearchServicePublicInput {
+                    query: Some("   ".to_owned()),
+                    legifrance_id: Some("LEGIARTI000025938454".to_owned()),
+                    ..Default::default()
+                },
+                OPTIONAL_QUERY_EMPTY,
+            ),
+            (
+                SearchServicePublicInput {
+                    query: Some("?!".to_owned()),
+                    cited_article: Some("Code civil, art. 1240".to_owned()),
+                    ..Default::default()
+                },
+                without_words.message(),
+            ),
+            (
+                SearchServicePublicInput {
+                    legifrance_id: Some("BAD".to_owned()),
+                    audience: Some("inconnu".to_owned()),
+                    ..Default::default()
+                },
+                bad_id.message(),
+            ),
+            (
+                SearchServicePublicInput {
+                    cited_article: Some("article 9".to_owned()),
+                    audience: Some("inconnu".to_owned()),
+                    ..Default::default()
+                },
+                bad_article.message(),
+            ),
             (
                 SearchServicePublicInput {
                     audience: Some("associations".to_owned()),
@@ -412,6 +520,82 @@ mod tests {
             assert_eq!((error.code(), error.message()), (Some(ErrorCode::InvalidArg), message));
             assert_eq!(guidance.calls(), 0);
         }
+    }
+
+    #[tokio::test]
+    async fn reverse_lookups_forward_their_target_optional_terms_and_empty_note() {
+        // 1. Par `legifrance_id` seul.
+        let by_id = SearchServicePublicInput {
+            legifrance_id: Some(" legiarti000025938454 ".to_owned()),
+            ..Default::default()
+        };
+        let (output, guidance) =
+            run(by_id, Ok(found(AudienceFilter::Particuliers, 0, Vec::new()))).await;
+        let output = output.unwrap();
+        assert_eq!(output.note.as_deref(), Some(NO_REVERSE_MATCH_NOTE));
+        assert_eq!(
+            guidance.seen_requests(),
+            [GuidanceRequest::Search(GuidanceQuery {
+                criterion: GuidanceCriterion::Reverse {
+                    target: ReverseTarget::LegifranceId(
+                        AnyId::parse("LEGIARTI000025938454").unwrap(),
+                    ),
+                    terms: None,
+                },
+                audience: AudienceFilter::Particuliers,
+                page: NonZeroU32::MIN,
+                page_size: PageSize::DEFAULT,
+            })]
+        );
+
+        // 2. Par `legifrance_id` + affinage `query`.
+        let by_id_narrowed = SearchServicePublicInput {
+            query: Some("saisie".to_owned()),
+            legifrance_id: Some("LEGIARTI000025938454".to_owned()),
+            ..Default::default()
+        };
+        let (output, guidance) =
+            run(by_id_narrowed, Ok(found(AudienceFilter::Particuliers, 0, Vec::new()))).await;
+        assert_eq!(output.unwrap().note.as_deref(), Some(NO_REVERSE_MATCH_NOTE));
+        assert_eq!(
+            guidance.seen_requests(),
+            [GuidanceRequest::Search(GuidanceQuery {
+                criterion: GuidanceCriterion::Reverse {
+                    target: ReverseTarget::LegifranceId(
+                        AnyId::parse("LEGIARTI000025938454").unwrap(),
+                    ),
+                    terms: Some(GuidanceTerms::parse("saisie").unwrap()),
+                },
+                audience: AudienceFilter::Particuliers,
+                page: NonZeroU32::MIN,
+                page_size: PageSize::DEFAULT,
+            })]
+        );
+
+        // 3. Par `cited_article` + affinage `query`.
+        let by_article = SearchServicePublicInput {
+            query: Some("saisie".to_owned()),
+            cited_article: Some("Code civil, art. 1240".to_owned()),
+            audience: Some("all".to_owned()),
+            ..Default::default()
+        };
+        let (output, guidance) =
+            run(by_article, Ok(found(AudienceFilter::All, 0, Vec::new()))).await;
+        assert_eq!(output.unwrap().note.as_deref(), Some(NO_REVERSE_MATCH_NOTE));
+        assert_eq!(
+            guidance.seen_requests(),
+            [GuidanceRequest::Search(GuidanceQuery {
+                criterion: GuidanceCriterion::Reverse {
+                    target: ReverseTarget::CitedArticle(
+                        ArticleQuery::parse("Code civil, art. 1240").unwrap(),
+                    ),
+                    terms: Some(GuidanceTerms::parse("saisie").unwrap()),
+                },
+                audience: AudienceFilter::All,
+                page: NonZeroU32::MIN,
+                page_size: PageSize::DEFAULT,
+            })]
+        );
     }
 
     #[tokio::test]
@@ -624,8 +808,16 @@ mod tests {
         let unplaced = GuidanceHit { path: Vec::new(), ..dated.clone() };
         let path = r#","path":["Argent","Banque","Compte bancaire"]"#;
         assert_eq!(hit_cost(&unplaced), json.chars().count() - path.len());
-        let quoted = GuidanceHit { path: vec!["\"a\"".to_owned()], ..dated };
+        let quoted = GuidanceHit { path: vec!["\"a\"".to_owned()], ..dated.clone() };
         assert_eq!(hit_cost(&quoted), hit_cost(&unplaced) + r#","path":["\"a\""]"#.len());
+        let ranged = GuidanceHit {
+            match_kind: Some(ReverseMatchKind::Range),
+            matched_range: Some("Code civil, art. 1240 à 1244".to_owned()),
+            ..dated
+        };
+        let reverse_tail =
+            r#","match_kind":"range","matched_range":"Code civil, art. 1240 à 1244""#;
+        assert_eq!(hit_cost(&ranged), json.chars().count() + reverse_tail.chars().count());
         assert_eq!(page_cost(&[]), 0);
     }
 }

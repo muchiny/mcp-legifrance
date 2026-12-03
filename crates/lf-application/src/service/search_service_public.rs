@@ -95,7 +95,12 @@ mod tests {
     async fn a_refused_argument_or_a_port_failure_is_audited_with_its_code() {
         let (service, log) = service_with_guidance();
         let error = service.search_service_public(call("{}", None), pending()).await.unwrap_err();
-        assert_eq!(error, AppError::invalid_argument("query is required."));
+        assert_eq!(
+            error,
+            AppError::invalid_argument(
+                "At least one of query, legifrance_id, or cited_article is required."
+            )
+        );
         let rejected = ToolCall {
             input: Err(InputError { message: "foo: unknown field `foo`".to_owned() }),
             canonical: CanonicalInput::new(r#"{"foo":1}"#),

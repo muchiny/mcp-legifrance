@@ -321,9 +321,34 @@ expression: report
     "under_estimation_target": true
   },
   {
+    "case": "service_public_get_40000_char_window_with_50_references_complements_and_50_cited_articles",
+    "kept": {
+      "cited_articles": 50,
+      "complements_dropped": 39,
+      "references": 50,
+      "window": {
+        "text_length": 58498,
+        "window_chars": 9999
+      }
+    },
+    "outcome": "rendered",
+    "tool": "fr_get_service_public",
+    "under_estimation_target": true
+  },
+  {
+    "case": "service_public_reverse_search_50_hits_with_matched_range",
+    "kept": {
+      "hits": 50,
+      "titles_shortened": 29
+    },
+    "outcome": "rendered",
+    "tool": "fr_search_service_public",
+    "under_estimation_target": true
+  },
+  {
     "case": "service_public_get_folder_with_100_entries",
     "kept": {
-      "chars": 12639,
+      "chars": 12751,
       "entries": 100
     },
     "outcome": "rendered",

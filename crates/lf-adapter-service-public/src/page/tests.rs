@@ -113,6 +113,21 @@ fn a_real_sheet_becomes_its_page() {
     assert_eq!(titles[0], "Code des procédures civiles de l'exécution : articles L162-1 à L162-2");
     assert_eq!(titles[1], "Code des procédures civiles d'exécution : article R162-7");
     assert!(titles[2].starts_with("Décret n°2025-293 du 29 mars 2025"));
+    let complements: Vec<Option<&str>> =
+        references.iter().map(LegalReference::complement).collect();
+    assert_eq!(
+        complements,
+        [
+            Some("Bénéficiaires"),
+            Some("Articulation du SBI avec des sommes saisissables"),
+            Some("Montant"),
+        ]
+    );
+    // `reference_links` n'accepte que `<Publication>` et collecte `dc:source` + `<Reference>`.
+    let root = parse(F1437).unwrap();
+    assert_eq!(reference_links(&root).len(), 6);
+    let not_pub = parse(b"<Menu><Reference URL=\"https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000025938454\"/></Menu>").unwrap();
+    assert!(reference_links(&not_pub).is_empty());
 }
 
 #[test]

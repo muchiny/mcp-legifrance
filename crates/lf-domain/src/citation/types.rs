@@ -517,7 +517,7 @@ pub struct ArticleRef {
 }
 
 /// Préfixe d'un numéro d'article de code.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub enum ArticlePrefix {
     /// Partie législative.
     L,
@@ -680,7 +680,7 @@ impl LatinAdverb {
 }
 
 /// Numéro d'article (annexe B §6.3). `num_key()` est la forme envoyée à l'API.
-#[derive(Clone, PartialEq, Eq, Debug)]
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct ArticleNum {
     /// Préfixe (`L`, `R*`…).
     pub prefix: Option<ArticlePrefix>,

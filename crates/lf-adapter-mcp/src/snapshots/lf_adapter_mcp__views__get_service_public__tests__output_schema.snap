@@ -17,6 +17,17 @@ expression: schema
     "citation": {
       "type": "string"
     },
+    "cited_articles": {
+      "description": "Code articles cited by the sheet's legal references, at most 50: check them with fr_verify_citations.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "cited_articles_truncated": {
+      "description": "true when cited_articles is incomplete.",
+      "type": "boolean"
+    },
     "description": {
       "type": "string"
     },
@@ -69,6 +80,9 @@ expression: schema
       "description": "Legifrance texts the sheet relies on, at most 50; id is given when a tool of this server reads it.",
       "items": {
         "properties": {
+          "complement": {
+            "type": "string"
+          },
           "id": {
             "type": "string"
           },
