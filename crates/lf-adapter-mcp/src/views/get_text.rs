@@ -12,6 +12,7 @@
 
 use lf_application::output::get_text::GetTextOutput;
 use lf_domain::{
+    authority,
     contract::{Citable, Eli},
     date::CivilDate,
     id::{ArticleId, DocumentId},
@@ -21,6 +22,7 @@ use schemars::JsonSchema;
 use serde::Serialize;
 
 use super::{
+    authority::TextAuthorityView,
     common::{date_unless_sentinel, etat_code},
     fit::fit_under_cap,
     reading::ReadingView,
@@ -66,6 +68,9 @@ pub(crate) struct ArticleView {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(with = "String")]
     eli: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "TextAuthorityView")]
+    authority: Option<TextAuthorityView>,
     citation: String,
     source_url: String,
     #[serde(flatten)]
@@ -149,6 +154,7 @@ impl From<GetTextOutput> for ArticleView {
         let mut reading = ReadingView::from(reading);
         reading.note = join_notes(reading.note.take(), version_note);
         let contract = article.contract();
+        let authority = authority::for_article(&article).and_then(TextAuthorityView::from_source);
         let mut view = Self {
             article_id: article.article_id.as_str().to_owned(),
             num: article.num,
@@ -160,6 +166,7 @@ impl From<GetTextOutput> for ArticleView {
             date_fin: date_unless_sentinel(article.date_fin),
             nota,
             eli: contract.eli.as_ref().map(Eli::as_str).map(str::to_owned),
+            authority,
             citation: contract.citation.as_str().to_owned(),
             source_url: contract.source_url.to_string(),
             reading,
@@ -305,9 +312,42 @@ mod tests {
 
         assert_eq!(view["article_id"], "KALIARTI000005805295");
         assert_eq!(view["parent_id"], "KALITEXT000005635534");
+        assert_eq!(view["authority"], "collective_agreement");
         assert_eq!(
             view["source_url"],
             "https://www.legifrance.gouv.fr/conv_coll/id/KALIARTI000005805295"
+        );
+    }
+
+    #[test]
+    fn authority_reflects_code_prefixes_loda_parents_and_omits_ambiguous_cases() {
+        let with_num = |num: &str| ArticleText { num: Some(num.to_owned()), ..article() };
+        assert_eq!(
+            view_json(output(with_num("L. 1234-1"), whole("T.")))["authority"],
+            "legislation"
+        );
+        assert_eq!(
+            view_json(output(with_num("R. 1234-1"), whole("T.")))["authority"],
+            "regulation"
+        );
+        assert!(view_json(output(with_num("9"), whole("T."))).get("authority").is_none());
+
+        let with_parent = |nature: &str| ArticleText {
+            num: Some("1".to_owned()),
+            parent: Some(ParentText::new(
+                DocumentId::parse("LEGITEXT000033205014").unwrap(),
+                Some(nature),
+            )),
+            ..article()
+        };
+        assert_eq!(view_json(output(with_parent("LOI"), whole("T.")))["authority"], "legislation");
+        assert_eq!(
+            view_json(output(with_parent("ORDONNANCE"), whole("T.")))["authority"],
+            "ordinance"
+        );
+        assert_eq!(
+            view_json(output(with_parent("DECRET"), whole("T.")))["authority"],
+            "regulation"
         );
     }
 
@@ -959,6 +999,7 @@ mod tests {
             names,
             [
                 "article_id",
+                "authority",
                 "citation",
                 "code_title",
                 "date_debut",
@@ -979,6 +1020,10 @@ mod tests {
                 "text",
                 "text_length",
             ]
+        );
+        assert_eq!(
+            properties["authority"]["enum"],
+            json!(["collective_agreement", "legislation", "ordinance", "regulation"])
         );
         let mut required: Vec<&str> =
             schema["required"].as_array().unwrap().iter().filter_map(Value::as_str).collect();

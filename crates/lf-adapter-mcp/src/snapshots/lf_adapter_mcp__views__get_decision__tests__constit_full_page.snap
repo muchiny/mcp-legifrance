@@ -3,6 +3,7 @@ source: crates/lf-adapter-mcp/src/views/get_decision.rs
 expression: to_value(window)
 ---
 {
+  "authority": "constitutional_ruling",
   "citation": "Cons. const., décision n° 2025-1173 QPC du 7 novembre 2025",
   "date": "2025-11-07",
   "decision_id": "CONSTEXT000052555275",

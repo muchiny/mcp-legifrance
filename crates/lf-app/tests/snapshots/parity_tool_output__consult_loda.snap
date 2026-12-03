@@ -8,6 +8,7 @@ expression: consult_loda
     "loi numérique",
     "loi Lemaire [2016]"
   ],
+  "authority": "legislation",
   "citation": "LOI n° 2016-1321 du 7 octobre 2016 pour une République numérique (1)",
   "date": "[today in Paris]",
   "date_debut_version": "2023-09-08",

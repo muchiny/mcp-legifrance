@@ -3,6 +3,7 @@ source: crates/lf-app/tests/parity_tool_output.rs
 expression: consult_juri_cetat
 ---
 {
+  "authority": "supreme_court",
   "citation": "Conseil d'État, 2ème - 7ème chambres réunies, 29/05/2026, 506507",
   "date": "2026-05-29",
   "decision_id": "CETATEXT000054178503",

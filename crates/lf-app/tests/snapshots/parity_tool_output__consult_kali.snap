@@ -3,6 +3,7 @@ source: crates/lf-app/tests/parity_tool_output.rs
 expression: consult_kali
 ---
 {
+  "authority": "collective_agreement",
   "bulletin": "BO n°2024-20",
   "citation": "Annexe IX - Stipulations spécifiques applicables aux techniciens du spectacle et aux artistes interprètes, engagés pour la production de phonogrammes et vidéogrammes musicaux",
   "container_title": "Convention collective nationale de l'édition du 14 janvier 2000",

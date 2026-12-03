@@ -1,6 +1,6 @@
 # ADR-0039 — Force des sources : champ conservateur `authority` sur les lectures, notes harmonisées et quatre skills enrichies
 
-- **Statut** : **Proposé** (2026-12-01) ; accepté par la fusion de sa PR de documents. Choix du propriétaire du 2026-12-01 : « fais tout ce que tu me recommande », soit Q61 = C, Q62 = omission stricte + `ordinance` et Q63 = enrichir les quatre skills existantes.
+- **Statut** : **Accepté** (2026-12-02, fusion de la PR #131 ; précisé le 2026-12-03 : V-271, V-272, V-274 et V-275 levées sur fixtures/code/budgets, omission stricte de `authority` sur BOFiP `kind: "news"`). Choix du propriétaire du 2026-12-01 : « fais tout ce que tu me recommande », soit Q61 = C, Q62 = omission stricte + `ordinance` et Q63 = enrichir les quatre skills existantes.
 - **Date** : 2026-12-01
 - **Jalons concernés** : MA (Autorité des sources, 07 §2.19), en deux à trois PR après cette PR de documents (PR 1 : vérifications, domaine et vues ; PR 2 : quatre skills et prompt `etat_du_droit`, regroupable avec PR 1). Ajout d'un champ de sortie optionnel (`authority`) sur les neuf outils de lecture `fr_get_*` : version mineure (**1.9.0** proposée, ou regroupable avec `ML` dans **1.8.0**).
 - **Questions liées** : Q61 (architecture : Option C), Q62 (cas ambigus : omission + `ordinance`), Q63 (organisation des skills : enrichir les 4 skills existantes), toutes trois décidées le 2026-12-01.

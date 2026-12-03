@@ -5,6 +5,7 @@ expression: view(corsair())
 {
   "agreement_id": "ACCOTEXT000053643828",
   "attachment_note": "Full text is only distributed by Legifrance as a .docx attachment; consult source_url for the human-readable page. This tool returns metadata only.",
+  "authority": "company_agreement",
   "citation": "Accord d'entreprise relatif au télétravail (CORSAIR (Télétravail))",
   "code_ape": "5110Z",
   "date_depot": "2026-02-27",

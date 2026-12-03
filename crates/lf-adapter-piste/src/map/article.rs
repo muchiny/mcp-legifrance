@@ -371,7 +371,7 @@ mod tests {
 
     #[test]
     fn parent_text_rules() {
-        let code = Some(ParentText { id: civil_code(), nature: ParentNature::Code });
+        let code = Some(ParentText::new(civil_code(), Some("CODE")));
         let cases = [
             (ided(Some("LEGITEXT000006070721"), None, Some("CODE")), code.clone()),
             (ided(Some("LEGITEXT000006070721"), Some("garbage"), Some("CODE")), code.clone()),
@@ -379,17 +379,14 @@ mod tests {
             (ided(Some("  "), Some("LEGITEXT000006070721"), Some("CODE")), code),
             (
                 ided(Some("KALITEXT000005635534"), None, None),
-                Some(ParentText {
-                    id: DocumentId::parse("KALITEXT000005635534").unwrap(),
-                    nature: ParentNature::Kali,
-                }),
+                Some(ParentText::new(DocumentId::parse("KALITEXT000005635534").unwrap(), None)),
             ),
             (
                 ided(Some("JORFTEXT000033202746"), None, Some("LOI")),
-                Some(ParentText {
-                    id: DocumentId::parse("JORFTEXT000033202746").unwrap(),
-                    nature: ParentNature::Text,
-                }),
+                Some(ParentText::new(
+                    DocumentId::parse("JORFTEXT000033202746").unwrap(),
+                    Some("LOI"),
+                )),
             ),
             (ided(None, None, Some("CODE")), None),
             (ided(Some(" "), Some(""), None), None),
@@ -481,8 +478,9 @@ mod tests {
             let mut diags = Diagnostics::default();
             let found = preferred_title(titles)
                 .and_then(|chosen| consolidated_parent(titles, chosen, &mut diags));
-            let expected = expected.map(|(id, nature)| ParentText { id: doc(id), nature });
-            assert_eq!(found, expected, "{titles:?}");
+            let actual = found.map(|parent| (parent.id, parent.nature));
+            let expected = expected.map(|(id, nature)| (doc(id), nature));
+            assert_eq!(actual, expected, "{titles:?}");
             assert_eq!(diags, Diagnostics::default(), "{titles:?}");
         }
     }
@@ -803,10 +801,7 @@ mod tests {
         assert_eq!(article.num.as_deref(), Some("9"));
         assert_eq!(article.etat, Some(LegalStatus::Vigueur));
         assert_eq!(article.code_title.as_deref(), Some("Code civil"));
-        assert_eq!(
-            article.parent,
-            Some(ParentText { id: civil_code(), nature: ParentNature::Code })
-        );
+        assert_eq!(article.parent, Some(ParentText::new(civil_code(), Some("CODE"))));
         assert_eq!(article.path, ["Livre Ier : Des personnes", "Titre Ier : Des droits civils"]);
         assert_eq!(article.full_sections_titre.as_deref(), Some("Livre Ier : Des personnes"));
         assert_eq!(article.date_debut, Some(d(1970, 7, 19)));
@@ -916,7 +911,7 @@ mod tests {
     fn parent_comes_from_the_same_text_title() {
         let json = with_fields(&format!(r#""textTitles":{LAW_THEN_CODE}"#));
         let parent = run(&json, ART_9).0.unwrap().parent;
-        assert_eq!(parent, Some(ParentText { id: civil_code(), nature: ParentNature::Code }));
+        assert_eq!(parent, Some(ParentText::new(civil_code(), Some("CODE"))));
 
         let no_code = with_fields(
             r#""textTitles":[{"nature":"LOI","titre":"Loi X","cid":"JORFTEXT000033202746"}]"#,

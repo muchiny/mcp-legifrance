@@ -27,7 +27,7 @@ pub(crate) const BOFIP_ATTRIBUTION: &str = "Source : BOFiP-Impôts / DGFiP — L
 /// pour mot et y ajoute une phrase (`concat!` n'accepte que des littéraux).
 macro_rules! doctrine_note {
     () => {
-        "BOFiP is the tax administration's published doctrine: its reading of tax law, not the law itself. A taxpayer may rely on it against the administration under the conditions of article L. 80 A of the Livre des procédures fiscales. Only the publications in force today are available here: check the validity date before relying on a passage for an earlier period."
+        "BOFiP is the tax administration's published doctrine: its reading of tax law, not the law itself, and it does not bind courts. A taxpayer may rely on published doctrine against the administration under the conditions of article L. 80 A of the Livre des procédures fiscales (or article L. 80 B for an individual formal ruling). Only the publications in force today are available here: check the validity date before relying on a passage for an earlier period."
     };
 }
 pub(crate) use doctrine_note;
@@ -266,7 +266,7 @@ mod tests {
     fn the_two_constants_fit_in_the_reserve_of_the_application() {
         let constants =
             format!(r#","attribution":"{BOFIP_ATTRIBUTION}","doctrine_note":"{DOCTRINE_NOTE}""#);
-        assert_eq!(constants.chars().count(), 447);
+        assert_eq!(constants.chars().count(), 545);
         assert!(constants.chars().count() <= BOFIP_CONSTANTS_RESERVE_CHARS);
         for constant in [BOFIP_ATTRIBUTION, DOCTRINE_NOTE] {
             assert_eq!(serde_json::to_string(constant).unwrap(), format!("\"{constant}\""));
@@ -279,7 +279,9 @@ mod tests {
         assert_eq!(BOFIP_ATTRIBUTION, "Source : BOFiP-Impôts / DGFiP — Licence Ouverte 2.0");
         assert!(DOCTRINE_NOTE.starts_with("BOFiP is the tax administration's published doctrine"));
         assert!(DOCTRINE_NOTE.contains("not the law itself"));
+        assert!(DOCTRINE_NOTE.contains("does not bind courts"));
         assert!(DOCTRINE_NOTE.contains("article L. 80 A of the Livre des procédures fiscales"));
+        assert!(DOCTRINE_NOTE.contains("article L. 80 B"));
         assert!(DOCTRINE_NOTE.contains("Only the publications in force today"));
         // Aucune adresse : seuls les liens vers Légifrance sont admis dans les textes fixes.
         assert!(!DOCTRINE_NOTE.contains("http"));

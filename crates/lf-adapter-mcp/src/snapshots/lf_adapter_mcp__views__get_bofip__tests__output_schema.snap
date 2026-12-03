@@ -7,6 +7,12 @@ expression: schema
     "attribution": {
       "type": "string"
     },
+    "authority": {
+      "enum": [
+        "tax_doctrine"
+      ],
+      "type": "string"
+    },
     "citation": {
       "type": "string"
     },

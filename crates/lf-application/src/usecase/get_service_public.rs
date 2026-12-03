@@ -30,6 +30,7 @@
 //! message donne son adresse).
 
 use lf_domain::{
+    authority::SourceAuthority,
     guidance::{
         Audience, CitedArticles, GuidanceContent, GuidanceDoc, LegalReference, NavigationEntry,
         SheetId, cited_articles_from_references,
@@ -213,7 +214,7 @@ fn complements_note(count: usize) -> String {
 }
 
 /// Longueur du JSON compact des métadonnées de `doc`, sans sa liste ni la lecture : `id`,
-/// `audience`, `kind`, `title`, `citation` et `source_url` toujours ; `sheet_type`,
+/// `audience`, `kind`, `title`, `authority`, `citation` et `source_url` toujours ; `sheet_type`,
 /// `description`, `theme`, `path`, `updated`, `legal_references_truncated`, `cited_articles` et
 /// `cited_articles_truncated` s'ils sont présents.
 fn metadata_cost(doc: &GuidanceDoc, cited: &CitedArticles) -> usize {
@@ -229,6 +230,7 @@ fn metadata_cost(doc: &GuidanceDoc, cited: &CitedArticles) -> usize {
     if doc.updated.is_some() {
         json.raw("updated", ISO_DATE_FIELD);
     }
+    json.text("authority", SourceAuthority::PublicGuidance.as_str());
     json.text("citation", &doc.citation());
     json.text("source_url", doc.source_url.as_str());
     if matches!(&doc.content, GuidanceContent::Sheet { references, .. } if references.truncated()) {
@@ -678,6 +680,13 @@ mod tests {
             updated: None,
             ..full.clone()
         };
+        let bare_json = format!(
+            r#"{{"id":"F1437","audience":"particuliers","kind":"sheet","title":"{}","authority":"public_guidance","citation":"{}","source_url":"{}"}}"#,
+            bare.title,
+            bare.citation(),
+            bare.source_url.as_str()
+        );
+        assert_eq!(metadata_cost(&bare, &none), bare_json.chars().count());
         let extra = format!(
             r#","sheet_type":"Fiche d'information","description":"{DESCRIPTION}","theme":"Argent","path":["Argent","Banque"],"updated":"2026-04-01""#
         );

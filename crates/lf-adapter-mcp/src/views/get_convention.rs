@@ -12,6 +12,7 @@ use schemars::JsonSchema;
 use serde::Serialize;
 
 use super::{
+    authority::ConventionAuthorityView,
     common::{date_unless_sentinel, etat_code, title_unless_in_citation},
     fit::fit_under_cap,
     toc::TocView,
@@ -34,12 +35,16 @@ pub(crate) struct ConventionView {
     container_title: Option<String>,
     // Code d'API de l'état (VIGUEUR, VIGUEUR_ETEN, ABROGE...).
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[schemars(description = crate::views::common::ETAT_GLOSSARY_SHORT)]
     etat: Option<String>,
     // Bulletin officiel de publication.
     #[serde(skip_serializing_if = "Option::is_none")]
     bulletin: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     date_publication: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "ConventionAuthorityView")]
+    authority: Option<ConventionAuthorityView>,
     citation: String,
     source_url: String,
     #[serde(flatten)]
@@ -61,6 +66,7 @@ impl From<GetConventionOutput> for ConventionView {
             etat: etat_code(body.etat.as_ref()),
             bulletin: convention.bulletin.clone(),
             date_publication: date_unless_sentinel(body.date_parution),
+            authority: Some(ConventionAuthorityView::CollectiveAgreement),
             citation: citation.to_owned(),
             source_url: contract.source_url.to_string(),
             toc: TocView::new(&toc, toc_total, next_toc_offset, body.etat.as_ref()),
@@ -145,6 +151,7 @@ mod tests {
                 "container_title": "Convention collective nationale de l'édition du 14 janvier 2000",
                 "etat": "VIGUEUR_ETEN",
                 "bulletin": "BO n°2024-20",
+                "authority": "collective_agreement",
                 "citation": TITLE,
                 "source_url": format!("https://www.legifrance.gouv.fr/conv_coll/id/{ID}"),
                 "toc": [
@@ -177,6 +184,7 @@ mod tests {
             view_json(bare),
             json!({
                 "convention_id": ID,
+                "authority": "collective_agreement",
                 "citation": format!("Légifrance {ID}"),
                 "source_url": format!("https://www.legifrance.gouv.fr/conv_coll/id/{ID}"),
                 "toc": [],
@@ -265,10 +273,19 @@ mod tests {
         for name in ["convention_id", "citation", "source_url", "toc", "toc_total"] {
             assert!(required.contains(&json!(name)), "{name}");
         }
-        for name in ["title", "idcc", "nor", "etat", "bulletin", "next_toc_offset"] {
+        for name in ["title", "idcc", "nor", "etat", "bulletin", "authority", "next_toc_offset"] {
             assert!(!required.contains(&json!(name)), "{name}");
         }
         assert!(schema["properties"].get("date").is_none());
+        assert_eq!(schema["properties"]["authority"]["enum"], json!(["collective_agreement"]));
+        assert!(!schema.to_string().contains("null"));
+    }
+
+    #[test]
+    fn the_etat_field_carries_the_general_rule() {
+        let schema = Value::Object(output_schema::<ConventionView>().as_ref().clone());
+        let text = schema.to_string();
+        assert!(text.contains(crate::views::common::ETAT_GLOSSARY_SHORT), "{text}");
     }
 
     #[test]

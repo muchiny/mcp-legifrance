@@ -3,6 +3,7 @@ source: crates/lf-adapter-mcp/src/views/get_deliberation.rs
 expression: actual
 ---
 {
+  "authority": "regulator_decision",
   "citation": "CNIL, délibération n° SAN-2026-002 du 8 janvier 2026",
   "date": "2026-01-08",
   "date_publication": "2026-01-14",

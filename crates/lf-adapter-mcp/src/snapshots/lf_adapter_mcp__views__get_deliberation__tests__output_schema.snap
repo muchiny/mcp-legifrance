@@ -4,6 +4,12 @@ expression: schema
 ---
 {
   "properties": {
+    "authority": {
+      "enum": [
+        "regulator_decision"
+      ],
+      "type": "string"
+    },
     "citation": {
       "type": "string"
     },

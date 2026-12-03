@@ -15,11 +15,15 @@
 //! l'`outputSchema`, dont la taille compte (05 §3.4).
 
 use lf_application::output::get_judilibre::GetJudilibreOutput;
-use lf_domain::judilibre::{ContestedDecision, RelatedDecision};
+use lf_domain::{
+    authority,
+    judilibre::{ContestedDecision, RelatedDecision},
+};
 use schemars::JsonSchema;
 use serde::Serialize;
 
 use super::{
+    authority::JudilibreAuthorityView,
     fit::fit_under_cap,
     reading::ReadingView,
     search_judilibre::{ATTRIBUTION, CASE_LAW_NOTE},
@@ -59,6 +63,9 @@ pub(crate) struct CaseLawView {
     publication: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     themes: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "JudilibreAuthorityView")]
+    authority: Option<JudilibreAuthorityView>,
     citation: String,
     // Dernière mise à jour dans Judilibre (`update_date`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -158,6 +165,9 @@ impl From<GetJudilibreOutput> for CaseLawView {
             solution: decision.solution,
             publication: decision.publication,
             themes: decision.themes,
+            authority: JudilibreAuthorityView::from_source(authority::for_judilibre(
+                decision.jurisdiction,
+            )),
             citation,
             updated: decision.updated,
             visa: decision.visa.into_iter().map(|title| VisaView { title }).collect(),
@@ -312,6 +322,7 @@ mod tests {
                 "solution": "Cassation",
                 "publication": "Publié au Bulletin",
                 "themes": ["Donation"],
+                "authority": "supreme_court",
                 "citation": "Cour de cassation, Première chambre civile, 2 décembre 2020, n° 19-20.000",
                 "updated": "2024-03-01",
                 "visa": [{"title": "article 894 du code civil"}],
@@ -333,6 +344,7 @@ mod tests {
     #[test]
     fn absent_fields_and_empty_links_are_omitted() {
         let bare = CaseLawDoc {
+            jurisdiction: Court::Labour,
             mention: CaseLawMention {
                 court: "Conseil de prud'hommes".to_owned(),
                 chamber: None,
@@ -355,7 +367,7 @@ mod tests {
         assert_eq!(
             json,
             format!(
-                r#"{{"id":"5fca624b7eeb384a40cafb85","court":"Conseil de prud'hommes","date":"2023-01-18","citation":"Conseil de prud'hommes, 18 janvier 2023","attribution":{},"case_law_note":{},"summary":"Une donation entre vifs est irrévocable.","summary_source":"official","text":"Texte.","text_length":6}}"#,
+                r#"{{"id":"5fca624b7eeb384a40cafb85","court":"Conseil de prud'hommes","date":"2023-01-18","authority":"lower_court","citation":"Conseil de prud'hommes, 18 janvier 2023","attribution":{},"case_law_note":{},"summary":"Une donation entre vifs est irrévocable.","summary_source":"official","text":"Texte.","text_length":6}}"#,
                 serde_json::to_string(ATTRIBUTION).unwrap(),
                 serde_json::to_string(CASE_LAW_NOTE).unwrap()
             )
@@ -474,6 +486,10 @@ mod tests {
         let related = &schema["properties"]["related"]["items"];
         assert_eq!(related["required"], json!(["title"]));
         assert_eq!(schema["properties"]["contested"]["required"], json!(["court"]));
+        assert_eq!(
+            schema["properties"]["authority"]["enum"],
+            json!(["lower_court", "supreme_court"])
+        );
         assert!(schema["properties"].get("links_cut").is_none());
         assert!(schema["properties"].get("source_url").is_none(), "V-239");
     }

@@ -504,8 +504,11 @@ mod parity {
             "fr_search" => {
                 &["page", "has_more", "snippet", "date", "articles", "total_articles", "idcc"]
             }
-            "fr_get_act" => &["date", "jo_reference", "aliases", "toc_total", "next_toc_offset"],
+            "fr_get_act" => {
+                &["authority", "date", "jo_reference", "aliases", "toc_total", "next_toc_offset"]
+            }
             "fr_get_text" => &[
+                "authority",
                 "parent_id",
                 "path",
                 "nota",
@@ -514,12 +517,24 @@ mod parity {
                 "summary",
                 "summary_source",
             ],
-            "fr_get_decision" | "fr_get_deliberation" => {
-                &["summary", "summary_source", "text_length", "next_offset", "passages", "note"]
-            }
-            "fr_get_convention" => {
-                &["idcc", "container_title", "bulletin", "toc_total", "next_toc_offset"]
-            }
+            "fr_get_decision" | "fr_get_deliberation" => &[
+                "authority",
+                "summary",
+                "summary_source",
+                "text_length",
+                "next_offset",
+                "passages",
+                "note",
+            ],
+            "fr_get_convention" => &[
+                "authority",
+                "idcc",
+                "container_title",
+                "bulletin",
+                "toc_total",
+                "next_toc_offset",
+            ],
+            "fr_get_company_agreement" => &["authority"],
             _ => &[],
         }
     }

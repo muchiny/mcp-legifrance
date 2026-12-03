@@ -10,11 +10,12 @@
 //! l'`outputSchema`, dont la taille compte (05 §3.4).
 
 use lf_application::output::get_decision::GetDecisionOutput;
-use lf_domain::contract::Citable;
+use lf_domain::{authority, contract::Citable};
 use schemars::JsonSchema;
 use serde::Serialize;
 
 use super::{
+    authority::DecisionAuthorityView,
     common::{date_unless_sentinel, title_unless_in_citation},
     fit::fit_under_cap,
     reading::ReadingView,
@@ -48,6 +49,9 @@ pub(crate) struct DecisionView {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(with = "String", description = "Omitted when citation already contains it.")]
     title: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "DecisionAuthorityView")]
+    authority: Option<DecisionAuthorityView>,
     citation: String,
     source_url: String,
     #[serde(flatten)]
@@ -58,6 +62,8 @@ impl From<GetDecisionOutput> for DecisionView {
     fn from(output: GetDecisionOutput) -> Self {
         let GetDecisionOutput { decision, reading } = output;
         let contract = decision.contract();
+        let authority =
+            authority::for_decision(&decision).and_then(DecisionAuthorityView::from_source);
         let mut view = Self {
             decision_id: decision.decision_id.to_string(),
             // L'ECLI du contrat est l'ECLI natif de la décision, validé : jamais déduit du numéro.
@@ -73,6 +79,7 @@ impl From<GetDecisionOutput> for DecisionView {
             date: date_unless_sentinel(decision.date_texte),
             nature: non_blank(decision.nature),
             title: title_unless_in_citation(decision.title.as_deref(), contract.citation.as_str()),
+            authority,
             citation: contract.citation.as_str().to_owned(),
             source_url: contract.source_url.to_string(),
             reading: reading.into(),
@@ -207,6 +214,7 @@ mod tests {
                 "date",
                 "nature",
                 "title",
+                "authority",
                 "citation",
                 "source_url",
                 "summary",
@@ -224,6 +232,7 @@ mod tests {
             "date": "2025-11-07",
             "nature": "QPC",
             "title": CONSTIT_TITLE,
+            "authority": "constitutional_ruling",
             "citation": "Cons. const., décision n° 2025-1173 QPC du 7 novembre 2025",
             "source_url": "https://www.legifrance.gouv.fr/cons/id/CONSTEXT000052555275",
             "summary": DISPOSITIF,
@@ -231,8 +240,8 @@ mod tests {
             "text_length": 14_332
         });
         assert_eq!(actual, expected);
-        // 1 147 caractères de JSON compact (05 §5.4, §6.5).
-        assert_eq!(serde_json::to_string(&actual).unwrap().chars().count(), 1_147);
+        // 1 183 caractères de JSON compact (05 §5.4, §6.5).
+        assert_eq!(serde_json::to_string(&actual).unwrap().chars().count(), 1_183);
     }
 
     #[test]
@@ -296,14 +305,20 @@ mod tests {
         };
         let actual = view(juri);
         assert_eq!(actual["formation"], "FORMATION_PLENIERE");
+        assert_eq!(actual["authority"], "supreme_court");
         assert_eq!(actual["numero_affaire"], json!(["24-13.470"]));
         assert_eq!(actual["date"], "2025-06-04");
+        let lower =
+            Decision { juridiction: Some("Cour d'appel de Paris".to_owned()), ..bare(JURI) };
+        assert_eq!(view(lower)["authority"], "lower_court");
         let cetat = Decision {
+            juridiction: Some("TA d'Amiens".to_owned()),
             formation: Some("2ème - 7ème chambres réunies".to_owned()),
             numero_affaire: vec!["506507".to_owned()],
             ..bare(CETAT)
         };
         let actual = view(cetat);
+        assert_eq!(actual["authority"], "lower_court");
         assert_eq!(actual["formation"], "2ème - 7ème chambres réunies");
         assert_eq!(actual["numero_affaire"], json!(["506507"]));
     }
@@ -412,6 +427,10 @@ mod tests {
             .collect();
         required.sort();
         assert_eq!(required, ["citation", "decision_id", "source_url", "text_length"]);
+        assert_eq!(
+            schema["properties"]["authority"]["enum"],
+            json!(["constitutional_ruling", "lower_court", "supreme_court"])
+        );
         assert!(schema.get("$schema").is_none());
         // Aucun champ ne se déclare `null` : les champs absents sont omis.
         assert!(!schema.to_string().contains("\"null\""), "{schema}");

@@ -135,3 +135,10 @@ crates/lf-adapter-mcp/src/views/get_judilibre.rs
 crates/lf-adapter-mcp/src/tools/search_judilibre.rs
 crates/lf-adapter-mcp/src/tools/get_judilibre.rs
 crates/lf-adapter-mcp/src/skills.rs
+crates/lf-domain/src/authority.rs
+crates/lf-domain/src/entity/article.rs
+crates/lf-adapter-mcp/src/views/authority.rs
+crates/lf-adapter-mcp/src/views/get_act.rs
+crates/lf-adapter-mcp/src/views/get_decision.rs
+crates/lf-adapter-mcp/src/views/get_convention.rs
+crates/lf-adapter-mcp/src/views/get_company_agreement.rs

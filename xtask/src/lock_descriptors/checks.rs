@@ -38,9 +38,12 @@ const HINTS: [(&str, bool); 4] = [
 /// 43 200. Le jalon MS (ADR-0033, décision 14) y ajoute les deux outils de Service-Public : 49 792
 /// octets mesurés sur les dix-sept outils (51 285,76 avec 3 %), soit 51 300. Le jalon MJ
 /// (ADR-0035, décision 13) y ajoute les deux outils de Judilibre : 57 244 octets mesurés sur les
-/// dix-neuf outils (58 961,32 avec 3 %), soit 59 000. Le test `descriptor_size_budget` de
-/// `lf-adapter-mcp` porte la même valeur.
-const TOOLS_LIST_BUDGETS: [usize; 3] = [20_000, 24_000, 59_000];
+/// dix-neuf outils (58 961,32 avec 3 %), soit 59 000. Le jalon MA (ADR-0039, AM-107, V-275) ajoute
+/// le champ optionnel `authority` (sous-énumération par outil) aux neuf outils `fr_get_*` et
+/// `ETAT_GLOSSARY_SHORT` sur `fr_get_convention`, après ML (58 792 octets) : 59 603 octets mesurés
+/// (61 391,09 avec 3 %), soit 61 400. Le test `descriptor_size_budget` de `lf-adapter-mcp` porte
+/// la même valeur.
+const TOOLS_LIST_BUDGETS: [usize; 3] = [20_000, 24_000, 61_400];
 
 /// Outils qui n'existent qu'à partir de v0.2 (M6) et de v0.3 (M7) : ils fixent le budget.
 const V02_TOOLS: [&str; 2] = ["fr_verify_citations", "fr_resolve"];
@@ -839,7 +842,7 @@ mod tests {
             run(&v01, VERSION).errors,
             ["tools/list is 20001 bytes, over the 20000 bytes budget (05 §6.6)"]
         );
-        for (extra, budget) in [("fr_resolve", 24_000), ("fr_search_all", 59_000)] {
+        for (extra, budget) in [("fr_resolve", 24_000), ("fr_search_all", 61_400)] {
             let mut bigger = surface();
             bigger.tools.insert(extra.to_owned(), tool(extra));
             padded(&mut bigger, budget);

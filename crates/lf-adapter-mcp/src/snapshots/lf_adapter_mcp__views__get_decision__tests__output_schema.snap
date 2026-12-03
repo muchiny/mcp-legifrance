@@ -4,6 +4,14 @@ expression: schema
 ---
 {
   "properties": {
+    "authority": {
+      "enum": [
+        "constitutional_ruling",
+        "lower_court",
+        "supreme_court"
+      ],
+      "type": "string"
+    },
     "citation": {
       "type": "string"
     },
