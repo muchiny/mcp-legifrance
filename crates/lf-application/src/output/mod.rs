@@ -3,6 +3,7 @@
 //! les siens.
 
 pub mod complete;
+pub mod compute_deadline;
 pub mod coverage;
 pub mod diff_article;
 pub mod get_act;

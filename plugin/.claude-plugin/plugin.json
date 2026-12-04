@@ -1,7 +1,7 @@
 {
   "name": "legifrance",
   "version": "1.8.0",
-  "description": "Six méthodes de lecture du droit français (règle de droit, droit à une date, citations, jurisprudence, doctrine fiscale, droits et démarches) pour le serveur MCP mcp-legifrance. Skills seules : le plugin ne déclare pas le serveur.",
+  "description": "Sept méthodes de lecture du droit français (règle de droit, droit à une date, calcul de délais, citations, jurisprudence, doctrine fiscale, droits et démarches) pour le serveur MCP mcp-legifrance. Skills seules : le plugin ne déclare pas le serveur.",
   "author": {
     "name": "muchiny",
     "url": "https://github.com/muchiny"

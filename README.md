@@ -15,6 +15,7 @@ Ce qu'il fait en plus de chercher et de lire un texte :
 - **Doctrine fiscale (BOFiP).** `fr_search_bofip` et `fr_get_bofip` lisent le Bulletin officiel des finances publiques, c'est-à-dire la lecture que l'administration fiscale fait de la loi, sur le portail de données ouvertes de la DGFiP, sans compte (voir [Doctrine fiscale](#doctrine-fiscale-bofip)).
 - **Fiches pratiques (Service-Public).** `fr_search_service_public` et `fr_get_service_public` lisent les fiches de Service-Public.gouv.fr et d'Entreprendre.Service-Public.gouv.fr, le guide de l'administration sur les droits et les démarches, sans compte et sans envoyer vos mots de recherche (voir [Fiches pratiques](#fiches-pratiques-service-public)).
 - **Décisions de justice (Judilibre).** `fr_search_judilibre` et `fr_get_judilibre` lisent Judilibre, la base de décisions que la Cour de cassation publie en données ouvertes : ses propres arrêts, mais aussi ceux des cours d'appel, des tribunaux judiciaires, des tribunaux de commerce et des conseils de prud'hommes, dont la plupart ne sont pas sur Légifrance. Ils passent par la même application PISTE, qui doit être abonnée à l'API Judilibre (voir [Décisions de justice](#décisions-de-justice-judilibre)).
+- **Calcul des délais légaux.** `fr_compute_deadline` calcule hors ligne une date d'échéance (jours, mois ou années, délais civils, délais francs administratifs, jours ouvrables, jours ouvrés, fin d'année fiscale au 31 décembre) avec le calendrier des jours fériés français (métropole, Alsace-Moselle et outre-mer) et sans aucune durée légale codée en dur : la durée et le point de départ se lisent d'abord dans le texte officiel.
 
 > **Binaires non signés.** Les binaires et le bundle MCPB ne sont signés par aucun certificat (ni Authenticode sous Windows, ni notarisation sous macOS). Sous Windows, Smart App Control peut bloquer l'exécutable : ne le désactivez pas, utilisez l'image Docker ou WSL. Sous macOS, Gatekeeper peut demander une confirmation. Les sommes SHA-256 et les attestations de provenance GitHub permettent de contrôler ce que vous installez (voir [Vérifier un téléchargement](#vérifier-un-téléchargement)).
 >
@@ -44,7 +45,7 @@ Ce qu'il fait en plus de chercher et de lire un texte :
 
 ## Ce que fait le serveur
 
-Dix-neuf outils, tous en lecture seule (`readOnlyHint`), qui interrogent le réseau (`openWorldHint`) : treize lisent Légifrance, deux le BOFiP, deux les fiches pratiques de Service-Public, deux les décisions de Judilibre.
+Vingt outils, tous en lecture seule (`readOnlyHint`) : dix-neuf interrogent le réseau (`openWorldHint: true` — treize lisent Légifrance, deux le BOFiP, deux les fiches pratiques de Service-Public, deux les décisions de Judilibre) et un est purement local et hors ligne (`fr_compute_deadline`, `openWorldHint: false`).
 
 | Outil | Rôle |
 |---|---|
@@ -67,6 +68,7 @@ Dix-neuf outils, tous en lecture seule (`readOnlyHint`), qui interrogent le rés
 | `fr_get_service_public` | Fiche (`F…`) ou dossier (`N…`) par son identifiant : le texte d'une fiche, avec la même lecture progressive que `fr_get_text`, les textes de Légifrance sur lesquels elle s'appuie (`legal_references`, avec `complement`) et la liste des articles de code cités (`cited_articles`) ; la liste des pages d'un dossier. |
 | `fr_search_judilibre` | Recherche dans Judilibre : décisions de la Cour de cassation, des cours d'appel, des tribunaux judiciaires, des tribunaux de commerce et des conseils de prud'hommes, par mots, avec un filtre de juridictions, de partie de la décision et de dates, triées par pertinence ou par date. Rend la juridiction, le siège, la chambre, la date, le numéro et le résumé ou un extrait, jamais le texte entier. |
 | `fr_get_judilibre` | Décision de Judilibre par son identifiant (24 caractères hexadécimaux) : le texte tel que publié, avec la même lecture progressive que `fr_get_text`, ou une seule partie (`part` : les motifs, le dispositif…) ; les textes appliqués (`visa`), les décisions rapprochées et la décision attaquée. |
+| `fr_compute_deadline` | Calcul calendaire hors ligne d'un délai légal français (`1900..=2199`, sans compte PISTE ni appel réseau) : 5 modes (`civil`, `administrative_clear`, `working_days_6`, `business_days_5`, `fiscal_year_end`), jours fériés nationaux et locaux (`territory`), date brute, date prorogée, jours restants à partir d'aujourd'hui (Paris) et mise en garde. Aucune durée légale codée en dur : lire d'abord le texte officiel. |
 
 **Retour progressif.** Pour économiser le contexte du modèle, un texte de plus de 1 200 caractères est d'abord rendu en résumé. Pour le lire en entier, demandez `detail: "full"` et enchaînez avec `offset = next_offset` ; `focus` extrait les passages qui correspondent à des mots donnés. Une réponse ne dépasse jamais 45 000 caractères de JSON compact.
 
@@ -115,7 +117,7 @@ Judilibre est la base des décisions de la justice judiciaire que la Cour de cas
 - **Pas encore d'adresse de page.** Les réponses ne donnent pas l'adresse de la décision sur le site de la Cour de cassation : elle n'a pas été vérifiée.
 - **Couper la source.** `LF_JUDILIBRE=off` : les deux outils répondent `[config_error]` sans appel réseau. Voir [Variables d'environnement](#variables-denvironnement).
 
-**Resources, prompts et complétions.** En plus des outils, le serveur expose la resource `legifrance://coverage`, quatre modèles de resources (`legifrance://act/{text_id}`, `legifrance://article/{article_id}`, `legifrance://code/{code}/article/{num}`, `legifrance://decision/{decision_id}`), trois prompts en français (`analyser_decision`, `etat_du_droit`, `verifier_citations`) et la complétion de leurs arguments. Depuis la 1.7.0, il sert aussi six skills (voir [Skills](#skills)).
+**Resources, prompts et complétions.** En plus des outils, le serveur expose la resource `legifrance://coverage`, quatre modèles de resources (`legifrance://act/{text_id}`, `legifrance://article/{article_id}`, `legifrance://code/{code}/article/{num}`, `legifrance://decision/{decision_id}`), trois prompts en français (`analyser_decision`, `etat_du_droit`, `verifier_citations`) et la complétion de leurs arguments. Il sert aussi sept skills (voir [Skills](#skills)).
 
 **Option de compilation, absente des binaires publiés.** Le transport Streamable HTTP local (`--features http`, sous-commande `serve-http`, boucle locale seulement, jeton dans `LF_MCP_HTTP_TOKEN`) existe dans le code et se compile à la demande, mais n'est pas livré dans les binaires, l'image Docker et le bundle MCPB.
 
@@ -358,9 +360,9 @@ Les adresses de production (`oauth.piste.gouv.fr`, `api.piste.gouv.fr`) ont ét�
 
 ## Skills
 
-Les **skills** sont des méthodes de lecture écrites en français pour le modèle. Il y en a six : vérifier une règle de droit, lire le droit à une date, vérifier des citations, lire la jurisprudence, lire la doctrine fiscale, trouver ses droits et démarches. Chaque skill dit au modèle quels outils du serveur appeler, dans quel ordre, et quand lire le texte entier avant de citer. Elle ne contient aucun chiffre de loi, aucune donnée personnelle et aucun script.
+Les **skills** sont des méthodes de lecture écrites en français pour le modèle. Il y en a sept : vérifier une règle de droit, lire le droit à une date, calculer un délai, vérifier des citations, lire la jurisprudence, lire la doctrine fiscale, trouver ses droits et démarches. Chaque skill dit au modèle quels outils du serveur appeler, dans quel ordre, et quand lire le texte entier avant de citer. Elle ne contient aucun chiffre de loi, aucune donnée personnelle et aucun script.
 
-Les mêmes six fichiers (`plugin/skills/<nom>/SKILL.md`) arrivent par deux chemins :
+Les mêmes sept fichiers (`plugin/skills/<nom>/SKILL.md`) arrivent par deux chemins :
 
 - **par le serveur**, depuis la 1.7.0 : il les sert par l'extension MCP `io.modelcontextprotocol/skills`, aux clients en révision 2026-07-28 qui savent la lire (voir [Servies par le serveur](#servies-par-le-serveur)) ;
 - **par un plugin Claude Code** nommé `legifrance`, qui ne contient que ces skills.

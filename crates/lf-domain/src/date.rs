@@ -39,6 +39,36 @@ const FR_MONTHS: [&str; 12] = [
 
 const MILLIS_PER_DAY: i64 = 86_400_000;
 
+/// Bornes de jours depuis 1970-01-01 correspondant à `0001-01-01..=9999-12-31`.
+const MIN_CIVIL_DAYS: i64 = -719_162;
+const MAX_CIVIL_DAYS: i64 = 2_932_896;
+
+/// Jour de la semaine (lundi à dimanche).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Weekday {
+    /// Lundi.
+    Monday,
+    /// Mardi.
+    Tuesday,
+    /// Mercredi.
+    Wednesday,
+    /// Jeudi.
+    Thursday,
+    /// Vendredi.
+    Friday,
+    /// Samedi.
+    Saturday,
+    /// Dimanche.
+    Sunday,
+}
+
+impl Weekday {
+    /// Vrai pour samedi ou dimanche.
+    pub const fn is_weekend(self) -> bool {
+        matches!(self, Self::Saturday | Self::Sunday)
+    }
+}
+
 /// Date civile validée, années 1 à 9999.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct CivilDate {
@@ -252,6 +282,16 @@ impl CivilDate {
             .ok_or_else(|| DomainError::InvalidDate { input: echo(input) })
     }
 
+    /// Lit exactement `AAAA-MM-JJ` sans rognage (années 1 à 9999).
+    ///
+    /// # Errors
+    ///
+    /// [`DomainError::InvalidDate`] si la forme ou la date est invalide (espaces compris).
+    pub fn parse_strict(input: &str) -> Result<Self, DomainError> {
+        Self::parse_iso(input.as_bytes())
+            .ok_or_else(|| DomainError::InvalidDate { input: echo(input) })
+    }
+
     /// Vrai si `input` est exactement une date civile `AAAA-MM-JJ` (années 1 à 9999), quelle que
     /// soit la plage d'un [`VersionDate`] : distingue une date bien formée hors plage d'une
     /// saisie illisible quand [`VersionDate::parse`] la refuse.
@@ -336,6 +376,77 @@ impl CivilDate {
         self.day
     }
 
+    /// Nombre de jours signés depuis `1970-01-01` (algorithme `days_from_civil` de H. Hinnant).
+    #[expect(
+        clippy::arithmetic_side_effects,
+        reason = "année ∈ 1..=9999 : tous les intermédiaires tiennent largement dans i64"
+    )]
+    pub(crate) fn days_from_civil(self) -> i64 {
+        let (m, dd) = (i64::from(self.month), i64::from(self.day));
+        let y = i64::from(self.year) - i64::from(m <= 2);
+        let era = y.div_euclid(400);
+        let yoe = y.rem_euclid(400);
+        let doy = (153 * (if m > 2 { m - 3 } else { m + 9 }) + 2) / 5 + dd - 1;
+        let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+        era * 146_097 + doe - 719_468
+    }
+
+    /// Jour de la semaine de cette date (`1970-01-01` est un jeudi).
+    #[expect(
+        clippy::arithmetic_side_effects,
+        reason = "days_from_civil ∈ -719_162..=2_932_896 : + 3 ne déborde jamais"
+    )]
+    pub fn weekday(self) -> Weekday {
+        match (self.days_from_civil() + 3).rem_euclid(7) {
+            0 => Weekday::Monday,
+            1 => Weekday::Tuesday,
+            2 => Weekday::Wednesday,
+            3 => Weekday::Thursday,
+            4 => Weekday::Friday,
+            5 => Weekday::Saturday,
+            _ => Weekday::Sunday,
+        }
+    }
+
+    /// Ajoute un décalage signé en jours ; `None` en cas de débordement ou hors `0001..=9999`.
+    pub fn checked_add_days(self, delta: i64) -> Option<Self> {
+        self.days_from_civil().checked_add(delta).and_then(civil_from_days)
+    }
+
+    /// Différence signée en jours (`self - earlier`) : positive si `self` est postérieure à `earlier`.
+    #[expect(
+        clippy::arithmetic_side_effects,
+        reason = "days_from_civil ∈ -719_162..=2_932_896 : la différence tient dans ±3_652_058"
+    )]
+    pub fn days_since(self, earlier: Self) -> i64 {
+        self.days_from_civil() - earlier.days_from_civil()
+    }
+
+    /// Ajoute `months` mois en rabattant sur le dernier jour du mois d'arrivée si le quantième
+    /// n'existe pas (ex. `2026-01-31 + 1 mois = 2026-02-28`, `CPC art. 641 al. 2`).
+    #[expect(
+        clippy::arithmetic_side_effects,
+        reason = "year ∈ 1..=9999 et month ∈ 1..=12 : `year * 12 + (month - 1)` <= 119_999"
+    )]
+    pub fn add_months_clamped(self, months: u32) -> Option<Self> {
+        let base = u32::from(self.year) * 12 + u32::from(self.month - 1);
+        let total = base.checked_add(months)?;
+        let year = u16::try_from(total / 12).ok()?;
+        let month_rem = total % 12 + 1;
+        u8::try_from(month_rem).ok().and_then(|month| {
+            let day = self.day.min(days_in_month(year, month));
+            Self::new(year, month, day)
+        })
+    }
+
+    /// Ajoute `years` années en rabattant le 29 février sur le 28 février pour une année non
+    /// bissextile (`CPC art. 641 al. 2`).
+    pub fn add_years_clamped(self, years: u16) -> Option<Self> {
+        let year = self.year.checked_add(years)?;
+        let day = self.day.min(days_in_month(year, self.month));
+        Self::new(year, self.month, day)
+    }
+
     /// Date en prose française : `1er janvier 2026`, `7 novembre 2025`.
     ///
     /// Divergence assumée : `1er` pour le premier du mois et mois accentués
@@ -373,9 +484,12 @@ impl CivilDate {
 /// de H. Hinnant, <https://howardhinnant.github.io/date_algorithms.html>).
 #[expect(
     clippy::arithmetic_side_effects,
-    reason = "jours issus de millisecondes `i64` par `div_euclid` : au plus ~10^11, loin du débordement d'un `i64`"
+    reason = "days borné à MIN_CIVIL_DAYS..=MAX_CIVIL_DAYS (-719_162..=2_932_896), loin du débordement"
 )]
-fn civil_from_days(days: i64) -> Option<CivilDate> {
+pub(crate) fn civil_from_days(days: i64) -> Option<CivilDate> {
+    if !(MIN_CIVIL_DAYS..=MAX_CIVIL_DAYS).contains(&days) {
+        return None;
+    }
     let z = days + 719_468;
     let era = z.div_euclid(146_097);
     let doe = z.rem_euclid(146_097);
@@ -385,10 +499,12 @@ fn civil_from_days(days: i64) -> Option<CivilDate> {
     let day = doy - (153 * mp + 2) / 5 + 1;
     let month = if mp < 10 { mp + 3 } else { mp - 9 };
     let year = yoe + era * 400 + i64::from(month <= 2);
-    // Hinnant : month ∈ [1, 12] et day ∈ [1, 31], les conversions n'échouent jamais.
-    let ((year, month), day) =
-        u16::try_from(year).ok().zip(u8::try_from(month).ok()).zip(u8::try_from(day).ok())?;
-    CivilDate::new(year, month, day)
+    // Hinnant sur MIN_CIVIL_DAYS..=MAX_CIVIL_DAYS : year ∈ [1, 9999], month ∈ [1, 12], day ∈ [1, 31].
+    u16::try_from(year)
+        .ok()
+        .zip(u8::try_from(month).ok())
+        .zip(u8::try_from(day).ok())
+        .and_then(|((y, m), d)| CivilDate::new(y, m, d))
 }
 
 impl fmt::Display for CivilDate {
@@ -446,15 +562,78 @@ mod tests {
         assert_eq!(HashSet::from([since, closed, until]), HashSet::from([since, until]));
     }
 
-    /// Inverse indépendant (`days_from_civil`, même source) servant d'oracle.
+    /// Inverse de référence pour les tests d'arrondi epoch/jours.
     fn days_from_civil(date: CivilDate) -> i64 {
-        let (m, dd) = (i64::from(date.month()), i64::from(date.day()));
-        let y = i64::from(date.year()) - i64::from(m <= 2);
-        let era = y.div_euclid(400);
-        let yoe = y.rem_euclid(400);
-        let doy = (153 * (if m > 2 { m - 3 } else { m + 9 }) + 2) / 5 + dd - 1;
-        let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-        era * 146_097 + doe - 719_468
+        date.days_from_civil()
+    }
+
+    #[test]
+    fn weekday_covers_all_seven_days_and_historical_anchors() {
+        // 1970-01-01 = jeudi ; semaine complète du lundi 2026-06-01 au dimanche 2026-06-07.
+        assert_eq!(d(1970, 1, 1).weekday(), Weekday::Thursday);
+        assert_eq!(d(1969, 12, 31).weekday(), Weekday::Wednesday);
+        assert_eq!(d(2000, 2, 29).weekday(), Weekday::Tuesday);
+        assert_eq!(d(2100, 2, 28).weekday(), Weekday::Sunday);
+        assert_eq!(d(2100, 3, 1).weekday(), Weekday::Monday);
+        let week = [
+            (d(2026, 6, 1), Weekday::Monday, false),
+            (d(2026, 6, 2), Weekday::Tuesday, false),
+            (d(2026, 6, 3), Weekday::Wednesday, false),
+            (d(2026, 6, 4), Weekday::Thursday, false),
+            (d(2026, 6, 5), Weekday::Friday, false),
+            (d(2026, 6, 6), Weekday::Saturday, true),
+            (d(2026, 6, 7), Weekday::Sunday, true),
+        ];
+        for (date, expected, weekend) in week {
+            assert_eq!(date.weekday(), expected, "{date}");
+            assert_eq!(expected.is_weekend(), weekend, "{expected:?}");
+        }
+    }
+
+    #[test]
+    fn checked_add_days_and_days_since_cover_edges() {
+        assert_eq!(d(2024, 2, 28).checked_add_days(1), Some(d(2024, 2, 29)));
+        assert_eq!(d(2023, 2, 28).checked_add_days(1), Some(d(2023, 3, 1)));
+        assert_eq!(d(2100, 2, 28).checked_add_days(1), Some(d(2100, 3, 1)));
+        assert_eq!(d(2026, 4, 5).checked_add_days(-2), Some(d(2026, 4, 3)));
+        assert_eq!(d(1, 1, 1).checked_add_days(-1), None);
+        assert_eq!(d(9999, 12, 31).checked_add_days(1), None);
+        assert_eq!(d(2026, 1, 1).checked_add_days(i64::MAX), None);
+        assert_eq!(d(2026, 1, 1).checked_add_days(i64::MIN), None);
+        assert_eq!(civil_from_days(MIN_CIVIL_DAYS - 1), None);
+        assert_eq!(civil_from_days(MIN_CIVIL_DAYS), Some(d(1, 1, 1)));
+        assert_eq!(civil_from_days(MAX_CIVIL_DAYS), Some(d(9999, 12, 31)));
+        assert_eq!(civil_from_days(MAX_CIVIL_DAYS + 1), None);
+        assert_eq!(d(1970, 1, 1).days_from_civil(), 0);
+        assert_eq!(d(1970, 1, 2).days_from_civil(), 1);
+        assert_eq!(d(1969, 12, 31).days_from_civil(), -1);
+        assert_eq!(d(2000, 3, 1).days_from_civil(), 11_017);
+        assert_eq!(d(1, 1, 1).days_from_civil(), MIN_CIVIL_DAYS);
+        assert_eq!(d(9999, 12, 31).days_from_civil(), MAX_CIVIL_DAYS);
+        assert_eq!(d(2026, 6, 11).days_since(d(2026, 6, 1)), 10);
+        assert_eq!(d(2026, 6, 11).days_since(d(2026, 6, 11)), 0);
+        assert_eq!(d(2026, 6, 1).days_since(d(2026, 6, 11)), -10);
+    }
+
+    #[test]
+    fn add_months_and_years_clamped_follow_cpc_641() {
+        assert_eq!(d(2026, 1, 31).add_months_clamped(1), Some(d(2026, 2, 28)));
+        assert_eq!(d(2100, 1, 31).add_months_clamped(1), Some(d(2100, 2, 28)));
+        assert_eq!(d(2024, 1, 31).add_months_clamped(1), Some(d(2024, 2, 29)));
+        assert_eq!(d(2026, 12, 30).add_months_clamped(2), Some(d(2027, 2, 28)));
+        assert_eq!(d(2027, 12, 30).add_months_clamped(2), Some(d(2028, 2, 29)));
+        assert_eq!(d(2026, 7, 31).add_months_clamped(2), Some(d(2026, 9, 30)));
+        assert_eq!(d(2026, 12, 31).add_months_clamped(0), Some(d(2026, 12, 31)));
+        assert_eq!(d(9999, 12, 1).add_months_clamped(1), None);
+        assert_eq!(d(2026, 1, 1).add_months_clamped(1_000_000), None);
+        assert_eq!(d(2026, 1, 1).add_months_clamped(u32::MAX), None);
+
+        assert_eq!(d(2024, 2, 29).add_years_clamped(1), Some(d(2025, 2, 28)));
+        assert_eq!(d(2024, 2, 29).add_years_clamped(4), Some(d(2028, 2, 29)));
+        assert_eq!(d(2096, 2, 29).add_years_clamped(4), Some(d(2100, 2, 28)));
+        assert_eq!(d(2026, 3, 15).add_years_clamped(0), Some(d(2026, 3, 15)));
+        assert_eq!(d(9999, 1, 1).add_years_clamped(1), None);
+        assert_eq!(d(2026, 1, 1).add_years_clamped(u16::MAX), None);
     }
 
     #[test]
@@ -484,6 +663,11 @@ mod tests {
     fn parse_reads_iso_dates() {
         assert_eq!(CivilDate::parse("2023-09-08").unwrap(), d(2023, 9, 8));
         assert_eq!(" 2999-01-01 ".parse::<CivilDate>().unwrap(), d(2999, 1, 1));
+        assert_eq!(CivilDate::parse_strict("2023-09-08").unwrap(), d(2023, 9, 8));
+        assert_eq!(
+            CivilDate::parse_strict(" 2023-09-08 "),
+            Err(DomainError::InvalidDate { input: " 2023-09-08 ".into() })
+        );
     }
 
     #[test]

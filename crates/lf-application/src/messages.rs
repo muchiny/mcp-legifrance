@@ -693,21 +693,7 @@ pub fn domain_arg(tool: ToolName, arg: Option<&'static str>, error: &DomainError
             "{id}='{}': invalid version suffix (expected _DD-MM-YYYY, e.g. _08-09-2023).",
             shown(input)
         )),
-        DomainError::InvalidDate { input, .. } if CivilDate::is_iso(input) => {
-            // Date bien formée que la plage de `VersionDate` refuse (L4-09, protocol-6).
-            invalid_argument(format!(
-                "{}='{}' is outside the supported range ({}..{}).",
-                arg.unwrap_or("date"),
-                shown(input),
-                VersionDate::MIN,
-                VersionDate::MAX
-            ))
-        }
-        DomainError::InvalidDate { input, .. } => invalid_argument(format!(
-            "{}='{}' is not a valid date (expected YYYY-MM-DD, e.g. 2026-10-15).",
-            arg.unwrap_or("date"),
-            shown(input)
-        )),
+        DomainError::InvalidDate { input, .. } => invalid_date(arg, input),
         DomainError::InvalidEcli { input, .. } => invalid_argument(format!(
             "{}='{}' is not a valid ECLI (expected ECLI:FR:<court>:<year>:<ordinal>).",
             arg.unwrap_or("ecli"),
@@ -772,6 +758,15 @@ pub fn domain_arg(tool: ToolName, arg: Option<&'static str>, error: &DomainError
         DomainError::InvalidJudilibreId { input, .. } => invalid_judilibre_id(id, input),
         DomainError::InvalidCitedArticle { input, .. } => invalid_cited_article(input),
         DomainError::QueryWithoutWords => invalid_argument(QUERY_WITHOUT_WORDS),
+        DomainError::DeadlineOutOfRange { field, min_year, max_year } => {
+            invalid_deadline_range(field, *min_year, *max_year)
+        }
+        DomainError::DeadlineUnitNotApplicable { mode, unit } => {
+            invalid_deadline_unit(*mode, *unit)
+        }
+        DomainError::FiscalYearEndExtensionNotApplicable => {
+            invalid_argument(FISCAL_YEAR_END_EXTENSION_MESSAGE)
+        }
         DomainError::HitKindMismatch { .. }
         | DomainError::TocTooDeep { .. }
         | DomainError::TextTooLarge { .. }
@@ -819,6 +814,47 @@ fn invalid_cited_article(input: &str) -> AppError {
         "cited_article='{}' must name one code article from a known French code (for example \
          \"Code civil, art. 1240\" or \"Code du travail, art. L1234-1\").",
         shown(input)
+    ))
+}
+
+/// Date mal formée ou hors plage `VersionDate` (L4-09, protocol-6).
+fn invalid_date(arg: Option<&'static str>, input: &str) -> AppError {
+    let field = arg.unwrap_or("date");
+    if CivilDate::is_iso(input) {
+        invalid_argument(format!(
+            "{field}='{}' is outside the supported range ({}..{}).",
+            shown(input),
+            VersionDate::MIN,
+            VersionDate::MAX
+        ))
+    } else {
+        invalid_argument(format!(
+            "{field}='{}' is not a valid date (expected YYYY-MM-DD, e.g. 2026-10-15).",
+            shown(input)
+        ))
+    }
+}
+
+/// Refus d'`extend_if_non_working=true` sur `fiscal_year_end` (ADR-0040, arbitrage A1).
+const FISCAL_YEAR_END_EXTENSION_MESSAGE: &str = "extend_if_non_working=true is not supported for \
+    mode='fiscal_year_end' (year-end fiscal deadlines expire on 31 December; omit it or pass \
+    false).";
+
+/// Date hors de la plage calendaire du moteur de délais (`1900..=2199`, ADR-0040).
+fn invalid_deadline_range(field: &'static str, min_year: u16, max_year: u16) -> AppError {
+    invalid_argument(format!(
+        "{field} is outside the supported calendar range ({min_year}-01-01..{max_year}-12-31)."
+    ))
+}
+
+/// Unité incompatible avec le mode de calcul de délai demandé (ADR-0040, arbitrage A4).
+fn invalid_deadline_unit(
+    mode: lf_domain::deadline::DeadlineMode,
+    unit: lf_domain::deadline::DeadlineUnit,
+) -> AppError {
+    invalid_argument(format!(
+        "unit='{unit}' is not supported for mode='{mode}' (expected {}).",
+        mode.allowed_units_label()
     ))
 }
 
@@ -1299,6 +1335,8 @@ mod tests {
             // Judilibre : leurs erreurs viennent de `CaseLawError` (`case_law_error`).
             ToolName::FR_SEARCH_JUDILIBRE,
             ToolName::FR_GET_JUDILIBRE,
+            // Calcul des délais : outil local pur, aucune erreur de corpus.
+            ToolName::FR_COMPUTE_DEADLINE,
         ];
         for tool in ToolName::ALL {
             assert!(
@@ -2209,6 +2247,22 @@ mod tests {
                 DomainError::NumberKindNotApplicable { fond: Fond::Cnil, kind: "ecli" },
                 "ecli is not a number kind of fond CNIL.",
             ),
+            (
+                DomainError::DeadlineOutOfRange {
+                    field: "start_date",
+                    min_year: 1900,
+                    max_year: 2199,
+                },
+                "start_date is outside the supported calendar range (1900-01-01..2199-12-31).",
+            ),
+            (
+                DomainError::DeadlineUnitNotApplicable {
+                    mode: lf_domain::deadline::DeadlineMode::WorkingDays6,
+                    unit: lf_domain::deadline::DeadlineUnit::Months,
+                },
+                "unit='months' is not supported for mode='working_days_6' (expected days).",
+            ),
+            (DomainError::FiscalYearEndExtensionNotApplicable, FISCAL_YEAR_END_EXTENSION_MESSAGE),
         ];
         for (error, expected) in rows {
             assert_eq!(domain_text(tool, &error), expected);

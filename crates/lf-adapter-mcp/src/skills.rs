@@ -1,4 +1,5 @@
-//! Les six skills de base du jalon MK (ADR-0037, 05 §8.6), lues dans `plugin/skills/`.
+//! Les sept skills de base (jalon MK, ADR-0037, et jalon MT, ADR-0040 ; 05 §8.6), lues dans
+//! `plugin/skills/`.
 //!
 //! Le serveur sert les fichiers du plugin, figés à la compilation par `include_str!` : le texte qui
 //! guide le modèle est dans le binaire attesté, sans E/S de plus. Le module donne les entrées de
@@ -6,7 +7,7 @@
 //! de `resources/read` pour une URI `skill://<nom>/SKILL.md`. Il ne lit que sa table : aucune
 //! source n'est appelée, et rien n'est audité (comme les prompts, 05 §8.2).
 //!
-//! Ses tests gardent aussi la dérive des six fichiers contre le verrou des descripteurs
+//! Ses tests gardent aussi la dérive des sept fichiers contre le verrou des descripteurs
 //! (`tests/tools.lock.json`), comme `instructions_drift` le fait pour les instructions du serveur
 //! (05 §4.3) : vocabulaire des outils, et empreinte de chaque texte (`the_lock_pins_every_skill_text`,
 //! qui tourne dans la CI de chaque PR, quand `lock-descriptors --check` n'y tourne pas).
@@ -19,8 +20,9 @@ use rmcp::{
     },
 };
 
-/// Les six skills embarquées : nom du dossier, puis texte de `SKILL.md` lu à l'octet.
-const SKILLS: [(&str, &str); 6] = [
+/// Les sept skills embarquées : nom du dossier, puis texte de `SKILL.md` lu à l'octet.
+const SKILLS: [(&str, &str); 7] = [
+    ("calculer-un-delai", include_str!("../../../plugin/skills/calculer-un-delai/SKILL.md")),
     ("doctrine-fiscale", include_str!("../../../plugin/skills/doctrine-fiscale/SKILL.md")),
     ("droit-a-une-date", include_str!("../../../plugin/skills/droit-a-une-date/SKILL.md")),
     ("droits-et-demarches", include_str!("../../../plugin/skills/droits-et-demarches/SKILL.md")),
@@ -91,7 +93,7 @@ fn find(uri: &str) -> Option<(&'static str, &'static str)> {
     SKILLS.iter().find(|(name, _)| self::uri(name) == uri).copied()
 }
 
-/// `skills/list` : les six entrées, dans l'ordre de la table.
+/// `skills/list` : les sept entrées, dans l'ordre de la table.
 pub(crate) fn list() -> Vec<Skill> {
     SKILLS.iter().map(|&(name, text)| entry(name, text)).collect()
 }
@@ -151,7 +153,7 @@ mod tests {
     const MAX_LINES: usize = 150;
     /// Limites des skills scannées par Claude Code : 100 Ko par fichier, 400 Ko par skill. Elles
     /// sont tenues par prudence, très en dessous : un seul fichier par skill (voir
-    /// `every_skill_directory_is_embedded`), et les six ensemble restent sous 400 Ko, donc très
+    /// `every_skill_directory_is_embedded`), et les sept ensemble restent sous 400 Ko, donc très
     /// en dessous des 512 fichiers et des 16 Mio de la spécification.
     const MAX_FILE_BYTES: usize = 50 * 1024;
     const MAX_ALL_BYTES: usize = 400 * 1024;
@@ -428,7 +430,7 @@ mod tests {
     #[test]
     fn skills_stay_within_the_size_limits() {
         let total: usize = SKILLS.iter().map(|(_, text)| text.len()).sum();
-        assert!(total < MAX_ALL_BYTES, "the six skills weigh {total} bytes");
+        assert!(total < MAX_ALL_BYTES, "the seven skills weigh {total} bytes");
         for (name, text) in SKILLS {
             let lines = text.lines().count();
             let bytes = text.len();

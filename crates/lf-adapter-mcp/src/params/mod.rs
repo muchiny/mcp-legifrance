@@ -6,6 +6,7 @@
 
 mod reading;
 
+pub(crate) mod compute_deadline;
 pub(crate) mod coverage;
 pub(crate) mod diff_article;
 pub(crate) mod get_act;

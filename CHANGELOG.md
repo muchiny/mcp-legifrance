@@ -15,7 +15,21 @@ Rubriques (`docs/plan/06-qualite.md` §13.3) : `Added`, `Changed`, `Deprecated`,
 
 ## [Unreleased]
 
-Rien depuis `1.8.0`.
+Jalon **MT** (calcul des délais légaux français, ADR-0040, AM-108 ; vise `1.9.0`) : 20ᵉ outil MCP pur et hors ligne `fr_compute_deadline` et 7ᵉ skill `calculer-un-delai`.
+
+### Added
+
+- Moteur calendaire pur dans `lf-domain` (`crates/lf-domain/src/date.rs`, `crates/lf-domain/src/deadline.rs`, 0 nouvelle crate, 0 `chrono`, 0 durée légale codée en dur) : jour de la semaine (`Weekday`), arithmétique exacte jours/mois/années (`CPC art. 641 al. 2`), Pâques (Meeus/Jones/Butcher sur `1900..=2199`, vérifié sans divergence contre Oudin, Gauss et Knuth), 11 jours fériés nationaux (`C. trav. art. L. 3133-1`) et 9 valeurs de `territory` (`metropole`, `alsace_moselle`, `guadeloupe`, `guyane`, `martinique`, `mayotte`, `reunion`, `saint_barthelemy`, `saint_martin`), dédoublonnage des collisions de dates et 5 modes validés (`civil`, `administrative_clear`, `working_days_6`, `business_days_5`, `fiscal_year_end`) suivant les arbitrages A1 à A5.
+- Cas d'usage hors ligne `compute_deadline` dans `lf-application` (`ToolName::FR_COMPUTE_DEADLINE`, 20ᵉ outil de `ToolName::ALL`) : aucun appel réseau ni identifiants PISTE requis, horloge exclusivement via `Clock::today_paris()` pour `days_remaining_from_today`, audité comme tout appel d'outil.
+- Outil MCP `fr_compute_deadline` (`crates/lf-adapter-mcp/src/{params,views,tools}/compute_deadline.rs`) avec `openWorldHint: false` (seul outil purement local du catalogue, préservant G6 sur les 19 outils existants) ; ajouté à `general_tools` de `fr_coverage` en surface v0.3 et couvert par un cas maximal dans `budgets.rs` (`3 650` jours ouvrables en Alsace-Moselle, 143 jours fériés, sous la cible d'estimation).
+- Septième skill `calculer-un-delai` (`plugin/skills/calculer-un-delai/SKILL.md`, embarquée dans `crates/lf-adapter-mcp/src/skills.rs` et dans le plugin Claude Code) : impose la lecture préalable en `detail: "full"` de la durée et du point de départ, le calcul par `fr_compute_deadline` et le contrôle de suspension, interruption, forclusion, mention des voies de recours et délais de distance (zéro durée de loi codée en dur).
+
+### Tool surface
+
+- `fr_compute_deadline` (ajout, `openWorldHint: false`) : paramètres `start_date` (`YYYY-MM-DD`, `1900..=2199`), `amount`, `unit` (`days`, `months`, `years`), `mode` (`civil`, `administrative_clear`, `working_days_6`, `business_days_5`, `fiscal_year_end`), `territory?` (9 valeurs, défaut `metropole`), `extend_if_non_working?` ; sortie structurée `expiry_date`, `raw_expiry_date`, `extended_reason?`, `holidays_encountered[{date, name}]`, `days_remaining_from_today`, `rule_basis`, `deadline_note`.
+- `INSTRUCTIONS_V03` : compression ciblée des lignes `Workflow` (Proposition A, `v0.1` et `v0.2` inchangées à l'octet, aucune règle de sécurité retirée) pour citer `fr_compute_deadline` (`mode`, `territory`) à **3 977 / 4 000 caractères** (`3 985` octets, marge 23 car.).
+- `skills` : ajout de `skill://calculer-un-delai/SKILL.md` (7 skills servies par le serveur et le plugin ; descriptions `plugin.json` et `marketplace.json` passées de « Six » à « Sept méthodes »).
+- `lock-descriptors --compare HEAD` : `[addition] /tools/fr_compute_deadline`, `[addition] /skills/calculer-un-delai`, `[fix] /instructions`, **0 changement sur les 19 outils existants (G6)** ; `tools/list` passe de `59 603` à **62 843 octets**, plafond AM-63 relevé de `61 400` à **64 800 octets** (`TOOLS_LIST_BUDGETS` et `descriptor_size_budget`).
 
 ## [1.8.0] - 2026-12-03
 

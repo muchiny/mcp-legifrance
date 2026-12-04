@@ -1589,6 +1589,25 @@ mod budgets {
                 setup: |_| Raw { chars: 0, bytes: 0 },
                 check: |observed| json!({"fonds_listed": observed.value.is_object()}),
             },
+            // ---- fr_compute_deadline (MT) -----------------------------------------------------
+            Case {
+                name: "compute_deadline_max_working_days",
+                tool: "fr_compute_deadline",
+                arguments: json!({
+                    "start_date": "2026-01-01",
+                    "amount": 3650,
+                    "unit": "days",
+                    "mode": "working_days_6",
+                    "territory": "alsace_moselle"
+                }),
+                extreme: Extreme::Ordinary,
+                setup: |_| Raw { chars: 0, bytes: 0 },
+                check: |observed| {
+                    let holidays = observed.value["holidays_encountered"].as_array().unwrap().len();
+                    assert!(holidays > 100, "{holidays} holidays over 3650 working days");
+                    json!({"holidays": holidays})
+                },
+            },
         ]
     }
 
@@ -2436,14 +2455,16 @@ mod budgets {
     /// outils, plus 3 % (58 961,32), soit 59 000. Le jalon MA (ADR-0039, AM-107, V-275) ajoute le
     /// champ optionnel `authority` aux neuf outils `fr_get_*` et `ETAT_GLOSSARY_SHORT` sur
     /// `fr_get_convention`, après ML (58 792 octets) : 59 603 octets mesurés, plus 3 % (61 391,09),
-    /// soit 61 400. La même valeur est dans `TOOLS_LIST_BUDGETS` de `xtask` (`lock-descriptors`),
-    /// qui mesure le même JSON canonique.
+    /// soit 61 400. Le jalon MT (ADR-0040, AM-108) ajoute `fr_compute_deadline` (20ᵉ outil,
+    /// `openWorldHint: false`) : 62 843 octets mesurés, plus 3 % (64 728,29), soit 64 800. La même
+    /// valeur est dans `TOOLS_LIST_BUDGETS` de `xtask` (`lock-descriptors`), qui mesure le même
+    /// JSON canonique.
     #[tokio::test]
     async fn descriptor_size_budget() {
         let client = Fixture::default().connect().await;
         let tools = client.list_all_tools().await.unwrap();
         let bytes = serde_json::to_vec(&tools).unwrap().len();
-        assert!(bytes <= 61_400, "tools/list: {bytes} bytes");
+        assert!(bytes <= 64_800, "tools/list: {bytes} bytes");
         for tool in &tools {
             let description = tool.description.as_deref().unwrap_or("");
             assert!(description.chars().count() <= 1_000, "{}: {description}", tool.name);

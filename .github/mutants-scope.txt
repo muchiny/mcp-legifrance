@@ -142,3 +142,11 @@ crates/lf-adapter-mcp/src/views/get_act.rs
 crates/lf-adapter-mcp/src/views/get_decision.rs
 crates/lf-adapter-mcp/src/views/get_convention.rs
 crates/lf-adapter-mcp/src/views/get_company_agreement.rs
+crates/lf-domain/src/date.rs
+crates/lf-domain/src/deadline.rs
+crates/lf-application/src/usecase/compute_deadline.rs
+crates/lf-application/src/output/compute_deadline.rs
+crates/lf-application/src/service/compute_deadline.rs
+crates/lf-adapter-mcp/src/params/compute_deadline.rs
+crates/lf-adapter-mcp/src/views/compute_deadline.rs
+crates/lf-adapter-mcp/src/tools/compute_deadline.rs

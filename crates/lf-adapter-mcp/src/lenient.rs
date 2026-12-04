@@ -34,6 +34,21 @@ pub(crate) fn opt_int<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Opti
     deserializer.deserialize_option(OptInt)
 }
 
+/// Entier tolérant pour un champ `Option<LenientInt>` déclaré `required` dans le schéma JSON :
+/// sans `#[serde(default)]`, `schemars` garde le champ dans `required`, tandis que serde lit
+/// l'absence ou `null` comme `None` et délègue toute autre valeur au visiteur tolérant [`OptInt`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct LenientInt(pub(crate) i64);
+
+impl<'de> serde::Deserialize<'de> for LenientInt {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        deserializer
+            .deserialize_any(OptInt)?
+            .map(Self)
+            .ok_or_else(|| Error::invalid_type(Unexpected::Unit, &OptInt))
+    }
+}
+
 /// Visiteur de [`opt_int`]. Un seul visiteur traite l'option (`visit_none`, `visit_unit`,
 /// `visit_some`) et la valeur (`visit_i64`…), pour que les formats qui n'enveloppent pas la valeur
 /// dans une option (contenu tamponné d'un `#[serde(flatten)]`) passent par le même code.
@@ -339,5 +354,19 @@ mod tests {
             messages::out_of_range("max_chars", value, min, max).message(),
             "max_chars=-9223372036854775808 out of range (500..40000)."
         );
+    }
+
+    #[test]
+    fn lenient_int_reads_tolerant_forms_and_rejects_null_directly() {
+        assert_eq!(serde_json::from_str::<LenientInt>("14").unwrap(), LenientInt(14));
+        assert_eq!(serde_json::from_str::<LenientInt>(r#""15""#).unwrap(), LenientInt(15));
+        assert_eq!(serde_json::from_str::<LenientInt>("2.0").unwrap(), LenientInt(2));
+        // Hors `Option<LenientInt>`, `null` est refusé (jamais converti silencieusement en 0).
+        let err = serde_json::from_str::<LenientInt>("null").unwrap_err().to_string();
+        assert!(err.contains("expected an integer"), "{err}");
+        let bad = serde_json::from_str::<LenientInt>(r#""dix""#).unwrap_err().to_string();
+        assert!(bad.contains("expected an integer"), "{bad}");
+        // Sous `Option<LenientInt>`, `null` reste `None`.
+        assert_eq!(serde_json::from_str::<Option<LenientInt>>("null").unwrap(), None);
     }
 }

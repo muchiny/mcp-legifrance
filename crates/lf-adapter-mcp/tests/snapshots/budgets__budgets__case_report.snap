@@ -1,5 +1,6 @@
 ---
 source: crates/lf-adapter-mcp/tests/budgets.rs
+assertion_line: 1779
 expression: report
 ---
 [
@@ -411,6 +412,15 @@ expression: report
     },
     "outcome": "rendered",
     "tool": "fr_coverage",
+    "under_estimation_target": true
+  },
+  {
+    "case": "compute_deadline_max_working_days",
+    "kept": {
+      "holidays": 143
+    },
+    "outcome": "rendered",
+    "tool": "fr_compute_deadline",
     "under_estimation_target": true
   }
 ]

@@ -531,7 +531,13 @@ Comptage : `len()` Python sur le texte exact, sans saut de ligne final, refait l
 - ligne 7 livrée, 164 caractères (macro `court_rulings!`) : `` 7. Court rulings: `fr_search_judilibre` then `fr_get_judilibre` read Judilibre, the Cour de cassation open data, with appeal and lower courts; never to assess a judge. `` ;
 - la variante v0.3 mesure **3 992 caractères** (4 000 octets) sur le binaire, soit 8 de marge sous 4 000 ; les variantes v0.1 (3 100) et v0.2 (3 301) n'ont pas bougé ; le verrou porte `instructions_chars` 3 992.
 
-Tests : `instructions_fit_budget`, `instructions_cite_exactly_the_tools_of_their_surface` (8, 10 puis 19 outils cités), `cargo xtask instructions-size`.
+**Outil de calcul de délais (ADR-0040, AM-108 ; jalon MT).** Avec 8 caractères de marge, l'ajout de la ligne 8 (`fr_compute_deadline`) se fait sans relever le plafond de **4 000** caractères (coupure Claude Code à 4 096) :
+
+- les lignes 1 et 3 à 7 de « Workflow » de la seule v0.3 sont compressées sans perte de sens ni de règle de sécurité (Proposition A, V-269) ; `v0.1`, `v0.2`, `head!()`, `read_by_prefix!()` et `tail!()` restent identiques à l'octet ;
+- ligne 8 livrée (macro `deadlines!`) : `` 8. Deadlines: `fr_compute_deadline` computes legal deadlines offline (`mode`, `territory`, holidays); read the law first for duration and start, never guess. `` ;
+- la variante v0.3 mesure **3 977 caractères** (3 985 octets), soit **23 caractères de marge** sous 4 000 ; `instructions_cite_only_known_parameters_and_fields` ajoute `mode` et `territory` sur la seule v0.3.
+
+Tests : `instructions_fit_budget`, `instructions_cite_exactly_the_tools_of_their_surface` (8, 10 puis 20 outils cités), `cargo xtask instructions-size`.
 
 ### 4.3 Règles de maintenance
 
@@ -1694,6 +1700,24 @@ Aucun nom de personne n'est jamais rendu dans un champ à part. Les noms des mag
 
 ---
 
+### 5.20 `fr_compute_deadline` (livré au jalon MT : ADR-0040, AM-108)
+
+Calcul calendaire déterministe pur et hors ligne d'un délai légal français (`1900-01-01..=2199-12-31`), sans appel réseau ni identifiants PISTE, et sans aucune durée légale codée en dur (`FR-002`). Seul outil local du catalogue à déclarer `openWorldHint: false` (les 19 autres restent à `true`, préservant G6).
+
+**Entrée** (`ComputeDeadlineParams`, `additionalProperties: false`, 4 champs requis) :
+- `start_date` (requis, `format: "date"`) : date stricte `YYYY-MM-DD` du fait déclencheur (`1900..=2199`) ;
+- `amount` (requis, entier tolérant `LenientInt`) : quantité lue dans le texte officiel (`0..=100` en `fiscal_year_end`, `1..=3 650` en `working_days_6`/`business_days_5`, jusqu'à `36 500` jours / `1 200` mois / `100` ans en `civil`/`administrative_clear`) ;
+- `unit` (requis, `enum`) : `days`, `months`, `years` ; validation stricte par mode (arbitrage A4) ;
+- `mode` (requis, `enum`) : `civil` (CPC 640–642, C. consom. L. 221-19, CCH L. 271-1), `administrative_clear` (CJA R. 421-1, `CE 14 mai 1980 n° 12040` / `18 mars 1981 n° 15322`), `working_days_6` (jours ouvrables 6 j/sem., report samedi → lundi par défaut selon `C. trav. R. 1231-1`, A3), `business_days_5` (jours ouvrés lun.–ven.), `fiscal_year_end` (31 décembre de `start_year + amount`, LPF R* 196-1 à R* 196-3 et L. 169, `extend_if_non_working: true` refusé par A1) ;
+- `territory?` (`enum`, défaut `metropole`) : 9 valeurs (`metropole`, `alsace_moselle`, `guadeloupe`, `guyane`, `martinique`, `mayotte`, `reunion`, `saint_barthelemy`, `saint_martin` 27 mai selon `L. 3422-2` avec note sur le 28 mai local, A2) ;
+- `extend_if_non_working?` (`boolean`, défaut selon `mode`).
+
+**Sortie** (`ComputeDeadlineView`) : `expiry_date`, `raw_expiry_date`, `extended_reason?` (`weekend`, `holiday`, `weekend_and_holiday`), `holidays_encountered[{date, name}]`, `days_remaining_from_today` (via `Clock::today_paris()`), `rule_basis`, `deadline_note` (mise en garde fixe + avertissements contextuels A1/A2/Alsace-Moselle/jours ouvrables/ouvrés). Métrique d'audit : `1`.
+
+**Erreurs** : `invalid_arg` (paramètre manquant, date invalide ou hors `1900..=2199`, couple `(mode, unit)` interdit, `amount` hors bornes, `extend_if_non_working=true` sur `fiscal_year_end`), `audit_error` en mode strict.
+
+---
+
 ## 6. Rendu et budgets
 
 ### 6.1 Sémantique de `offset`, `max_chars`, `next_offset`, `text_length`
@@ -1799,6 +1823,8 @@ L'écart de l'estimation à la mesure tient aux schémas de sortie et aux `$defs
 
 **Mesures des jalons ML (2026-12-02) et MA (2026-12-03, dix-neuf outils).** Après `ML` (ADR-0038 : `58 792` octets, sous `59 000`), `MA` (ADR-0039, AM-107, V-275) ajoute `authority` (sous-énumération par outil) aux neuf outils de lecture `fr_get_*` et `ETAT_GLOSSARY_SHORT` sur `fr_get_convention` : `tools/list` mesure **59 603 octets** (+811 octets). Plafond recalculé par la règle d'AM-63 : 59 603 plus 3 % (61 391,09), arrondi à la centaine supérieure, soit **61 400** (1 797 octets de marge), porté dans `TOOLS_LIST_BUDGETS` (`xtask/src/lock_descriptors/checks.rs`) et `descriptor_size_budget` (`crates/lf-adapter-mcp/tests/budgets.rs`). `instructions` reste inchangé à **3 992 / 4 000 caractères** (G1). `--compare v1.7.0` : 17 `[addition]`, 9 `[fix]`, 0 `[breaking]`.
 
+**Mesure du jalon MT (2026-12-04, vingt outils).** L'ajout de `fr_compute_deadline` (`openWorldHint: false`) porte `tools/list` à **62 843 octets** (+3 240 octets). Plafond recalculé par la règle d'AM-63 : 62 843 plus 3 % (64 728,29), arrondi à la centaine supérieure, soit **64 800** (1 957 octets de marge), porté dans `TOOLS_LIST_BUDGETS` (`xtask/src/lock_descriptors/checks.rs`) et `descriptor_size_budget` (`crates/lf-adapter-mcp/tests/budgets.rs`). `instructions` passe à **3 977 / 4 000 caractères** (§4.2). Les 19 outils existants gardent leurs empreintes `sha256` intactes (G6). Un cas maximal (`compute_deadline_max_working_days` : 3 650 jours ouvrables en Alsace-Moselle, 143 jours fériés) s'ajoute à `every_tool_response_under_hard_cap` (`budgets.rs`) et reste sous la cible d'estimation.
+
 Révision 2 : descriptions recomptées exactement (sens des dates absentes, défauts et suites demandés par 00 §6, 00 §4), puis le 2026-10-16 (défaut de `fond` dans `fr_search`, de `passages` dans `fr_get_text` : 27 caractères, sans effet sur les arrondis des lignes `tools/list`) ; les deux lignes `tools/list` sont l'estimation initiale augmentée de ces écarts et des champs ajoutés (`attribution`, `consulted_on`, `nor`, `title`, puis `idcc`, `total_articles` en v0.2), sans `$schema` (§2.5).
 
 Lecture :
@@ -1814,7 +1840,7 @@ Leviers de réduction, par ordre d'efficacité, à appliquer si la mesure de M4 
 4. descriptions des paramètres de lecture communs raccourcies (elles sont répétées 3 fois) ;
 5. en dernier recours, phrases de description fusionnées, en restant à 3 phrases au moins (00 §6).
 
-Budgets CI (test `descriptor_size_budget`, recalibrés sur la mesure réelle : voir « Mesure réelle ») : `tools/list` ≤ 20 000 octets en v0.1, 24 000 en v0.2, **32 900 en v0.3, relevé à 36 500 en 1.1.0** (34 500 posé par Q27 = A, puis remplacé par la règle d'AM-63 sur la mesure finale de 35 424 octets, AM-73 ; 29 000 à l'origine), **puis à 43 200 au jalon MB** (41 878 octets à quinze outils, AM-93), **puis à 51 300 au jalon MS** (49 792 octets à dix-sept outils, ADR-0033), **puis à 59 000 au jalon MJ** (57 244 octets à dix-neuf outils, ADR-0035), **puis à 61 400 au jalon MA** (59 603 octets après ML et MA, ADR-0039, V-275) ; `instructions` ≤ 4 000 caractères depuis le jalon MS (3 700 depuis le jalon MB, 3 500 jusqu'à la 1.2.0) ; chaque description ≤ 1 000 caractères (bien sous 4 096).
+Budgets CI (test `descriptor_size_budget`, recalibrés sur la mesure réelle : voir « Mesure réelle ») : `tools/list` ≤ 20 000 octets en v0.1, 24 000 en v0.2, **32 900 en v0.3, relevé à 36 500 en 1.1.0** (34 500 posé par Q27 = A, puis remplacé par la règle d'AM-63 sur la mesure finale de 35 424 octets, AM-73 ; 29 000 à l'origine), **puis à 43 200 au jalon MB** (41 878 octets à quinze outils, AM-93), **puis à 51 300 au jalon MS** (49 792 octets à dix-sept outils, ADR-0033), **puis à 59 000 au jalon MJ** (57 244 octets à dix-neuf outils, ADR-0035), **puis à 61 400 au jalon MA** (59 603 octets après ML et MA, ADR-0039, V-275), **puis à 64 800 au jalon MT** (62 843 octets à vingt outils, ADR-0040, AM-108) ; `instructions` ≤ 4 000 caractères depuis le jalon MS (3 700 depuis le jalon MB, 3 500 jusqu'à la 1.2.0) ; chaque description ≤ 1 000 caractères (bien sous 4 096).
 
 ---
 
@@ -2025,12 +2051,13 @@ Méthode détaillée : les skills `verifier-une-regle-de-droit`, `droit-a-une-da
 
 Les noms d'outils cités dans les prompts sont soumis au test de dérive (§4.3). Le verrou ne couvre que les descripteurs de `prompts/list` (nom, titre, description, arguments : §9.1, `xtask` ne lance pas `prompts/get`) : le texte des messages ci-dessus n'est pas verrouillé, et un changement de ce texte se dit dans le CHANGELOG. Depuis la 1.7.0 (ADR-0037, décision 6), le texte des trois prompts cite, selon son objet, les quatre sources (Légifrance, Judilibre, BOFiP, Service-Public) et renvoie aux skills (§8.6) par leur nom, « si ton client la propose » : un client sans skills garde un prompt complet. Leurs descripteurs ne changent pas. `verifier_citations` demande de passer à `fr_verify_citations` la seule liste des références relevées, jamais le texte entier.
 
-### 8.6 Skills (MK, 1.7.0)
+### 8.6 Skills (MK, 1.7.0 ; MT, ADR-0040)
 
-Six skills, écrites une seule fois dans `plugin/skills/<nom>/SKILL.md` (ADR-0037, décision 1) : elles servent le plugin Claude Code (PR 1 du jalon MK) et le serveur (PR 2, 1.7.0). Le serveur embarque les mêmes fichiers (`include_str!` depuis `lf-adapter-mcp`) : le texte qui guide le modèle est dans le binaire attesté, sans E/S de plus. Le jalon, ses tâches et ses garanties : [07 §2.14](07-feuille-de-route.md).
+Sept skills (six livrées au jalon MK, ADR-0037 ; septième `calculer-un-delai` ajoutée au jalon MT, ADR-0040), écrites une seule fois dans `plugin/skills/<nom>/SKILL.md` : elles servent le plugin Claude Code et le serveur. Le serveur embarque les mêmes fichiers (`include_str!` depuis `lf-adapter-mcp`) : le texte qui guide le modèle est dans le binaire attesté, sans E/S de plus. Les jalons, leurs tâches et leurs garanties : [07 §2.14](07-feuille-de-route.md) et [07 §2.20](07-feuille-de-route.md).
 
 | Skill | URI |
 |---|---|
+| `calculer-un-delai` | `skill://calculer-un-delai/SKILL.md` |
 | `verifier-une-regle-de-droit` | `skill://verifier-une-regle-de-droit/SKILL.md` |
 | `droit-a-une-date` | `skill://droit-a-une-date/SKILL.md` |
 | `verifier-des-citations` | `skill://verifier-des-citations/SKILL.md` |
