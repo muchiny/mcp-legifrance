@@ -30,6 +30,7 @@ use crate::{
 };
 
 mod complete;
+mod compute_deadline;
 mod coverage;
 mod diff_article;
 mod get_act;

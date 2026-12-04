@@ -1,4 +1,4 @@
-//! Le serveur MCP : `LegifranceServer` assemble les 19 routeurs d'outils et délègue les
+//! Le serveur MCP : `LegifranceServer` assemble les 20 routeurs d'outils et délègue les
 //! resources, les prompts et les complétions (05 §3, §8).
 //!
 //! Le serveur est générique sur les six ports de la façade (`C`, `A`, `K`, `D`, la source de
@@ -69,7 +69,7 @@ use crate::{
 };
 
 /// Nombre d'outils du catalogue (05 §3) : un routeur par fichier de `tools/`.
-const ROUTERS: usize = 19;
+const ROUTERS: usize = 20;
 
 /// Nom du serveur dans `serverInfo` (05 §2.2).
 const SERVER_NAME: &str = "mcp-legifrance";
@@ -113,7 +113,7 @@ pub struct LegifranceServer<
 impl<C: LegalCorpus, A: AuditLog, K: Clock, D: TaxDoctrine, G: PublicGuidance, J: JudicialOpenData>
     LegifranceServer<C, A, K, D, G, J>
 {
-    /// Serveur dont le routeur additionne les dix-neuf routeurs d'outils de `tools/`, annonçant la
+    /// Serveur dont le routeur additionne les vingt routeurs d'outils de `tools/`, annonçant la
     /// surface [`SURFACE`].
     #[must_use]
     pub fn new(service: Arc<LegalService<C, A, K, D, G, J>>) -> Self {
@@ -134,7 +134,7 @@ impl<C: LegalCorpus, A: AuditLog, K: Clock, D: TaxDoctrine, G: PublicGuidance, J
         Self { service, info: server_config(surface), tool_router }
     }
 
-    /// Les routeurs des 19 outils, dans l'ordre du catalogue (05 §3). La longueur du tableau est
+    /// Les routeurs des 20 outils, dans l'ordre du catalogue (05 §3). La longueur du tableau est
     /// vérifiée à la compilation : retirer ou oublier un routeur ne compile pas.
     fn routers() -> [ToolRouter<Self>; ROUTERS] {
         [
@@ -157,6 +157,7 @@ impl<C: LegalCorpus, A: AuditLog, K: Clock, D: TaxDoctrine, G: PublicGuidance, J
             Self::get_service_public_router(),
             Self::search_judilibre_router(),
             Self::get_judilibre_router(),
+            Self::compute_deadline_router(),
         ]
     }
 
@@ -414,7 +415,7 @@ impl<C: LegalCorpus, A: AuditLog, K: Clock, D: TaxDoctrine, G: PublicGuidance, J
         prompts::get(&request.name, request.arguments.as_ref()).map(GetPromptResponse::from)
     }
 
-    /// `skills/list` : les six skills, une seule page (05 §8.6). rmcp contrôle la liste
+    /// `skills/list` : les sept skills, une seule page (05 §8.6). rmcp contrôle la liste
     /// (`validate_skills`) avant de la rendre.
     async fn list_skills(
         &self,

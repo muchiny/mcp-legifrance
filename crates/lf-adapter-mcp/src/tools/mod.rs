@@ -1,5 +1,5 @@
-//! Les 19 outils, un fichier par outil : chacun porte son bloc `#[tool_router]`, que
-//! [`LegifranceServer::new`](crate::LegifranceServer::new) additionne aux dix-huit autres.
+//! Les 20 outils, un fichier par outil : chacun porte son bloc `#[tool_router]`, que
+//! [`LegifranceServer::new`](crate::LegifranceServer::new) additionne aux dix-neuf autres.
 //!
 //! # Motif `#[tool]` retenu par le spike 0A (`spikes/rmcp-stdio/README.md`, V-28 et V-29 OK)
 //!
@@ -43,6 +43,7 @@
 //! - **Bornes génériques** : aucune n'est ajoutée par les macros ; `LegalCorpus`, `AuditLog`,
 //!   `Clock` et `TaxDoctrine` portent déjà `Send + Sync + 'static`.
 
+mod compute_deadline;
 mod coverage;
 mod diff_article;
 mod get_act;

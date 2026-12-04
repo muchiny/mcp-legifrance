@@ -20,13 +20,14 @@ pub(crate) const INSTRUCTIONS_MAX_CHARS: usize = 4_000;
 /// Plafond d'une description d'outil, en caractères (05 §6.6).
 const DESCRIPTION_MAX_CHARS: usize = 1_000;
 
-/// Annotations exigées sur les 19 outils (05 §5.0.1) : nom et valeur.
-const HINTS: [(&str, bool); 4] = [
-    ("readOnlyHint", true),
-    ("destructiveHint", false),
-    ("idempotentHint", true),
-    ("openWorldHint", true),
-];
+/// Annotations communes exigées sur tous les outils (05 §5.0.1). `openWorldHint` dépend de la
+/// nature réseau ou purement locale de l'outil ([`CLOSED_WORLD_TOOLS`], ADR-0040).
+const COMMON_HINTS: [(&str, bool); 3] =
+    [("readOnlyHint", true), ("destructiveHint", false), ("idempotentHint", true)];
+
+/// Outils purement locaux (zéro appel réseau, zéro entité externe) : `openWorldHint: false`
+/// (ADR-0040). Les 19 autres outils gardent `openWorldHint: true` (parité P-002 et G6).
+const CLOSED_WORLD_TOOLS: [&str; 1] = ["fr_compute_deadline"];
 
 /// Budgets de `tools/list` en octets (05 §6.6) : jalon v0.1, v0.2, v0.3. Valeurs initiales pour
 /// v0.1 et v0.2. Le budget de v0.3 est posé par F1 sur la surface finale, les treize outils :
@@ -41,9 +42,10 @@ const HINTS: [(&str, bool); 4] = [
 /// dix-neuf outils (58 961,32 avec 3 %), soit 59 000. Le jalon MA (ADR-0039, AM-107, V-275) ajoute
 /// le champ optionnel `authority` (sous-énumération par outil) aux neuf outils `fr_get_*` et
 /// `ETAT_GLOSSARY_SHORT` sur `fr_get_convention`, après ML (58 792 octets) : 59 603 octets mesurés
-/// (61 391,09 avec 3 %), soit 61 400. Le test `descriptor_size_budget` de `lf-adapter-mcp` porte
-/// la même valeur.
-const TOOLS_LIST_BUDGETS: [usize; 3] = [20_000, 24_000, 61_400];
+/// (61 391,09 avec 3 %), soit 61 400. Le jalon MT (ADR-0040, AM-108) ajoute `fr_compute_deadline`
+/// (20ᵉ outil, `openWorldHint: false`) : 62 843 octets mesurés (64 728,29 avec 3 %), soit 64 800.
+/// Le test `descriptor_size_budget` de `lf-adapter-mcp` porte la même valeur.
+const TOOLS_LIST_BUDGETS: [usize; 3] = [20_000, 24_000, 64_800];
 
 /// Outils qui n'existent qu'à partir de v0.2 (M6) et de v0.3 (M7) : ils fixent le budget.
 const V02_TOOLS: [&str; 2] = ["fr_verify_citations", "fr_resolve"];
@@ -319,13 +321,22 @@ fn check_tool(name: &str, tool: &Value, found: &mut Findings) {
             if annotations.get("title").and_then(Value::as_str) != title {
                 found.errors.push(at("annotations.title differs from title"));
             }
-            for (hint, expected) in HINTS {
+            let expected_open_world = !CLOSED_WORLD_TOOLS.contains(&name);
+            for (hint, expected) in COMMON_HINTS {
                 if annotations.get(hint) != Some(&Value::Bool(expected)) {
                     found.errors.push(at(&format!("annotation {hint} must be {expected}")));
                 }
             }
+            if annotations.get("openWorldHint") != Some(&Value::Bool(expected_open_world)) {
+                found
+                    .errors
+                    .push(at(&format!("annotation openWorldHint must be {expected_open_world}")));
+            }
             for key in annotations.keys() {
-                if key != "title" && !HINTS.iter().any(|(hint, _)| hint == key) {
+                if key != "title"
+                    && key != "openWorldHint"
+                    && !COMMON_HINTS.iter().any(|(hint, _)| hint == key)
+                {
                     found.errors.push(at(&format!("unexpected annotation `{key}`")));
                 }
             }
@@ -842,7 +853,7 @@ mod tests {
             run(&v01, VERSION).errors,
             ["tools/list is 20001 bytes, over the 20000 bytes budget (05 §6.6)"]
         );
-        for (extra, budget) in [("fr_resolve", 24_000), ("fr_search_all", 61_400)] {
+        for (extra, budget) in [("fr_resolve", 24_000), ("fr_search_all", 64_800)] {
             let mut bigger = surface();
             bigger.tools.insert(extra.to_owned(), tool(extra));
             padded(&mut bigger, budget);
@@ -865,5 +876,31 @@ mod tests {
             tool["inputSchema"]["properties"]["query"] = json!({"$ref": "#/$defs/query"});
         });
         assert_eq!(found.errors, Vec::<String>::new());
+    }
+
+    #[test]
+    fn closed_world_tools_require_open_world_hint_false() {
+        let found_ok = findings_with(|surface| {
+            let mut local = tool("fr_compute_deadline");
+            local["annotations"]["openWorldHint"] = json!(false);
+            surface.tools.insert("fr_compute_deadline".into(), local);
+        });
+        assert_eq!(found_ok.errors, Vec::<String>::new());
+
+        let found_bad = findings_with(|surface| {
+            surface.tools.insert("fr_compute_deadline".into(), tool("fr_compute_deadline"));
+        });
+        assert_eq!(
+            found_bad.errors,
+            ["tool `fr_compute_deadline`: annotation openWorldHint must be false"]
+        );
+
+        let found_remote_bad = tool_findings(|tool| {
+            tool["annotations"]["openWorldHint"] = json!(false);
+        });
+        assert_eq!(
+            found_remote_bad.errors,
+            ["tool `fr_search`: annotation openWorldHint must be true"]
+        );
     }
 }

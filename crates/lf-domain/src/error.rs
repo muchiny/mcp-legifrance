@@ -19,7 +19,11 @@
 
 use thiserror::Error;
 
-use crate::{date::VersionDate, fond::Fond};
+use crate::{
+    date::VersionDate,
+    deadline::{DeadlineMode, DeadlineUnit},
+    fond::Fond,
+};
 
 /// Longueur maximale, en caractères, d'une entrée recopiée dans un message d'erreur.
 pub const ECHO_MAX_CHARS: usize = 64;
@@ -313,6 +317,32 @@ pub enum DomainError {
         /// Entrée reçue, tronquée.
         input: String,
     },
+    /// Date de départ ou d'échéance hors de la plage calendaire du moteur de délais (`1900..=2199`).
+    #[error("{field} is outside the supported calendar range ({min_year}-01-01..{max_year}-12-31)")]
+    DeadlineOutOfRange {
+        /// Paramètre ou résultat concerné (`"start_date"` ou `"expiry_date"`).
+        field: &'static str,
+        /// Première année prise en charge.
+        min_year: u16,
+        /// Dernière année prise en charge.
+        max_year: u16,
+    },
+    /// Unité incompatible avec le mode de calcul de délai demandé (arbitrage A4).
+    #[error(
+        "unit={unit} is not supported for mode={mode} (expected {})",
+        mode.allowed_units_label()
+    )]
+    DeadlineUnitNotApplicable {
+        /// Mode demandé.
+        mode: DeadlineMode,
+        /// Unité demandée.
+        unit: DeadlineUnit,
+    },
+    /// `extend_if_non_working=true` refusé en mode `fiscal_year_end` (arbitrage A1).
+    #[error(
+        "extend_if_non_working=true is not supported for mode=fiscal_year_end (year-end fiscal deadlines expire on 31 December)"
+    )]
+    FiscalYearEndExtensionNotApplicable,
 }
 
 /// Recopie `input` pour un message d'erreur, tronquée à [`ECHO_MAX_CHARS`] caractères.
@@ -367,7 +397,10 @@ mod tests {
             | DomainError::OffsetPastEnd { .. }
             | DomainError::FocusWithoutTerms
             | DomainError::QueryWithoutWords
-            | DomainError::NumberKindNotApplicable { .. } => "",
+            | DomainError::NumberKindNotApplicable { .. }
+            | DomainError::DeadlineOutOfRange { .. }
+            | DomainError::DeadlineUnitNotApplicable { .. }
+            | DomainError::FiscalYearEndExtensionNotApplicable => "",
         }
     }
 
@@ -518,6 +551,23 @@ mod tests {
             DomainError::NumberKindNotApplicable { fond: Fond::Cnil, kind: "ecli" }.to_string(),
             "ecli is not a number kind of fond CNIL"
         );
+        assert_eq!(
+            DomainError::DeadlineOutOfRange { field: "start_date", min_year: 1900, max_year: 2199 }
+                .to_string(),
+            "start_date is outside the supported calendar range (1900-01-01..2199-12-31)"
+        );
+        assert_eq!(
+            DomainError::DeadlineUnitNotApplicable {
+                mode: DeadlineMode::WorkingDays6,
+                unit: DeadlineUnit::Months,
+            }
+            .to_string(),
+            "unit=months is not supported for mode=working_days_6 (expected days)"
+        );
+        assert_eq!(
+            DomainError::FiscalYearEndExtensionNotApplicable.to_string(),
+            "extend_if_non_working=true is not supported for mode=fiscal_year_end (year-end fiscal deadlines expire on 31 December)"
+        );
     }
 
     #[test]
@@ -590,6 +640,16 @@ mod tests {
             DomainError::FocusWithoutTerms,
             DomainError::QueryWithoutWords,
             DomainError::NumberKindNotApplicable { fond: Fond::Cnil, kind: "ecli" },
+            DomainError::DeadlineOutOfRange {
+                field: "expiry_date",
+                min_year: 1900,
+                max_year: 2199,
+            },
+            DomainError::DeadlineUnitNotApplicable {
+                mode: DeadlineMode::FiscalYearEnd,
+                unit: DeadlineUnit::Days,
+            },
+            DomainError::FiscalYearEndExtensionNotApplicable,
         ] {
             assert_eq!(echoed(&error), "", "{error}");
         }

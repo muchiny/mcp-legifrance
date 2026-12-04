@@ -9,6 +9,7 @@ pub mod citation;
 pub mod contract;
 pub mod coverage;
 pub mod date;
+pub mod deadline;
 pub mod doctrine;
 pub mod ecli;
 pub mod entity;

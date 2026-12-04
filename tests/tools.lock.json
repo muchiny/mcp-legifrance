@@ -10,9 +10,9 @@
   },
   "eras_identical": true,
   "instructions": {
-    "chars": 3992,
-    "sha256": "d91d622562fe6859222c416831d2ad1f85d824316ac1ba06abfcc4b2b3f4a2e1",
-    "text": "French law from Légifrance through the official PISTE API (read-only): consolidated laws and decrees (LODA), codes (CODE), Cour de cassation and courts of appeal (JURI), Conseil constitutionnel (CONSTIT), Conseil d'État and administrative courts (CETAT), CNIL deliberations (CNIL), collective labour agreements (KALI) and company agreements (ACCO). Use them for any question on French law or case law.\n\n## Workflow\n1. Find: `fr_search` searches one fond, paged with `page` and `has_more`; `fr_search_all` returns a few hits from several fonds. `fr_resolve` turns a free-text citation (code article, law number, ECLI, case number) into Legifrance ids.\n2. Read by id prefix: LEGITEXT -> `fr_get_act` (metadata and table of contents); LEGIARTI or KALIARTI -> `fr_get_text`; JURITEXT, CONSTEXT or CETATEXT -> `fr_get_decision`; CNILTEXT -> `fr_get_deliberation`; KALITEXT -> `fr_get_convention`; ACCOTEXT -> `fr_get_company_agreement` (metadata only: the full text is a .docx on Légifrance).\n3. Check and navigate: `fr_verify_citations` checks every citation of a draft against the official record; `fr_get_related` lists what an article or a decision cites or is cited by; `fr_diff_article` compares two versions of an article.\n4. Limits: `fr_coverage` says what this server does not cover and whether it runs on the PISTE sandbox.\n5. Tax doctrine: `fr_search_bofip` then `fr_get_bofip` read BOFiP, the tax administration's reading of tax law in force today, not the law.\n6. Public guidance: `fr_search_service_public` then `fr_get_service_public` read Service-Public sheets (DILA): plain-language guidance, not the law; `legal_references` lists its texts.\n7. Court rulings: `fr_search_judilibre` then `fr_get_judilibre` read Judilibre, the Cour de cassation open data, with appeal and lower courts; never to assess a judge.\n\n## Long texts\n`fr_get_text`, `fr_get_decision` and `fr_get_deliberation` return a short summary by default. A summary is never the whole text: pass `detail=\"full\"` before quoting a threshold, amount or rate; while `next_offset` is present, call again with `offset` set to it. To reach the relevant part directly, pass `focus` with a few words: you get the best passages and their `offset`.\n\n## Hard rules\n- Cite every source with its `citation` and `source_url`; for case law add the `ecli` when present.\n- Never invent an id, an ECLI, an ELI or a citation: take each one from tool output. Many CAA and TA decisions have no ECLI.\n- ELI: none from the API for legislation. `source_url` is the stable Légifrance page, not an ELI; an `eli` field appears only when the API provides one.\n- Attribution: Source : Légifrance / DILA — Licence Ouverte 2.0. When you reuse the data, give this source and the consultation date (`consulted_on` in `fr_coverage`).\n- Versions default to today's date in Paris; to get the law in force on another day, pass `date` to `fr_get_act` (`version_date` in `fr_search`) as YYYY-MM-DD, then read the article ids of that version with `fr_get_text`. Texts are verbatim (table cells are joined with \" | \"): this server does not decide whether a provision applies to a case.\n- `etat`: VIGUEUR, VIGUEUR_ETEN, VIGUEUR_NON_ETEN, ABROGE_DIFF in force; VIGUEUR_DIFF not yet; MODIFIE, ABROGE, PERIME no longer; DENONCE may still apply (list: `etat` field).\n- An empty result does not mean the law is silent: call `fr_coverage` and tell the user what is missing.\n\n## Errors\nA failed call returns isError with a text that starts with a code:\n- `[invalid_arg]` an argument is missing or malformed: fix it as the message says.\n- `[not_found]` nothing exists for that id: search again.\n- `[rate_limited]` PISTE quota reached: wait the delay given, then retry.\n- `[upstream_error]` Légifrance/PISTE failure: retry if the message asks, else report it.\n- `[config_error]` credentials or settings are missing or rejected: ask the user to fix the configuration.\n- `[audit_error]` the local audit log could not be written, so the result was withheld: tell the user."
+    "chars": 3977,
+    "sha256": "9904a001cad893552b7c701b64d96a2270fcd4b5129ba38d67aa162539df7feb",
+    "text": "French law from Légifrance through the official PISTE API (read-only): consolidated laws and decrees (LODA), codes (CODE), Cour de cassation and courts of appeal (JURI), Conseil constitutionnel (CONSTIT), Conseil d'État and administrative courts (CETAT), CNIL deliberations (CNIL), collective labour agreements (KALI) and company agreements (ACCO). Use them for any question on French law or case law.\n\n## Workflow\n1. Find: `fr_search` searches one fond (`page`, `has_more`); `fr_search_all` samples several fonds; `fr_resolve` maps a citation (article, law, ECLI, case number) to Legifrance ids.\n2. Read by id prefix: LEGITEXT -> `fr_get_act` (metadata and table of contents); LEGIARTI or KALIARTI -> `fr_get_text`; JURITEXT, CONSTEXT or CETATEXT -> `fr_get_decision`; CNILTEXT -> `fr_get_deliberation`; KALITEXT -> `fr_get_convention`; ACCOTEXT -> `fr_get_company_agreement` (metadata only: the full text is a .docx on Légifrance).\n3. Check: `fr_verify_citations` checks draft citations against official records; `fr_get_related` lists an article or decision's citing/cited links; `fr_diff_article` compares two article versions.\n4. Limits: `fr_coverage` lists gaps and whether the PISTE sandbox is active.\n5. Tax doctrine: `fr_search_bofip` -> `fr_get_bofip` read BOFiP: tax administration's reading in force today, not the law.\n6. Guidance: `fr_search_service_public` -> `fr_get_service_public` read Service-Public (DILA): plain-language guidance, not the law; `legal_references` lists its texts.\n7. Rulings: `fr_search_judilibre` -> `fr_get_judilibre` read Judilibre (Cour de cassation open data, appeal/lower courts); never to assess a judge.\n8. Deadlines: `fr_compute_deadline` computes legal deadlines offline (`mode`, `territory`, holidays); read the law first for duration and start, never guess.\n\n## Long texts\n`fr_get_text`, `fr_get_decision` and `fr_get_deliberation` return a short summary by default. A summary is never the whole text: pass `detail=\"full\"` before quoting a threshold, amount or rate; while `next_offset` is present, call again with `offset` set to it. To reach the relevant part directly, pass `focus` with a few words: you get the best passages and their `offset`.\n\n## Hard rules\n- Cite every source with its `citation` and `source_url`; for case law add the `ecli` when present.\n- Never invent an id, an ECLI, an ELI or a citation: take each one from tool output. Many CAA and TA decisions have no ECLI.\n- ELI: none from the API for legislation. `source_url` is the stable Légifrance page, not an ELI; an `eli` field appears only when the API provides one.\n- Attribution: Source : Légifrance / DILA — Licence Ouverte 2.0. When you reuse the data, give this source and the consultation date (`consulted_on` in `fr_coverage`).\n- Versions default to today's date in Paris; to get the law in force on another day, pass `date` to `fr_get_act` (`version_date` in `fr_search`) as YYYY-MM-DD, then read the article ids of that version with `fr_get_text`. Texts are verbatim (table cells are joined with \" | \"): this server does not decide whether a provision applies to a case.\n- `etat`: VIGUEUR, VIGUEUR_ETEN, VIGUEUR_NON_ETEN, ABROGE_DIFF in force; VIGUEUR_DIFF not yet; MODIFIE, ABROGE, PERIME no longer; DENONCE may still apply (list: `etat` field).\n- An empty result does not mean the law is silent: call `fr_coverage` and tell the user what is missing.\n\n## Errors\nA failed call returns isError with a text that starts with a code:\n- `[invalid_arg]` an argument is missing or malformed: fix it as the message says.\n- `[not_found]` nothing exists for that id: search again.\n- `[rate_limited]` PISTE quota reached: wait the delay given, then retry.\n- `[upstream_error]` Légifrance/PISTE failure: retry if the message asks, else report it.\n- `[config_error]` credentials or settings are missing or rejected: ask the user to fix the configuration.\n- `[audit_error]` the local audit log could not be written, so the result was withheld: tell the user."
   },
   "lock_format": 1,
   "prompts": {
@@ -109,10 +109,24 @@
   },
   "server_version": "1.8.0",
   "sizes": {
-    "instructions_chars": 3992,
-    "tools_list_bytes": 59603
+    "instructions_chars": 3977,
+    "tools_list_bytes": 62843
   },
   "skills": {
+    "calculer-un-delai": {
+      "descriptor": {
+        "description": "À charger pour calculer une date limite ou vérifier si un délai légal français est encore ouvert : « jusqu'à quand puis-je contester / faire recours / réclamer / me rétracter », « quel est le dernier jour utile », « le délai est-il dépassé ou prescrit », « mon délai tombe un samedi, dimanche ou jour férié », « délai franc administratif », « jours ouvrables ou ouvrés », « fin d'année fiscale ». Lit d'abord la durée et le point de départ dans le texte officiel, puis calcule l'échéance avec fr_compute_deadline. Ne pas charger pour savoir quel texte s'appliquait à une date passée ou ce qu'une réforme a changé (droit-a-une-date), pour expliquer une règle sans calcul d'échéance (verifier-une-regle-de-droit), pour une démarche générale (droits-et-demarches) ni pour contrôler les citations d'un document (verifier-des-citations).",
+        "files": {
+          "SKILL.md": {
+            "sha256": "06e1be03391daf103977f03d48a7114840d6bb22dfbf4b5ca5a489949892c704",
+            "size": 10164
+          }
+        },
+        "name": "calculer-un-delai",
+        "uri": "skill://calculer-un-delai/SKILL.md"
+      },
+      "sha256": "b31df434f04a6c10c6cc4efbd7b8e65f8e43c5f5b0030dac1c2b9a8048c3ebef"
+    },
     "doctrine-fiscale": {
       "descriptor": {
         "description": "Répondre à une question d'impôt français en lisant la loi fiscale puis la position publiée de l'administration fiscale (BOFiP). À charger quand la réponse dépend de ce que l'administration admet ou précise, par exemple « que dit l'administration fiscale sur… », « y a-t-il une tolérance », « un exemple de calcul », « l'administration m'a répondu que… », « peut-on s'appuyer sur la doctrine » ou les garanties des articles L. 80 A et L. 80 B du livre des procédures fiscales, ainsi que pour toute question de pénalités, d'intérêts de retard ou de délais de reprise fiscaux. Ne pas charger pour lire un article de loi fiscale (taux, seuil, abattement) sans question de doctrine, pour un impôt étranger, pour une décision de justice, pour vérifier les références d'un document, ni pour une aide ou une démarche à accomplir.",
@@ -198,8 +212,143 @@
       "sha256": "4401d73ee3b9f737bcaa2e7263903460f40256155f3185e662524639553b97ab"
     }
   },
-  "surface_sha256": "0d5269dc4c205ac66e12626bd8f657be1294e27dc73316a6476eda18d526c6db",
+  "surface_sha256": "c86f05d01b116649edc6d43d8c6b98c4fd48cdb01e1c401d4df4f0470d4fcc9d",
   "tools": {
+    "fr_compute_deadline": {
+      "descriptor": {
+        "annotations": {
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false,
+          "readOnlyHint": true,
+          "title": "Compute French legal deadline"
+        },
+        "description": "Compute a French legal deadline offline from a start date, duration and computation mode using the French public-holiday calendar (1900 to 2199). Always read the applicable official text first with fr_get_text, fr_get_bofip or fr_get_service_public to obtain the statutory duration and start date; this tool contains no hardcoded legal durations. Supports civil calendar deadlines, administrative clear deadlines, six-day working weeks, five-day business weeks and fiscal year-end deadlines, with optional Alsace-Moselle and overseas territories. Returns both raw and extended expiry dates, public holidays encountered, days remaining from today in Paris and a computation disclaimer. Pure local computation with no network call.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "amount": {
+              "description": "Duration quantity read from the official text (0..100 for fiscal_year_end; 1..3650 for working_days_6/business_days_5; up to 36500 days, 1200 months or 100 years for civil/administrative_clear).",
+              "maximum": 36500,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "extend_if_non_working": {
+              "description": "Roll over expiry falling on Saturday, Sunday or a public holiday to the next working day (defaults: true for civil, administrative_clear and working_days_6; no-op for business_days_5; false for fiscal_year_end where true is rejected).",
+              "type": "boolean"
+            },
+            "mode": {
+              "description": "\"civil\" (CPC 640-642, calendar days/months/years), \"administrative_clear\" (CJA R. 421-1 clear deadline), \"working_days_6\" (jours ouvrables Mon-Sat, days only), \"business_days_5\" (jours ouvrés Mon-Fri, days only), \"fiscal_year_end\" (31 Dec of start year + years, LPF R* 196-1).",
+              "enum": [
+                "civil",
+                "administrative_clear",
+                "working_days_6",
+                "business_days_5",
+                "fiscal_year_end"
+              ],
+              "type": "string"
+            },
+            "start_date": {
+              "description": "Start date YYYY-MM-DD (1900-01-01..2199-12-31): date of the act, notification or event.",
+              "format": "date",
+              "type": "string"
+            },
+            "territory": {
+              "default": "metropole",
+              "description": "French public-holiday calendar (default: metropole).",
+              "enum": [
+                "metropole",
+                "alsace_moselle",
+                "guadeloupe",
+                "guyane",
+                "martinique",
+                "mayotte",
+                "reunion",
+                "saint_barthelemy",
+                "saint_martin"
+              ],
+              "type": "string"
+            },
+            "unit": {
+              "description": "Duration unit matching mode: days, months or years.",
+              "enum": [
+                "days",
+                "months",
+                "years"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "start_date",
+            "amount",
+            "unit",
+            "mode"
+          ],
+          "type": "object"
+        },
+        "name": "fr_compute_deadline",
+        "outputSchema": {
+          "properties": {
+            "days_remaining_from_today": {
+              "type": "integer"
+            },
+            "deadline_note": {
+              "type": "string"
+            },
+            "expiry_date": {
+              "format": "date",
+              "type": "string"
+            },
+            "extended_reason": {
+              "enum": [
+                "weekend",
+                "holiday",
+                "weekend_and_holiday"
+              ],
+              "type": "string"
+            },
+            "holidays_encountered": {
+              "items": {
+                "properties": {
+                  "date": {
+                    "format": "date",
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "date",
+                  "name"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "raw_expiry_date": {
+              "format": "date",
+              "type": "string"
+            },
+            "rule_basis": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "expiry_date",
+            "raw_expiry_date",
+            "holidays_encountered",
+            "days_remaining_from_today",
+            "rule_basis",
+            "deadline_note"
+          ],
+          "type": "object"
+        },
+        "title": "Compute French legal deadline"
+      },
+      "sha256": "9405accb2dbd62a40fea21428d3ebcc2b13154bdce8a78fcbedb36bc9297bba6"
+    },
     "fr_coverage": {
       "descriptor": {
         "annotations": {
@@ -3390,5 +3539,5 @@
       "sha256": "be51a6e4cd67f1f91289213f993c62a87c1f1023384e59e9a96922d94073f260"
     }
   },
-  "toolset_sha256": "b2b663578b6d2bc5e6b4f6c438090dd2a8d7b814d7fa302b567eca7b6ed5829c"
+  "toolset_sha256": "35f7860e2610775eecaffe0f23fb6cb6739663e57b31cb4885b0e01c3930e68d"
 }

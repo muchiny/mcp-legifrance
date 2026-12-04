@@ -143,14 +143,14 @@ fn tools_of(fond: Fond, surface: Surface) -> Vec<&'static str> {
 }
 
 /// Outils transverses selon la surface : `fr_search` et `fr_coverage`, plus la vérification et la
-/// résolution de citations en v0.2, plus la recherche multi-fonds en v0.3.
+/// résolution de citations en v0.2, plus la recherche multi-fonds et le calcul de délais en v0.3.
 fn general_tools(surface: Surface) -> Vec<&'static str> {
     let mut tools = vec![ToolName::FR_SEARCH, ToolName::FR_COVERAGE];
     if surface != Surface::V01 {
         tools.extend([ToolName::FR_RESOLVE, ToolName::FR_VERIFY_CITATIONS]);
     }
     if surface == Surface::V03 {
-        tools.push(ToolName::FR_SEARCH_ALL);
+        tools.extend([ToolName::FR_SEARCH_ALL, ToolName::FR_COMPUTE_DEADLINE]);
     }
     tools.into_iter().map(ToolName::as_str).collect()
 }
@@ -994,6 +994,7 @@ mod tests {
             ToolName::FR_GET_SERVICE_PUBLIC,
             ToolName::FR_SEARCH_JUDILIBRE,
             ToolName::FR_GET_JUDILIBRE,
+            ToolName::FR_COMPUTE_DEADLINE,
         ]
         .map(ToolName::as_str);
         let mut tools: BTreeSet<&str> = v01.into_iter().collect();
@@ -1014,7 +1015,7 @@ mod tests {
             let view = sandbox_view(surface);
             assert_eq!(named_tools(&view), registered(surface), "{surface:?}");
         }
-        // Le binaire annonce `SURFACE`, la surface complète : les dix-neuf outils de `ToolName::ALL`.
+        // Le binaire annonce `SURFACE`, la surface complète : les vingt outils de `ToolName::ALL`.
         let announced = named_tools(
             &serde_json::to_value(CoverageView::from(output(
                 PisteEnvironment::Sandbox,
@@ -1045,7 +1046,14 @@ mod tests {
         );
         assert_eq!(
             strings(&sandbox_view(Surface::V03)["general_tools"]),
-            ["fr_search", "fr_coverage", "fr_resolve", "fr_verify_citations", "fr_search_all"]
+            [
+                "fr_search",
+                "fr_coverage",
+                "fr_resolve",
+                "fr_verify_citations",
+                "fr_search_all",
+                "fr_compute_deadline"
+            ]
         );
     }
 

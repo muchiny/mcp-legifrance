@@ -316,6 +316,24 @@ pub struct GetJudilibreInput {
     pub reading: ReadingInput,
 }
 
+/// Arguments de `fr_compute_deadline` (ADR-0040, jalon MT).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ComputeDeadlineInput {
+    /// Date de départ, `AAAA-MM-JJ`.
+    pub start_date: Option<String>,
+    /// Quantité de durée à ajouter.
+    pub amount: Option<i64>,
+    /// Unité de durée (`days`, `months`, `years`).
+    pub unit: Option<String>,
+    /// Mode de computation (`civil`, `administrative_clear`, `working_days_6`, `business_days_5`,
+    /// `fiscal_year_end`).
+    pub mode: Option<String>,
+    /// Territoire des jours fériés (`metropole` par défaut).
+    pub territory: Option<String>,
+    /// Prorogation au premier jour ouvrable suivant (défaut selon `mode`).
+    pub extend_if_non_working: Option<bool>,
+}
+
 /// Lecture d'une resource MCP (05 §8).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ResourceInput {
@@ -412,6 +430,7 @@ mod tests {
         assert_eq!(text.reading, ReadingInput::default());
         assert_eq!(format!("{CoverageInput:?}"), "CoverageInput");
         assert_eq!(SearchAllInput::default().fonds, None);
+        assert_eq!(ComputeDeadlineInput::default().start_date, None);
         assert_eq!(CompleteInput::default(), CompleteInput { argument: None, value: None });
         // Clone et égalité : un test de cas d'usage compare ce qu'il a passé à ce qu'il a reçu.
         let input = ResolveInput { citation: Some("art. 9".to_owned()), date: None };

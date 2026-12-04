@@ -59,6 +59,10 @@
   "support": "https://github.com/muchiny/mcp-legifrance/issues",
   "tools": [
     {
+      "description": "Compute a French legal deadline offline from a start date, duration and computation mode using the French public-holiday calendar (1900 to 2199). Always read the applicable official text first with fr_get_text, fr_get_bofip or fr_get_service_public to obtain the statutory duration and start date; this tool contains no hardcoded legal durations. Supports civil calendar deadlines, administrative clear deadlines, six-day working weeks, five-day business weeks and fiscal year-end deadlines, with optional Alsace-Moselle and overseas territories. Returns both raw and extended expiry dates, public holidays encountered, days remaining from today in Paris and a computation disclaimer. Pure local computation with no network call.",
+      "name": "fr_compute_deadline"
+    },
+    {
       "description": "Describe what this server covers, how it is sourced and what it does NOT cover. Call it before telling a user that the law \"does not contain\" something, and whenever a search comes back empty: the gap may be in this server, not in the law. Each gap comes with a fallback. It also reports the PISTE environment (sandbox or production), whether the configuration is complete, the data source and licence with today's consultation date, and the note on ELI identifiers. No arguments, no network call.",
       "name": "fr_coverage"
     },
