@@ -15,7 +15,11 @@ Rubriques (`docs/plan/06-qualite.md` §13.3) : `Added`, `Changed`, `Deprecated`,
 
 ## [Unreleased]
 
-Jalon **MT** (calcul des délais légaux français, ADR-0040, AM-108 ; vise `1.9.0`) : 20ᵉ outil MCP pur et hors ligne `fr_compute_deadline` et 7ᵉ skill `calculer-un-delai`.
+Rien depuis `1.9.0`.
+
+## [1.9.0] - 2026-12-04
+
+Jalon **MT** (calcul des délais légaux français, ADR-0040, AM-108 ; PR #144 et #145) : 20ᵉ outil MCP pur et hors ligne `fr_compute_deadline` et 7ᵉ skill `calculer-un-delai`, ainsi que le correctif de course sur port éphémère en test (#143). **Reprise de la `1.8.0`** : l'étiquette `v1.8.0` (PR #142) n'a pas été posée ; la `1.9.0` livre aussi les jalons MF, ML et MA décrits ci-dessous. `lock-descriptors --compare v1.7.0` relève 19 ajouts et 10 reformulations sans rupture, d'où une version mineure.
 
 ### Added
 
@@ -29,9 +33,11 @@ Jalon **MT** (calcul des délais légaux français, ADR-0040, AM-108 ; vise `1.9
 - `fr_compute_deadline` (ajout, `openWorldHint: false`) : paramètres `start_date` (`YYYY-MM-DD`, `1900..=2199`), `amount`, `unit` (`days`, `months`, `years`), `mode` (`civil`, `administrative_clear`, `working_days_6`, `business_days_5`, `fiscal_year_end`), `territory?` (9 valeurs, défaut `metropole`), `extend_if_non_working?` ; sortie structurée `expiry_date`, `raw_expiry_date`, `extended_reason?`, `holidays_encountered[{date, name}]`, `days_remaining_from_today`, `rule_basis`, `deadline_note`.
 - `INSTRUCTIONS_V03` : compression ciblée des lignes `Workflow` (Proposition A, `v0.1` et `v0.2` inchangées à l'octet, aucune règle de sécurité retirée) pour citer `fr_compute_deadline` (`mode`, `territory`) à **3 977 / 4 000 caractères** (`3 985` octets, marge 23 car.).
 - `skills` : ajout de `skill://calculer-un-delai/SKILL.md` (7 skills servies par le serveur et le plugin ; descriptions `plugin.json` et `marketplace.json` passées de « Six » à « Sept méthodes »).
-- `lock-descriptors --compare HEAD` : `[addition] /tools/fr_compute_deadline`, `[addition] /skills/calculer-un-delai`, `[fix] /instructions`, **0 changement sur les 19 outils existants (G6)** ; `tools/list` passe de `59 603` à **62 843 octets**, plafond AM-63 relevé de `61 400` à **64 800 octets** (`TOOLS_LIST_BUDGETS` et `descriptor_size_budget`).
+- `lock-descriptors --compare v1.7.0` (cumul ML + MA + MT) : **19 ajouts** (`[addition]`), **10 reformulations** (`[fix]`), **0 rupture** (`[breaking]`) — version mineure suffisante ; **0 changement sur les 19 outils existants côté MT (G6)** ; `tools/list` passe de `59 603` (1.8.0) à **62 843 octets**, plafond AM-63 relevé de `61 400` à **64 800 octets** (`TOOLS_LIST_BUDGETS` et `descriptor_size_budget`).
 
 ## [1.8.0] - 2026-12-03
+
+**Sans release.** Version préparée le 2026-12-03 (PR #142), mais l'étiquette `v1.8.0` n'a pas été posée : aucun binaire `1.8.0` n'existe. Ses changements sont livrés par la `1.9.0`.
 
 Jalons **MF** (couverture des juridictions financières `JUFI`, #137), **ML** (liens bidirectionnels entre fiches Service-Public et articles de loi, ADR-0038, #138 et #139) et **MA** (autorité des sources sur les neuf outils `fr_get_*`, notes harmonisées et quatre skills enrichies, ADR-0039, #141), ainsi que le remplacement de la dépendance retirée `pin-project-lite` (`0.2.17` → `0.2.19`, #140). `lock-descriptors --compare v1.7.0` relève 17 ajouts et 9 reformulations sans rupture, d'où une version mineure.
 
@@ -693,8 +699,9 @@ Verrou des descripteurs `tests/tools.lock.json` (format 1, version du serveur `0
 
 - Domaine seulement, visible par un client à partir de M4 : citation du Conseil constitutionnel sans « - objet » (P-035), plus de `eli_uri` (P-031, P-039), sentinelle de date omise (P-030).
 
-[Unreleased]: https://github.com/muchiny/mcp-legifrance/compare/v1.8.0...HEAD
-[1.8.0]: https://github.com/muchiny/mcp-legifrance/compare/v1.7.0...v1.8.0
+[Unreleased]: https://github.com/muchiny/mcp-legifrance/compare/v1.9.0...HEAD
+[1.9.0]: https://github.com/muchiny/mcp-legifrance/compare/v1.7.0...v1.9.0
+[1.8.0]: https://github.com/muchiny/mcp-legifrance/pull/142
 [1.7.0]: https://github.com/muchiny/mcp-legifrance/compare/v1.6.2...v1.7.0
 [1.6.2]: https://github.com/muchiny/mcp-legifrance/compare/v1.6.1...v1.6.2
 [1.6.1]: https://github.com/muchiny/mcp-legifrance/compare/v1.6.0...v1.6.1

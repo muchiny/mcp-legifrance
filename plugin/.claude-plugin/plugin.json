@@ -1,6 +1,6 @@
 {
   "name": "legifrance",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "description": "Sept méthodes de lecture du droit français (règle de droit, droit à une date, calcul de délais, citations, jurisprudence, doctrine fiscale, droits et démarches) pour le serveur MCP mcp-legifrance. Skills seules : le plugin ne déclare pas le serveur.",
   "author": {
     "name": "muchiny",
