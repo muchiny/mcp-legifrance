@@ -5,6 +5,7 @@
 - **Jalons concernés** : version 1.1.1
 - **Questions liées** : — (décision du propriétaire du 2026-11-11 : monter plutôt qu'ajouter une exception `ignore` dans `deny.toml`)
 - Amendements : AM-90 (00 §14). Révise l'épinglage d'[ADR-0003](0003-mcp-2026-07-28-dual-era-rmcp.md) (`=3.5.1` devient `=3.9.0`) ; le reste d'ADR-0003 est inchangé. Les numéros ADR-0025 et AM-89 sont réservés par la branche locale `docs/debit-rejeux-1.1.2` (rejeux de production accélérés, prévus en 1.1.2), non fusionnée : d'où 0026 et AM-90.
+- Révisé le 2026-11-26 ([ADR-0034](0034-montee-de-rmcp-3-11-0.md), décision du propriétaire, sans motif de sécurité) : épinglage porté de `=3.9.0` à `=3.11.0` pour `rmcp` et `rmcp-macros`. Le titre, la date et le corps ci-dessous décrivent la décision d'origine : les mesures et les numéros de ligne qui y sont cités sont ceux de 3.9.0.
 
 ## Contexte
 

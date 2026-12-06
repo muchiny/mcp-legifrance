@@ -11,7 +11,7 @@ ignore = [
   # des 14 jours (`make min-age`) le 2026-12-04, puis `cargo update -p url --precise 2.5.9` et retrait
   # de cette exception.
   { id = "RUSTSEC-2026-0592", reason = "Url::origin() n'est appelée ni par le projet, ni par reqwest 0.13.5, ni par tower-http 0.6.11, seuls dépendants de url (relevé du 2026-11-23) ; url 2.5.9 prise le 2026-12-04, règle des 14 jours" },
-  # revue avant 2027-02-28 : chrono sans mainteneur, aucune version corrigée ; rmcp 3.9.0 et
+  # revue avant 2027-02-28 : chrono sans mainteneur, aucune version corrigée ; rmcp 3.11.0 et
   # schemars 1.2.3 en dépendent eux-mêmes, le projet ne peut pas s'en passer seul.
   { id = "RUSTSEC-2026-0543", reason = "chrono sans mainteneur, pas une faille ; rmcp et schemars en dépendent ; remplaçant (jiff ou time) à réexaminer avant le 2027-02-28" },
   # revue avant 2027-02-28 : chrono-tz suit chrono (fuseau Europe/Paris de lf-adapter-piste et lf-app).
@@ -64,7 +64,7 @@ skip = [
   { crate = "fs4@0.13.1", reason = "D21 : tantivy 0.27.0 tire fs4 ^0.13.1 par sa feature `mmap`, que l'index sur disque de M9 exige ; lf-adapter-audit prend fs4 1.1 (confinement : `wrappers` de fs4 plus bas)" },
   { crate = "getrandom@0.3.4", reason = "ahash 0.8.12, jsonschema 0.60.2, jsonschema-value et referencing (dev de lf-adapter-mcp, xtask), et rand_core 0.9.5 (tantivy-columnar 0.27.0 <- tantivy 0.27.0, index DILA) ; jobserver, rand 0.10, tempfile et uuid sont en 0.4" },
   { crate = "hashbrown@0.16.1", reason = "governor 0.10.4 (lf-adapter-piste) seul ; lru 0.18.5 (tantivy 0.27.0), indexmap 2.14.2 et referencing (jsonschema) sont en 0.17" },
-  { crate = "rand@0.9.5", reason = "tantivy-columnar 0.27.0 <- tantivy 0.27.0 (index DILA, M9) exige ^0.9 ; proptest 1.12.0 (dev) et rmcp 3.9.0 sont en 0.10" },
+  { crate = "rand@0.9.5", reason = "tantivy-columnar 0.27.0 <- tantivy 0.27.0 (index DILA, M9) exige ^0.9 ; proptest 1.12.0 (dev) et rmcp 3.11.0 sont en 0.10" },
   { crate = "rand_core@0.9.5", reason = "rand 0.9.5 et rand_chacha 0.9.0 (tantivy-columnar 0.27.0, voir rand@0.9.5) ; chacha20 0.10.2, rand 0.10.3 et getrandom 0.4.3 sont en 0.10" },
   { crate = "r-efi@5.3.0", reason = "getrandom 0.3.4 (cible UEFI) ; getrandom 0.4.3 tire r-efi 6.0.0 (voir getrandom@0.3.4)" },
   { crate = "similar@2.7.0", reason = "insta 1.49.0 (dev de lf-adapter-mcp et de lf-adapter-piste) exige ^2 ; lf-application est en 3.2 (D10 levée le 2026-10-30). À retirer quand insta passe à similar 3" },
@@ -87,7 +87,7 @@ deny = [
   { crate = "rmcp-macros", wrappers = ["lf-adapter-mcp", "rmcp"], reason = "macros de rmcp : déclaré par l'adapter MCP pour son épinglage exact, tiré par rmcp" },
   { crate = "schemars", wrappers = ["lf-adapter-mcp", "rmcp"], reason = "schémas JSON des outils : confinés à l'adapter MCP, tirés par rmcp" },
   { crate = "moka", wrappers = ["lf-adapter-cache"], reason = "cache mémoire confiné à l'adapter de cache (R6)" },
-  { crate = "sha2", wrappers = ["lf-adapter-audit", "rmcp"], reason = "empreintes de l'audit confinées à l'adapter d'audit (R6) ; rmcp 3.9.0 en dépend directement (dépendance non optionnelle, même version 0.11)" },
+  { crate = "sha2", wrappers = ["lf-adapter-audit", "rmcp"], reason = "empreintes de l'audit confinées à l'adapter d'audit (R6) ; rmcp 3.11.0 en dépend directement (dépendance non optionnelle, même version 0.11)" },
   { crate = "fs4", wrappers = ["lf-adapter-audit", "tantivy"], reason = "verrou de fichier de l'audit (fs4 1.x) ; tantivy tire fs4 0.13 par sa feature `mmap` (D21)" },
   { crate = "axum", wrappers = ["lf-adapter-mcp"], reason = "serveur HTTP du transport Streamable HTTP confiné à l'adapter MCP (R6, M8)" },
   { crate = "tantivy", wrappers = ["lf-adapter-dila"], reason = "index local confiné à l'adapter DILA (R6, M9)" },

@@ -15,7 +15,9 @@ Rubriques (`docs/plan/06-qualite.md` §13.3) : `Added`, `Changed`, `Deprecated`,
 
 ## [Unreleased]
 
-Rien depuis `1.5.0`.
+### Protocol
+
+- `rmcp` et `rmcp-macros` : épinglage exact porté de `=3.9.0` à `=3.11.0` (ADR-0034, AM-102), sur décision du propriétaire et sans avis de sécurité : 3.11.0, publiée le 2026-11-17, est verrouillée cinq jours avant d'avoir les 14 jours de la règle d'âge. Versions MCP servies, ères, descripteurs et instructions inchangés : le verrou `tests/tools.lock.json` est identique et les transcriptions JSON-RPC du dépôt passent sans modification. Changements de rmcp relevés à la lecture (annexe D §9.6), sans effet sur ce serveur : pour un pair d'avant 2026-07-28, rmcp retire désormais un `outputSchema` ou un `structuredContent` dont la racine n'est pas un objet (les 17 outils rendent un objet), et ses réponses par défaut aux méthodes de liste refusent une capacité non annoncée (le serveur écrit ces méthodes lui-même).
 
 ## [1.5.0] - 2026-11-25
 

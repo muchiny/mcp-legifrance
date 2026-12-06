@@ -1319,8 +1319,8 @@ limitations under the License.
 Utilisé par :
 
 - `aws-lc-sys` 0.45.0 : https://github.com/aws/aws-lc-rs
-- `rmcp-macros` 3.9.0 : https://github.com/modelcontextprotocol/rust-sdk/
-- `rmcp` 3.9.0 : https://github.com/modelcontextprotocol/rust-sdk/
+- `rmcp-macros` 3.11.0 : https://github.com/modelcontextprotocol/rust-sdk/
+- `rmcp` 3.11.0 : https://github.com/modelcontextprotocol/rust-sdk/
 - `ryu` 1.0.23 : https://github.com/dtolnay/ryu
 - `sync_wrapper` 1.0.2 : https://github.com/Actyx/sync_wrapper
 

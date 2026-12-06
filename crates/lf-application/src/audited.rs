@@ -128,7 +128,7 @@ impl<A: AuditLog> Audited<A> {
     /// - `upstream_error` ([`crate::error::UpstreamCause::Deadline`]) au-delà de `policy.deadline`.
     /// - `Upstream { cause: Cancelled }`, sans code, après une annulation : le client a renoncé à
     ///   la réponse, et rmcp ne l'envoie pas (3.5.1 : `service.rs:1503-1505`, 3.9.0 : `:1509`,
-    ///   journalise « dropping
+    ///   3.11.0 : `:1569`, journalise « dropping
     ///   response for cancelled request » ; mesure du spike 0A, `spikes/rmcp-stdio/README.md`,
     ///   § « Annulation : rmcp jette la réponse »). La ligne d'audit est donc la seule trace de
     ///   l'appel annulé.

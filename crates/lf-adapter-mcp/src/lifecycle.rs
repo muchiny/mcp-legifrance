@@ -18,6 +18,10 @@
 //! sont ceux de 3.5.1. En 3.9.0, les deux premiers comportements sont inchangés
 //! (`service/server.rs:673-677`, `service.rs:1774-1778`) ; la course de l'accusé de `listen` n'a
 //! pas été remesurée, et [`LISTEN_EOF_GRACE`] est gardé.
+//!
+//! Relu sur rmcp 3.11.0 le 2026-11-26 (ADR-0034, annexe D §9.6) : mêmes comportements, par
+//! comparaison des sources (`service/server.rs:673-677`, fichier identique à celui de 3.9.0 ;
+//! `service.rs:1834-1838`). La course de l'accusé de `listen` n'est pas remesurée non plus.
 
 use std::time::Duration;
 
@@ -121,7 +125,7 @@ impl<T: Transport<RoleServer>> Transport<RoleServer> for PreLifecycleFilter<T> {
 
 /// `initialize`, ou requête autre que `server/discover` et `ping` dont le `_meta` est complet et
 /// la version dans [`SUPPORTED`] : la règle d'ouverture de rmcp (`service/server.rs:597-668` en
-/// 3.5.1, `:589-660` en 3.9.0, même règle).
+/// 3.5.1, `:589-660` en 3.9.0 comme en 3.11.0, même règle).
 fn opens_lifecycle(request: &ClientRequest) -> bool {
     match request {
         ClientRequest::InitializeRequest(_) => true,
