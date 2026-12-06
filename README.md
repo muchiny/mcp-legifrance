@@ -6,6 +6,8 @@ Dépôt : <https://github.com/muchiny/mcp-legifrance>
 
 Serveur MCP en **Rust** pour interroger le droit français officiel (lois, codes, jurisprudence, conventions collectives) : il lit l'API Légifrance du portail PISTE, en **lecture seule**, et renvoie le texte tel que Légifrance le publie, avec une citation et l'adresse de la source. Il cible la spécification **MCP 2026-07-28** et reste compatible avec les clients en 2025-11-25 et 2025-06-18.
 
+> **Première installation ?** Suivez le [guide d'installation pas à pas](docs/guide-installation.md) (essai en 2 minutes sans compte PISTE, création des clés sur `piste.gouv.fr`, parcours Claude Desktop, Claude Code, VS Code / Cursor et fiche de dépannage).
+
 Ce qu'il fait en plus de chercher et de lire un texte :
 
 - **Vérifier les citations.** `fr_verify_citations` contrôle contre Légifrance toutes les citations d'un texte, par exemple un brouillon de réponse ; `fr_resolve` transforme une citation écrite en toutes lettres en identifiant officiel, avec un niveau de confiance. Rien n'est deviné ni inventé.
@@ -180,7 +182,7 @@ Les noms d'archives suivent le motif `mcp-legifrance-<cible>.tar.xz` (Windows : 
 
 1. Télécharger `mcp-legifrance-1.7.0.mcpb` depuis la page de la release.
 2. Le double-cliquer, ou le glisser dans les réglages d'extensions de Claude Desktop.
-3. Renseigner les quatre champs proposés : identifiant client PISTE, secret client PISTE (tous deux conservés par le stockage sécurisé du client), environnement (`sandbox` par défaut) et source de doctrine fiscale (`on` par défaut ; `off` la coupe).
+3. Renseigner les six champs proposés (`packaging/mcpb/manifest.json`) : identifiant client PISTE, secret client PISTE (tous deux obligatoires et conservés par le stockage sécurisé du client), environnement (`sandbox` par défaut ; `production` pour les données réelles), source de doctrine fiscale BOFiP (`on` par défaut ; `off` la coupe), source des fiches pratiques Service-Public (`on` par défaut ; `off` la coupe) et source des décisions de justice Judilibre (`on` par défaut ; `off` la coupe).
 
 Un seul bundle sert toutes les plateformes ; il choisit le bon binaire au lancement. C'est la voie la plus simple si vous n'êtes pas développeur : aucune configuration JSON à écrire.
 
@@ -466,7 +468,7 @@ Ces quatre réglages ne figurent ni dans `server.json` ni dans le manifeste du b
 
 ### Configuration invalide : mode dégradé
 
-Si la configuration PISTE est invalide (environnement inconnu, adresse refusée, identifiants absents), le serveur **démarre quand même** : chaque outil PISTE répond `[config_error] …` sans appel réseau, et `fr_coverage` comme `check-config` décrivent le problème. Les deux outils du BOFiP ne dépendent pas de PISTE : ils continuent de répondre.
+Si la configuration PISTE est invalide (environnement inconnu, adresse refusée, identifiants absents), le serveur **démarre quand même** : chaque outil PISTE (Légifrance et Judilibre) répond `[config_error] …` sans appel réseau, et `fr_coverage` comme `check-config` décrivent le problème. Les deux outils du BOFiP (`fr_search_bofip`, `fr_get_bofip`), les deux outils de Service-Public (`fr_search_service_public`, `fr_get_service_public`), `fr_coverage` et les six skills embarquées ne dépendent pas de PISTE : ils continuent de répondre.
 
 ### Variables héritées de fr-eli-mcp
 

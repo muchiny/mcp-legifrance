@@ -6,7 +6,7 @@ English first, French below. / Version française plus bas.
 
 ### Supported versions
 
-Nothing is published yet (the workspace is at `0.3.0`, the version of the first release) and fixes land on `main`. From that release (`0.3.0`) and until 1.0, only the latest published minor version receives fixes.
+Releases are published starting from `1.0.0` (up to `1.6.2` as of 2026-11-29; see the [releases page](https://github.com/muchiny/mcp-legifrance/releases) and `CHANGELOG.md`). The workspace is currently at `1.7.0` (`Cargo.toml`; a version is only published once its `vX.Y.Z` tag and release exist). Only the latest published `1.x` minor version receives fixes; fixes land on `main` first.
 
 ### Reporting a vulnerability
 
@@ -131,7 +131,7 @@ stdio is the transport of the published binaries. If you build the optional HTTP
 
 ### Versions prises en charge
 
-Rien n'est encore publié (le workspace est en `0.3.0`, version de la première release) et les correctifs vont sur `main`. À partir de cette version (`0.3.0`) et jusqu'à la 1.0, seule la dernière version mineure publiée reçoit des correctifs.
+Des versions sont publiées depuis la `1.0.0` (jusqu'à la `1.6.2` au 2026-11-29 ; voir la [page des releases](https://github.com/muchiny/mcp-legifrance/releases) et `CHANGELOG.md`). Le workspace est actuellement en `1.7.0` (`Cargo.toml` ; une version n'est publiée qu'une fois son étiquette `vX.Y.Z` posée et sa release disponible). Seule la dernière version mineure `1.x` publiée reçoit des correctifs ; ils atterrissent d'abord sur `main`.
 
 ### Signaler une vulnérabilité
 
