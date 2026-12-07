@@ -1837,7 +1837,7 @@ SOFTWARE.
 
 Utilisé par :
 
-- `form_urlencoded` 1.2.2 : https://github.com/servo/rust-url
+- `form_urlencoded` 1.2.3 : https://github.com/servo/rust-url
 
 ~~~~~~~~
 Copyright (c) 2013-2016 The rust-url developers
@@ -1874,7 +1874,7 @@ Utilisé par :
 
 - `idna` 1.1.0 : https://github.com/servo/rust-url/
 - `percent-encoding` 2.3.2 : https://github.com/servo/rust-url/
-- `url` 2.5.8 : https://github.com/servo/rust-url
+- `url` 2.5.9 : https://github.com/servo/rust-url
 
 ~~~~~~~~
 Copyright (c) 2013-2025 The rust-url developers
@@ -5364,7 +5364,7 @@ Utilisé par :
 - `serde_core` 1.0.229 : https://github.com/serde-rs/serde
 - `serde_derive` 1.0.229 : https://github.com/serde-rs/serde
 - `serde_derive_internals` 0.30.0 : https://github.com/serde-rs/serde
-- `serde_json` 1.0.154 : https://github.com/serde-rs/json
+- `serde_json` 1.0.157 : https://github.com/serde-rs/json
 - `serde_path_to_error` 0.1.20 : https://github.com/dtolnay/path-to-error
 - `syn` 2.0.119 : https://github.com/dtolnay/syn
 - `syn` 3.0.10 : https://github.com/dtolnay/syn
