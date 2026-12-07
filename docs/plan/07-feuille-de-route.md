@@ -22,7 +22,9 @@
 >
 > **Jalon MA, autorité des sources (2026-12-01).** Ajouté par ADR-0039 (AM-107) : tâches `T-MA-yy` au §2.19 ; Q61 à Q63 décidées par le propriétaire le 2026-12-01 (Option C, omission si ambigu + `ordinance`, enrichissement des quatre skills existantes) ; aucun code avant la fusion de la PR de documents (T-MA-01) et la levée des vérifications bloquantes V-271, V-272, V-274 et V-275. Version mineure visée : 1.9.0 (ou regroupable avec ML en 1.8.0).
 >
-> **Jalon MT, calcul des délais (2026-12-01).** Ajouté par ADR-0040 (AM-108) : tâches `T-MT-yy` au §2.20 ; Q58 à Q60 décidées par le propriétaire le 2026-12-01 (Option C hybride, métropole + `territory`, mode `fiscal_year_end` art. R* 196-1 LPF dès la v1) ; aucun code avant la fusion de la PR de documents (T-MT-01) et la levée des vérifications bloquantes V-266 à V-269. Version mineure visée : 1.10.0 (ou 1.9.0 si ML et MA sortent en 1.8.0).
+> **Jalon MT, calcul des délais (2026-12-01).** Ajouté par ADR-0040 (AM-108) : tâches `T-MT-yy` au §2.20 ; Q58 à Q60 décidées par le propriétaire le 2026-12-01 (Option C hybride, métropole + `territory`, mode `fiscal_year_end` art. R* 196-1 LPF dès la v1) ; livré en code (#145) et en version `1.9.0` (#146, étiquette `v1.9.0`).
+>
+> **Plan des trois sources manquantes : jalons MJO, MBH et MEU (2026-12-07).** Décisions du propriétaire du 2026-12-07 (**Q67** à **Q70**, 09 §2.30) : plan complet en trois jalons séquentiels après cette PR de documents (`ADR-0041` à `ADR-0043`, `AM-109` à `AM-111`) : `MJO` (§2.21, tâches `T-MJO-yy`, surface Journal officiel `JORF`, lève `FR-007`, 0 nouvel outil, version mineure visée `1.10.0`), `MBH` (§2.22, tâches `T-MBH-yy`, BOFiP historique via `bofip.impots.gouv.fr` + citations `BOI-…` et annexes CGI, 0 nouvel outil, version mineure visée `1.11.0`), puis `MEU` (§2.23, tâches `T-MEU-yy`, droit européen EUR-Lex, CJUE et CEDH via port `EuropeanLaw` / crate `lf-adapter-eu` et deux outils unifiés `fr_search_eu` + `fr_get_eu`, version mineure visée `1.12.0`). Aucun code avant la fusion de la PR de documents et la levée des vérifications bloquantes propres à chaque jalon (`V-280` à `V-293`).
 
 Documents liés : [00-decisions.md](00-decisions.md) (normatif : §11 jalons, §13 questions), [01-existant.md](01-existant.md) (§4.16 : clôture des défauts par jalon), [02-architecture.md](02-architecture.md) (crates, dépendances, ports), [03-domaine.md](03-domaine.md) (§11), [04-adapter-piste.md](04-adapter-piste.md) (§13, §15), [05-outils-mcp.md](05-outils-mcp.md) (§9, §11), [06-qualite.md](06-qualite.md) (§7 CI, §13.4 définition de « terminé », §14), [08-distribution.md](08-distribution.md) (§7, §10), [09-risques-et-questions.md](09-risques-et-questions.md) (§2.18 synthèse par jalon, §3 questions, §5 critères), annexes [A](annexes/A-parite.md), [B](annexes/B-citations.md), [C](annexes/C-api-legifrance.md), [D](annexes/D-mcp-2026-07-28.md), [index des ADR](../adr/README.md).
 
@@ -30,7 +32,7 @@ Documents liés : [00-decisions.md](00-decisions.md) (normatif : §11 jalons, §
 
 0. [Mode d'emploi](#0-mode-demploi)
 1. [Vue d'ensemble](#1-vue-densemble)
-2. [Jalons](#2-jalons) : [M0](#20-m0--fondations-livré-plan-1), [M1](#21-m1--domaine-livré-plan-1), [M2](#22-m2--adapter-piste), [M3](#23-m3--application), [M4](#24-m4--adapter-mcp), [M5 et v0.1.0](#25-m5--économie-de-contexte-et-v010), [M6](#26-m6--citations-v020), [M7](#27-m7--navigation-v030), [M8](#28-m8--http-optionnel-v040), [M9](#29-m9--hors-ligne-v100), [Distribution](#210-distribution-transverse), [MB (BOFiP)](#211-mb--bofip-doctrine-fiscale), [MS (Service-Public)](#212-ms--service-public-fiches-pratiques), [MJ (Judilibre)](#213-mj--judilibre-jurisprudence-judiciaire), [MK (skills de base)](#214-mk--skills-de-base-méthode-de-travail-du-modèle), [MG (guide d'installation)](#215-mg--guide-dinstallation-pour-un-débutant), [MF (couverture JUFI)](#216-mf--couverture-jufi-mention-explicite-dexclusion), [MP (autres installeurs, reporté)](#217-mp--autres-installeurs-msi-winget-homebrew-reporté), [ML (liens Service-Public et loi)](#218-ml--liens-service-public-et-articles-de-loi-deux-sens-local), [MA (autorité des sources)](#219-ma--autorité-des-sources-force-de-chaque-source), [MT (calcul des délais)](#220-mt--calcul-des-délais-calendrier-juridique-et-skill)
+2. [Jalons](#2-jalons) : [M0](#20-m0--fondations-livré-plan-1), [M1](#21-m1--domaine-livré-plan-1), [M2](#22-m2--adapter-piste), [M3](#23-m3--application), [M4](#24-m4--adapter-mcp), [M5 et v0.1.0](#25-m5--économie-de-contexte-et-v010), [M6](#26-m6--citations-v020), [M7](#27-m7--navigation-v030), [M8](#28-m8--http-optionnel-v040), [M9](#29-m9--hors-ligne-v100), [Distribution](#210-distribution-transverse), [MB (BOFiP)](#211-mb--bofip-doctrine-fiscale), [MS (Service-Public)](#212-ms--service-public-fiches-pratiques), [MJ (Judilibre)](#213-mj--judilibre-jurisprudence-judiciaire), [MK (skills de base)](#214-mk--skills-de-base-méthode-de-travail-du-modèle), [MG (guide d'installation)](#215-mg--guide-dinstallation-pour-un-débutant), [MF (couverture JUFI)](#216-mf--couverture-jufi-mention-explicite-dexclusion), [MP (autres installeurs, reporté)](#217-mp--autres-installeurs-msi-winget-homebrew-reporté), [ML (liens Service-Public et loi)](#218-ml--liens-service-public-et-articles-de-loi-deux-sens-local), [MA (autorité des sources)](#219-ma--autorité-des-sources-force-de-chaque-source), [MT (calcul des délais)](#220-mt--calcul-des-délais-calendrier-juridique-et-skill), [MJO (surface JORF)](#221-mjo--surface-journal-officiel-jorf), [MBH (BOFiP historique et citations)](#222-mbh--bofip-historique-et-reconnaissance-des-citations), [MEU (droit européen)](#223-meu--droit-européen-eur-lex-cjue-cedh)
 3. [Ordre conseillé et parallélisation](#3-ordre-conseillé-et-parallélisation)
 4. [Suivi](#4-suivi)
 5. [Sources](#sources)
@@ -52,7 +54,7 @@ Documents liés : [00-decisions.md](00-decisions.md) (normatif : §11 jalons, §
   Où : crate ou fichiers · Livrable : … · Vérification : test nommé ou critère observable · Spéc. : document §x · Taille : S, M ou L · Après : T-…
 ```
 
-- **Identifiant.** `T-Mx-yy` : `x` est le numéro du jalon (0 à 9), `yy` un rang à deux chiffres dans le jalon. Les tâches de la Distribution transverse portent `T-MD-yy` (`x` = D), celles du jalon BOFiP `T-MB-yy` (`x` = B, §2.11), celles du jalon Service-Public `T-MS-yy` (`x` = S, §2.12), celles du jalon Judilibre `T-MJ-yy` (`x` = J, §2.13), celles du jalon Skills de base `T-MK-yy` (`x` = K, §2.14), celles du jalon Guide d'installation débutant `T-MG-yy` (`x` = G, §2.15), celles du jalon Couverture JUFI `T-MF-yy` (`x` = F, §2.16), celles du jalon Liens Service-Public et articles de loi `T-ML-yy` (`x` = L, §2.18), celles du jalon Autorité des sources `T-MA-yy` (`x` = A, §2.19), celles du jalon Calcul des délais `T-MT-yy` (`x` = T, §2.20). Le rang n'impose pas l'ordre : la mention « Après » donne les dépendances. Un identifiant n'est jamais réutilisé ni renuméroté (§4.5).
+- **Identifiant.** `T-Mx-yy` : `x` est le numéro du jalon (0 à 9), `yy` un rang à deux chiffres dans le jalon. Les tâches de la Distribution transverse portent `T-MD-yy` (`x` = D), celles du jalon BOFiP `T-MB-yy` (`x` = B, §2.11), celles du jalon Service-Public `T-MS-yy` (`x` = S, §2.12), celles du jalon Judilibre `T-MJ-yy` (`x` = J, §2.13), celles du jalon Skills de base `T-MK-yy` (`x` = K, §2.14), celles du jalon Guide d'installation débutant `T-MG-yy` (`x` = G, §2.15), celles du jalon Couverture JUFI `T-MF-yy` (`x` = F, §2.16), celles du jalon Liens Service-Public et articles de loi `T-ML-yy` (`x` = L, §2.18), celles du jalon Autorité des sources `T-MA-yy` (`x` = A, §2.19), celles du jalon Calcul des délais `T-MT-yy` (`x` = T, §2.20), celles du jalon Surface Journal officiel `T-MJO-yy` (§2.21), celles du jalon BOFiP historique et citations `T-MBH-yy` (§2.22), celles du jalon Droit européen `T-MEU-yy` (§2.23). Le rang n'impose pas l'ordre : la mention « Après » donne les dépendances. Un identifiant n'est jamais réutilisé ni renuméroté (§4.5).
 - **Taille** (estimation pour une personne ou un agent, hors relecture et hors délais externes : comptes, certificats, réponses aux questions) : **S** ≤ 1 jour ; **M** 2 à 5 jours ; **L** 1 à 2 semaines (au-delà, découper). Les tailles sont recalibrées à la clôture de M0.
 - **Terminé.** Une tâche est terminée quand sa vérification est obtenue **et** que la définition de « terminé » de 00 §10 et de 06 §13.4 est satisfaite : `make ci` vert (fmt, lint, test, doc, arch, deny, machete, cov), `make cov` à 100 % (lignes, régions, fonctions, `--lib`), `make mutants FILE=…` à 0 `MISSED` et 0 `TIMEOUT` sur les fichiers touchés (diff de PR muté en CI ; sur la machine WSL, mutation uniquement par ce `Makefile`), tests sous Linux, macOS et Windows (matrice à partir de M2), rustdoc, sécurité, CHANGELOG, report des points **NON VÉRIFIÉ** dans 09, revue humaine.
 - **Fichiers de test.** Sauf `tests/live.rs` (`#[ignore]`), les tests e2e du binaire et les compléments, les tests nommés ci-dessous vivent dans un `#[cfg(test)] mod tests` du fichier testé (00 §10) : les chemins `tests/*.rs` des champs « Où » sont des emplacements logiques.
@@ -90,7 +92,10 @@ Les questions Q1 à Q15 de 00 §13 portent chacune une proposition adoptée par 
 | MF Couverture JUFI | mention explicite de l'exclusion des juridictions financières (`JUFI` : Cour des comptes, CRC/CTC, Cour d'appel financière) dans `fr_coverage`, sans implémenter le fonds (Q48 = A, Q49 = Non) | 1.7.1 (ou embarqué dans 1.8.0 ; aucun changement de schéma) | — | Q48 = A, Q49 = Non décidées (2026-12-01) ; Q50 sans objet | — *(V-184 et V-248 à V-253 reportées / conditionnelles)* | 5 |
 | ML Liens Service-Public et loi | relier chaque fiche Service-Public aux articles de loi dans les deux sens sans appel à PISTE : `code_first` plages, `complement`, `cited_articles`, index inverse paresseux 100 % local (B1 sous réserve V-263, repli B2), skill `droits-et-demarches` (ADR-0038) | 1.8.0 (mineure ; regroupable avec MA) | G (archives publiques DILA du jour pour les mesures locales, sans compte) | Q54 = B, Q55 = B1 (repli B2), Q56 = Oui, Q57 = bornes + plage simple décidées (2026-12-01) | **V-259**, **V-260**, **V-261**, **V-263** *(V-262, V-265 non bloquantes ; V-264 sans objet)* | 14 |
 | MA Autorité des sources | champ optionnel conservateur `authority` sur les neuf `fr_get_*` (sous-énumérations par outil, omission si ambigu, `ordinance`), notes harmonisées, quatre skills enrichies et prompt `etat_du_droit` (ADR-0039) | 1.9.0 (ou regroupable avec ML en 1.8.0) | L, G (vérifications juridiques et fixtures locales) ; P seulement si confirmation production de V-271 décidée par le propriétaire | Q61 à Q63 décidées (2026-12-01) | **V-271**, **V-272**, **V-274**, **V-275** *(V-273 non bloquante)* | 12 |
-| MT Calcul des délais | moteur calendaire pur dans `lf-domain` (0 durée légale codée en dur, 5 modes, `territory`), 20ᵉ outil `fr_compute_deadline` (horloge via `Clock`), compression d'`INSTRUCTIONS_V03` ≤ 4 000, et 7ᵉ skill `calculer-un-delai` (ADR-0040) | 1.10.0 (ou 1.9.0 si ML+MA regroupés) | L, G (vérification des textes officiels) ; K (essai déclenchement V-270) | Q58 à Q60 décidées (2026-12-01) | **V-266**, **V-267**, **V-268**, **V-269** *(V-270 non bloquante)* | 13 |
+| MT Calcul des délais | moteur calendaire pur dans `lf-domain` (0 durée légale codée en dur, 5 modes, `territory`), 20ᵉ outil `fr_compute_deadline` (horloge via `Clock`), compression d'`INSTRUCTIONS_V03` ≤ 4 000, et 7ᵉ skill `calculer-un-delai` (ADR-0040) | 1.9.0 | L, G (vérification des textes officiels) ; K (essai déclenchement V-270) | Q58 à Q60 décidées (2026-12-01) | **V-266**, **V-267**, **V-268**, **V-269** *(V-270 non bloquante)* | 13 |
+| MJO Surface Journal officiel (`JORF`) | 9ᵉ valeur `Fond::Jorf` (`fr_search`, `fr_search_all`), lecture d'un `JORFTEXT` via `fr_get_act` (`/consult/jorf`), résolution sans version consolidée, garde `inap`/`dereferenced` et levée de `FR-007` ; 0 nouvel outil (ADR-0041) | 1.10.0 | P (script propriétaire `/var/tmp/lf-jorf/sondes.sh`, ~6 requêtes ≤ 1 req/s, Q68) ; L, G | Q67, Q68 décidées (2026-12-07) | **V-280**, **V-281**, **V-282**, **V-283**, **V-284** | 11 |
+| MBH BOFiP historique et citations | `version_date?` sur `fr_get_bofip` via `bofip.impots.gouv.fr` (0 requête sans `version_date`), reconnaissance et vérification `BOI-…` dans `fr_resolve`/`fr_verify_citations`, annexes CGI longues, `art. 757 b`, `N° de pourvoi :` et dates à tirets ; 0 nouvel outil (ADR-0042) | 1.11.0 | G (`bofip.impots.gouv.fr` ouvert, sans compte ; 0 appel PISTE) | Q31, Q67, Q69 décidées (2026-12-07) | **V-285**, **V-286**, **V-288**, **V-289** *(V-287 non bloquante)* | 11 |
+| MEU Droit européen (`EUR-Lex`, `CJUE`, `CEDH`) | port `EuropeanLaw`, crate `lf-adapter-eu` (CELLAR `publications.europa.eu` + HUDOC `hudoc.echr.coe.int`, 0 compte, 0 nouvelle crate), 2 outils unifiés `fr_search_eu` et `fr_get_eu`, `LF_EU_LAW`, compression `INSTRUCTIONS_V03` ≤ 4 000 et mise à jour de `FR-009` (ADR-0043) | 1.12.0 | G (API publiques ouvertes UE et HUDOC, sans compte ; 0 appel PISTE) ; K (recette skills V-294) | Q67, Q70 décidées (2026-12-07) | **V-290**, **V-291**, **V-292**, **V-293** *(V-294 non bloquante)* | 13 |
 
 Versions : SemVer de la surface d'outils de 05 §9.5 (avant 1.0, une rupture ou un ajout fait passer de `0.x` à `0.(x+1).0`). M8 étant optionnel, M9 peut suivre directement v0.3.0. Hors de cette feuille de route : implémentation du fonds JUFI (report motivé confirmé le 2026-12-01, Q48 = A, Q49 = Non ; V-184 et V-248 à V-253 conditionnelles ; seule la mention explicite dans `fr_coverage` fait l'objet du jalon MF, §2.16), canaux supplémentaires — jalon MP (MSI, Homebrew, winget… reporté le 2026-12-01 par décision Q51 = A, 08 §12.2 point 7, 07 §2.17 et 09 §3.16.3).
 
@@ -163,6 +168,7 @@ Points à retenir :
 - **MK ne dépend d'aucun autre jalon de contenu.** Il ne dépend que de `rmcp =3.9.0`, déjà épinglé (la montée à rmcp 3.11, ADR-0034, n'est pas un prérequis), et d'un essai réel du propriétaire entre ses deux PR de code (T-MK-20 à T-MK-23). Le test de dérive de ses skills cite les noms d'outils du verrou : un jalon qui ajoute ou renomme un outil relit les skills (§2.14).
 - **MG et MF (Vague 0) ne dépendent d'aucun jalon de code et ne bloquent rien.** `MG` documente en une PR purement documentaire les sept canaux binaires déjà livrés et le plugin Claude Code (0 code, 0 saut de version) ; `MF` ajoute en une PR courte la mention explicite de `JUFI` dans `fr_coverage` (sans toucher `tests/tools.lock.json`). Ils s'exécutent en parallèle des mesures locales de `ML` et des vérifications juridiques de `MA` et `MT`.
 - **Ordre conseillé des vagues de code (`ML` → `MA` → `MT`).** Exécuter `ML` (ADR-0038), puis `MA` (ADR-0039, synergie directe sur la lecture `public_guidance` → `legislation`/`regulation`, regroupable avec `ML` en `1.8.0`), puis `MT` (ADR-0040, qui ajoute le 20ᵉ outil, compresse `INSTRUCTIONS_V03` sous 4 000 caractères et ajoute la 7ᵉ skill) afin d'enchaîner proprement `tests/tools.lock.json`, les relèvements AM-63 de `TOOLS_LIST_BUDGETS`, `plugin/skills/` et `plugin.json` sans conflits.
+- **Ordre décidé des trois sources manquantes (`MJO` → `MBH` → `MEU`, Q67, 2026-12-07).** Après la PR de documents (`ADR-0041` à `ADR-0043`), exécuter `MJO` (`JORF`, 0 nouvel outil, 0 nouvel hôte), puis `MBH` (BOFiP historique + citations `BOI-…`, 0 nouvel outil), puis `MEU` (EUR-Lex, CJUE et CEDH, nouveau crate `lf-adapter-eu` et 2 nouveaux outils exigeant une compression finale d'`INSTRUCTIONS_V03` ≤ 4 000 caractères), afin d'enchaîner proprement `tests/tools.lock.json`, `TOOLS_LIST_BUDGETS`, `PRIVACY.md` et `plugin/skills/`.
 
 ### 1.3 Chemin critique
 
@@ -2243,6 +2249,151 @@ Arrêt immédiat et compte rendu au propriétaire dans ces cas :
 - besoin d'un paquet Cargo nouveau ou d'une entorse à la pureté de `lf-domain` (`make arch`) ;
 - doute juridique non levé sur un mode de computation (V-266 à V-268) : le mode concerné n'est pas codé tant que le texte officiel n'est pas vérifié.
 
+### 2.21 MJO — Surface Journal officiel (`JORF`)
+
+**Objectif.** Ouvrir la recherche, la lecture et la résolution des textes du Journal officiel (`JORFTEXT…`) dans `mcp-legifrance` sans ajouter de 21ᵉ outil ni de nouvel hôte, afin de rendre accessibles les lois de finances récentes, décrets d'application et arrêtés non consolidés (`FR-007`, ADR-0041, AM-109, Q67, Q68).
+- **Surface** : 9ᵉ valeur `Fond::Jorf` sur `fr_search` et `fr_search_all` (défauts de `fr_search_all` inchangés) ; `fr_get_act` accepte `JORFTEXT…` via `POST /consult/jorf` (`has_consolidated_version`, note texte initial non consolidé, `authority` conservatrice) ; `fr_resolve` et `fr_verify_citations` résolvent les `JORFTEXT` sans `LEGITEXT` (`jorf_hits`) ; `fr_coverage` ajoute la famille `JORF` (v0.3) et lève `FR-007` en mode PISTE.
+- **Sécurité & protection nominative** : drapeaux `inap` et `dereferenced` lus (V-180, V-283), aucune indexation locale hors ligne (`DilaCorpus` signale `JORF` indisponible), aucune donnée nominative non pseudonymisée en fixture (V-178).
+
+**Prérequis.**
+- PR de documents (`ADR-0041`, `AM-109`) fusionnée et `main` vert (après fusion de #148).
+- **V-280** à **V-284** levées avant la fusion du code ; campagne de ~6 sondes PISTE exécutée par le propriétaire dans son terminal via `/var/tmp/lf-jorf/sondes.sh` (≤ 1 req/s, Q68).
+
+**Garanties de non-régression.**
+- **G0** : `make ci` vert sur `main` avant de commencer.
+- **G1** : `Cargo.lock` et `fuzz/Cargo.lock` inchangés (0 nouvelle crate externe).
+- **G2** : aucun appel PISTE automatisé en CI ; aucune donnée nominative non pseudonymisée dans les fixtures (`integrity.rs` vert).
+- **G3** : `INSTRUCTIONS_V03` reste ≤ 4 000 caractères (`make instructions` vert) ; `cargo xtask lock-descriptors --compare v1.9.0` classe le diff en **Ajout** (0 rupture, V-284).
+- **G4** : les défauts de `fr_search_all` et le comportement de `fr_get_act` sur `LEGITEXT` restent inchangés.
+- **G5** : `make ci` vert, couverture `--lib` à 100 % des régions, 0 mutant survivant (`make mutants FILE=…`), revue `code-reviewer` et audit `security-auditor` faits.
+
+**Tâches.**
+
+- [ ] T-MJO-01 — **PR de documents.** ADR-0041, AM-109, cette section et V-280 à V-284 dans 09 §2.30.\
+  Où : `docs/` · Livrable : PR de documents fusionnée · Vérification : relecture du propriétaire · Spéc. : ADR-0041 · Taille : S
+- [ ] T-MJO-02 — **Sondes PISTE JORF par le propriétaire (V-280, V-281, V-282).** Exécuter `/var/tmp/lf-jorf/sondes.sh` (~6 requêtes POST à ≤ 1 req/s : `/search` `fond="JORF"` avec/sans filtre de date, `/consult/jorf` sur une loi de finances, un arrêté de taux et un texte sans LODA, `/consult/getJoWithNor` sans `LEGITEXT`) ; caviarder et installer les fixtures enregistrées (`env = "production"`, 0 donnée nominative) ; consigner dans 09 §2.20 et §2.30.\
+  Où : `/var/tmp/lf-jorf/sondes.sh`, `crates/lf-adapter-piste/tests/fixtures/recorded/jorf/`, `09` · Livrable : fixtures + relevés V-280..V-282 · Vérification : `integrity.rs` vert ; **V-280**, **V-281** et **V-282** levées · Spéc. : ADR-0041, Q68 · Taille : S · Prérequis : P · Après : T-MJO-01
+- [ ] T-MJO-03 — **Vérification juridique `inap` / `dereferenced` et URL `/jorf/id/…` (V-283).** Confirmer la règle exacte pour `inap = true` / `dereferenced = true` (art. R. 221-15 et R. 221-16 CRPA) et l'URL publique canonique `/jorf/id/JORFTEXT…` ; consigner dans 09 §2.20 et §2.30.\
+  Où : `09` · Livrable : règle figée · Vérification : **V-283** levée · Spéc. : ADR-0041 décision 4 · Taille : S · Prérequis : L, G · Après : T-MJO-02
+- [ ] T-MJO-04 — **Contrôle SemVer et budgets MCP (V-284).** Prototyper la surface JORF (9ᵉ `Fond::Jorf`, `fr_get_act` acceptant `JORFTEXT…`, `has_consolidated_version?`) et vérifier `cargo xtask lock-descriptors --compare v1.9.0` = **Ajout**, `INSTRUCTIONS_V03` ≤ 4 000 car. et budget `tools_list_bytes`.\
+  Où : prototype local + `05` + `09` · Livrable : verdict SemVer et budgets · Vérification : **V-284** levée · Spéc. : ADR-0041 décision 5 · Taille : S · Après : T-MJO-02
+- [ ] T-MJO-10 — **Domaine `Fond::Jorf`, URL, autorité et couverture.** Ajouter `Fond::Jorf`, `legifrance_url` pour `JorfTextId`, `SourceAuthority` conservatrice sur acte JO, champs `has_consolidated_version` / `inap` / `dereferenced`, famille `JORF` et levée de `FR-007` en mode PISTE dans `lf-domain`.\
+  Où : `crates/lf-domain/` · Livrable : types et tests unitaires · Vérification : 100 % régions, 0 mutant survivant · Spéc. : ADR-0041 décisions 1–5 · Taille : M · Après : T-MJO-03, T-MJO-04
+- [ ] T-MJO-11 — **Adapter PISTE (`POST /search` `JORF`, `POST /consult/jorf`, `jorf_hits`) et `DilaCorpus`.** Implémenter les DTO et mappers `/search` `JORF` et `/consult/jorf`, activer la résolution `JORFTEXT` dans `jorf_hits` (`map/m6.rs`), propager `inap`/`dereferenced`, et renvoyer une erreur explicite hors ligne dans `DilaCorpus`.\
+  Où : `crates/lf-adapter-piste/`, `crates/lf-adapter-dila/`, `crates/lf-application/` · Livrable : ports, adaptateurs, tests wiremock sur fixtures enregistrées · Vérification : G2 et G4 tenues, 100 % régions · Spéc. : ADR-0041 · Taille : M · Après : T-MJO-10
+- [ ] T-MJO-12 — **Exposition MCP, verrou, documentation et skills.** Étendre `fr_search`, `fr_search_all`, `fr_get_act`, `fr_resolve`, `fr_verify_citations` et `fr_coverage`, régénérer `tests/tools.lock.json` (`--compare v1.9.0` = Ajout), mettre à jour `05`, `README.md`, `CHANGELOG.md` (« Tool surface ») et la skill `verifier-une-regle-de-droit` si nécessaire.\
+  Où : `crates/lf-adapter-mcp/`, `xtask/`, `tests/tools.lock.json`, `docs/`, `plugin/skills/` · Livrable : surface, verrou et docs · Vérification : `make lock`, `make instructions` ≤ 4 000, `claude plugin validate` · Spéc. : ADR-0041 · Taille : M · Après : T-MJO-11
+- [ ] T-MJO-13 — **Revues, mutation, `make ci` final et PR de code.** Revue `code-reviewer`, audit `security-auditor` (`inap`/`dereferenced`, fixtures, budgets), `make mutants FILE=…` (0 survivant, contrôle RAM WSL), `make ci` complet et fusion de la PR.\
+  Où : branche `feat/mjo-surface-jorf` · Livrable : PR fusionnée · Vérification : G0 à G5 toutes tenues · Spéc. : 00 §10, 06 §13 · Taille : M · Après : T-MJO-12
+- [ ] T-MJO-14 — **Test en direct non bloquant (`live.yml`).** Ajouter 1 test `live_jorf_search_and_consult` ignoré par défaut (sans secret dans le code).\
+  Où : `crates/lf-adapter-piste/tests/live.rs` · Livrable : test live · Vérification : compilation `--all-features` · Spéc. : 06 §5.4 · Taille : S · Après : T-MJO-11
+- [ ] T-MJO-40 — **PR de version `1.10.0`.** Aligner versions workspace, `Cargo.lock`, `fuzz/Cargo.lock`, `plugin.json`, `CHANGELOG.md`, `README.md`, `tests/tools.lock.json`, `server.json`, `packaging/mcpb/manifest.json`.\
+  Où : GitHub · Livrable : PR de version · Vérification : CI verte, `--compare v1.9.0` = Ajout · Spéc. : 08 §7.3 · Taille : S · Après : T-MJO-13
+- [ ] T-MJO-41 — **Publication `v1.10.0`.** Étiquette posée par le propriétaire, release GitHub, approbations `release` (image OCI puis registre MCP).\
+  Où : GitHub · Livrable : release complète · Vérification : `git ls-remote --tags origin v1.10.0`, `gh run list --workflow Release` · Spéc. : 08 §7.3, §7.4 · Taille : S · Après : T-MJO-40
+
+**Critères d'acceptation (MJO).**
+- [ ] **V-280** à **V-284** levées dans 09 §2.20 et §2.30.
+- [ ] G0 à G5 tenues (`make ci` vert, 100 % régions, 0 mutant survivant, revues faites, `INSTRUCTIONS_V03` ≤ 4 000).
+- [ ] `FR-007` levée en mode PISTE et `v1.10.0` publiée en entier.
+
+### 2.22 MBH — BOFiP historique et reconnaissance des citations
+
+**Objectif.** Permettre de lire la doctrine fiscale BOFiP **à une date passée** (`version_date?` sur `fr_get_bofip`, pour l'opposabilité `art. L. 80 A LPF`) via `bofip.impots.gouv.fr` sans aucune requête supplémentaire hors appel daté, et reconnaître dans `fr_resolve`/`fr_verify_citations` les références `BOI-…`, les formes longues d'annexes du CGI, `art. 757 b`, `N° de pourvoi :` et les dates à tirets hors jurisprudence (ADR-0042, AM-110, Q31, Q69 ; 0 nouvel outil).
+
+**Prérequis.**
+- PR de documents (`ADR-0042`, `AM-110`) fusionnée et jalon `MJO` livré (ou `main` propre).
+- **V-285**, **V-286**, **V-288** et **V-289** levées avant la fusion du code ; 0 appel PISTE dans tout le jalon.
+
+**Garanties de non-régression.**
+- **G0** : `make ci` vert sur `main` avant de commencer.
+- **G1** : `Cargo.lock` et `fuzz/Cargo.lock` inchangés (0 nouvelle crate externe, 0 crate HTML).
+- **G2** : **0 requête** vers `bofip.impots.gouv.fr` lors d'un appel `fr_search_bofip` ou `fr_get_bofip` sans `version_date` (prouvé par faux serveur) ; `LF_BOFIP=off` et `LF_DILA_DIR` coupent les deux hôtes BOFiP.
+- **G3** : `https` seul, aucune redirection suivie, plafond 4 Mio, débit ≤ 1 req/s, repos 429 sur `bofip.impots.gouv.fr`.
+- **G4** : 0 faux positif nouveau sur le corpus négatif de citations et non-régression complète du corpus positif (V-288).
+- **G5** : `INSTRUCTIONS_V03` ≤ 4 000 car. (+0 car. visé) ; `lock-descriptors --compare` = **Ajout** (0 rupture, V-289).
+- **G6** : `make ci` vert, couverture `--lib` à 100 % des régions, 0 mutant survivant, revues `code-reviewer` et `security-auditor` faites.
+
+**Tâches.**
+
+- [ ] T-MBH-01 — **PR de documents.** ADR-0042, AM-110, cette section et V-285 à V-289 dans 09 §2.31.\
+  Où : `docs/` · Livrable : PR de documents fusionnée · Vérification : relecture du propriétaire · Spéc. : ADR-0042 · Taille : S
+- [ ] T-MBH-02 — **Contrôle légal et confidentialité `bofip.impots.gouv.fr` (V-285).** Relire les mentions légales, Licence Ouverte 2.0 et politique de confidentialité de `bofip.impots.gouv.fr` (en complément de `robots.txt` vérifié le 2026-12-07) ; consigner dans 09 §2.20 et §2.31.\
+  Où : `09` · Livrable : relevé daté · Vérification : **V-285** levée · Spéc. : ADR-0042 · Taille : S · Prérequis : G · Après : T-MBH-01
+- [ ] T-MBH-03 — **Sondes HTML historiques BOFiP (V-286, V-287).** Relever (≤ 1 req/s, ~12 requêtes) un échantillon de ≥ 10 pages historiques 2012–2025 (1 version, plusieurs versions, > 10 versions) et 2 identifiants abrogés hors `bofip-vigueur` ; installer les fixtures HTML dans `crates/lf-adapter-bofip/tests/fixtures/` ; consigner dans 09 §2.20 et §2.31.\
+  Où : `crates/lf-adapter-bofip/tests/fixtures/`, `09` · Livrable : fixtures + relevés · Vérification : **V-286** levée, V-287 consignée · Spéc. : ADR-0042 décision 1 · Taille : S · Prérequis : G · Après : T-MBH-02
+- [ ] T-MBH-10 — **Domaine BOFiP historique (sélecteur de versions et extraction HTML).** Écrire dans `lf-domain/src/doctrine/` le parseur pur de `block-affichageversionsboiblock` (`[valid_from, valid_to)`), la sélection à `version_date`, et l'extraction bornée d'`<article class="bofip-content …">` vers `LongText::from_html` + `cited_articles` ; cible fuzz `bofip_versions` si pertinent.\
+  Où : `crates/lf-domain/src/doctrine/` · Livrable : fonctions pures et proptests · Vérification : 100 % régions, 0 mutant survivant · Spéc. : ADR-0042 décision 1 · Taille : M · Après : T-MBH-03
+- [ ] T-MBH-11 — **Parseur de citations `BOI-…`, annexes CGI, `art. 757 b`, pourvoi et dates à tirets (V-288).** Ajouter `CitationRef::Bofip`, les formes longues d'annexes du CGI, `N° de pourvoi :`, les dates à tirets dans `jorf.rs`/`codes.rs` et la règle sûre pour la lettre minuscule isolée avec code reconnu ; vérifier G4.\
+  Où : `crates/lf-domain/src/citation/` · Livrable : grammaires + tests corpus positif/négatif · Vérification : **V-288** levée, G4 tenue, 100 % régions · Spéc. : ADR-0042 décisions 2–3 · Taille : M · Après : T-MBH-01
+- [ ] T-MBH-12 — **Client historique dans `lf-adapter-bofip` et port `TaxDoctrine`.** Étendre `TaxDoctrine` (`get_at(&BoiId, Option<CivilDate>, Option<&PublicationId>)` ou méthode dédiée) et implémenter la lecture conditionnelle sur `bofip.impots.gouv.fr` (0 requête sans `version_date`, `https` seul, 0 redirection, 4 Mio, ≤ 1 req/s, repos 429) ; ajouter test `live_bofip_historical` dans `live.yml`.\
+  Où : `crates/lf-application/`, `crates/lf-adapter-bofip/` · Livrable : port, adapter et tests wiremock · Vérification : G2 et G3 tenues, 100 % régions · Spéc. : ADR-0042 décision 1 · Taille : M · Après : T-MBH-10
+- [ ] T-MBH-13 — **Résolution & vérification `BOI-…` dans `lf-application`.** Câbler `CitationRef::Bofip` dans `fr_resolve` et `fr_verify_citations` via `TaxDoctrine` (0 appel PISTE ; dégradation propre `unresolvable` quand `LF_BOFIP=off`).\
+  Où : `crates/lf-application/src/usecase/` · Livrable : cas d'usage et tests doublures · Vérification : tests `LF_BOFIP=on`/`off`, 100 % régions · Spéc. : ADR-0042 décision 2 · Taille : M · Après : T-MBH-11, T-MBH-12
+- [ ] T-MBH-14 — **Exposition MCP, verrou, skill `doctrine-fiscale` et documentation (V-289).** Ajouter `version_date?`, `valid_to?` et `versions?` sur `fr_get_bofip`, reformuler `FR-106`, mettre à jour `tests/tools.lock.json` (`--compare` = Ajout), `PRIVACY.md`, `SECURITY.md`, `README.md`, `05`, `CHANGELOG.md` et `plugin/skills/doctrine-fiscale/SKILL.md`.\
+  Où : `crates/lf-adapter-mcp/`, `tests/tools.lock.json`, `plugin/skills/`, docs · Livrable : vues, verrou et docs · Vérification : **V-289** levée, G5 tenue, `claude plugin validate` · Spéc. : ADR-0042 décision 4 · Taille : M · Après : T-MBH-13
+- [ ] T-MBH-15 — **Revues, mutation, `make ci` final et PR de code.** Revue `code-reviewer`, audit `security-auditor` (parsing HTML site BOFiP, SSRF/redirection, grammaire citations), `make mutants FILE=…` (0 survivant), `make ci` complet et fusion.\
+  Où : branche `feat/mbh-bofip-historique-citations` · Livrable : PR fusionnée · Vérification : G0 à G6 toutes tenues · Spéc. : 00 §10, 06 §13 · Taille : M · Après : T-MBH-14
+- [ ] T-MBH-40 — **PR de version `1.11.0`.** Aligner versions, verrous, `plugin.json`, `CHANGELOG.md`, `README.md`, `server.json`, `packaging/mcpb/manifest.json`.\
+  Où : GitHub · Livrable : PR de version · Vérification : CI verte, `--compare v1.10.0` = Ajout · Spéc. : 08 §7.3 · Taille : S · Après : T-MBH-15
+- [ ] T-MBH-41 — **Publication `v1.11.0`.** Étiquette posée par le propriétaire, release GitHub, approbations `release` (image OCI puis registre MCP).\
+  Où : GitHub · Livrable : release complète · Vérification : `git ls-remote --tags origin v1.11.0`, `gh run list --workflow Release` · Spéc. : 08 §7.3, §7.4 · Taille : S · Après : T-MBH-40
+
+**Critères d'acceptation (MBH).**
+- [ ] **V-285**, **V-286**, **V-288** et **V-289** levées (V-287 consignée) dans 09 §2.20 et §2.31.
+- [ ] G0 à G6 tenues (`make ci` vert, 100 % régions, 0 mutant survivant, revues faites, 0 requête vers `bofip.impots.gouv.fr` sans `version_date`).
+- [ ] `PRIVACY.md`, `SECURITY.md`, `doctrine-fiscale` et `v1.11.0` publiée en entier.
+
+### 2.23 MEU — Droit européen (`EUR-Lex`, `CJUE`, `CEDH`)
+
+**Objectif.** Combler l'angle mort du droit européen (`FR-009`) en ajoutant le port `EuropeanLaw`, le crate `lf-adapter-eu` (CELLAR `publications.europa.eu` pour EUR-Lex et CJUE + HUDOC `hudoc.echr.coe.int` pour la CEDH, 0 compte, 0 nouvelle crate externe), la variable `LF_EU_LAW` et deux outils unifiés `fr_search_eu` et `fr_get_eu` (ADR-0043, AM-111, Q70).
+
+**Prérequis.**
+- PR de documents (`ADR-0043`, `AM-111`) fusionnée et jalon `MBH` livré.
+- **V-290**, **V-291**, **V-292** et **V-293** levées avant la fusion du code ; 0 appel PISTE dans tout le jalon.
+
+**Garanties de non-régression.**
+- **G0** : `make ci` vert sur `main` avant de commencer.
+- **G1** : `Cargo.lock` et `fuzz/Cargo.lock` inchangés (0 nouvelle crate externe).
+- **G2** : isolation hexagonale (`make arch` vert avec `lf-adapter-eu` dans `RULES`, `CONFINED` et `deny.toml` `wrappers`) ; `LF_EU_LAW=off` et `LF_DILA_DIR` coupent totalement les deux hôtes (0 E/S réseau) ; fonctionne sans identifiants PISTE.
+- **G3** : `https` seul, **aucune redirection suivie** (jamais de `303 http://`), anti-injection SPARQL et HUDOC prouvé par tests, plafonds 1 Mio / 8 Mio, débit ≤ 2 req/s et repos 429.
+- **G4** : `INSTRUCTIONS_V03` reste **≤ 4 000 caractères** avec les **22 outils** cités et toutes les règles de sécurité intactes (`make instructions` vert) ; `TOOLS_LIST_BUDGETS` relevé par AM-63 ; `lock-descriptors --compare` = **Ajout** (0 rupture sur les 20 outils existants, V-293).
+- **G5** : `make ci` vert, couverture `--lib` à 100 % des régions, 0 mutant survivant (`make mutants FILE=…`), revues `code-reviewer` et `security-auditor` faites.
+
+**Tâches.**
+
+- [ ] T-MEU-01 — **PR de documents.** ADR-0043, AM-111, cette section et V-290 à V-294 dans 09 §2.32.\
+  Où : `docs/` · Livrable : PR de documents fusionnée · Vérification : relecture du propriétaire · Spéc. : ADR-0043 · Taille : S
+- [ ] T-MEU-02 — **Sondes publiques CELLAR EUR-Lex & CJUE (V-290, V-291).** Valider (≤ 1 req/s, ~20 requêtes, 0 compte) les requêtes SPARQL FR (mots-clés, types, dates, CELEX/ECLI, pagination), la lecture HTTPS directe sur UUID CELLAR (`Accept: application/xhtml+xml`, `Accept-Language: fra`, 0 redirection) pour un règlement, une directive consolidée et un arrêt CJUE, et la mention UE (décision 2011/833/UE) ; installer les fixtures enregistrées ; consigner dans 09 §2.20 et §2.32.\
+  Où : `crates/lf-adapter-eu/tests/fixtures/`, `09` · Livrable : fixtures + relevés · Vérification : **V-290** et **V-291** levées · Spéc. : ADR-0043 · Taille : M · Prérequis : G · Après : T-MEU-01
+- [ ] T-MEU-03 — **Sondes publiques HUDOC CEDH et CGU (V-292).** Valider (≤ 1 req/s, ~10 requêtes, 0 compte) la syntaxe/échappement de `/app/query/results`, les filtres `FRE`/`ENG`, la lecture `GET /app/conversion/docx/html/body`, le repli EN explicite et les conditions de réutilisation HUDOC ; installer les fixtures ; consigner dans 09 §2.20 et §2.32.\
+  Où : `crates/lf-adapter-eu/tests/fixtures/`, `09` · Livrable : fixtures + relevés · Vérification : **V-292** levée · Spéc. : ADR-0043 · Taille : S · Prérequis : G · Après : T-MEU-01
+- [ ] T-MEU-04 — **Prototype compression `INSTRUCTIONS_V03` (22 outils ≤ 4 000) et budgets AM-63 (V-293).** Prouver que les 22 outils tiennent dans `INSTRUCTIONS_V03` ≤ 4 000 caractères sans retirer aucune règle de sécurité ni casser `text.rs`, et mesurer le budget `tools_list_bytes`.\
+  Où : prototype local + `05` + `09` · Livrable : projet d'instructions prouvé · Vérification : **V-293** levée · Spéc. : ADR-0043 décision 4 · Taille : S · Après : T-MEU-02, T-MEU-03
+- [ ] T-MEU-10 — **Domaine `lf-domain::eu` (IDs CELEX/ECLI/HUDOC, entités, autorité, couverture).** Ajouter `EuSource`, `EuDocId`, `EuLanguage`, `EuSearchQuery`, `EuSearchHit`, `EuDoc`, constructeurs sûrs de requêtes SPARQL/HUDOC, extension conservatrice de `SourceAuthority`, famille `EU_LAW`, mise à jour `FR-009` et lacunes `FR-112`/`FR-113`.\
+  Où : `crates/lf-domain/` · Livrable : types purs et proptests · Vérification : 100 % régions, 0 mutant survivant · Spéc. : ADR-0043 · Taille : M · Après : T-MEU-04
+- [ ] T-MEU-11 — **Port `EuropeanLaw` et cas d'usage `search_eu` / `get_eu` dans `lf-application`.** Déclarer le port RPITIT, `NoEuropeanLaw`, `ToolName::FR_SEARCH_EU` / `FR_GET_EU` (22 outils), cas d'usage `search_eu` et `get_eu` (retour progressif, audit, `Deadline`), doublures `test-support`.\
+  Où : `crates/lf-application/` · Livrable : port, cas d'usage et tests · Vérification : 100 % régions, G2 tenue · Spéc. : ADR-0043 décisions 1–2 · Taille : M · Après : T-MEU-10
+- [ ] T-MEU-12 — **Crate `crates/lf-adapter-eu` (CELLAR + HUDOC) et règles d'architecture.** Créer le crate `lf-adapter-eu` (0 nouvelle crate externe), déclarer dans `Cargo.toml`, `xtask/src/arch.rs` (`RULES` + `CONFINED`) et `deny.toml` (`wrappers`), implémenter les clients CELLAR et HUDOC avec tests wiremock sur fixtures réelles, anti-injection, refus redirection et tests `live_eu_*` dans `live.yml` (sans secret).\
+  Où : `crates/lf-adapter-eu/`, `Cargo.toml`, `xtask/src/arch.rs`, `deny.toml`, `.github/workflows/live.yml` · Livrable : crate + tests wiremock + live · Vérification : `make arch`, `make deny`, G1 et G3 tenues, 100 % régions · Spéc. : ADR-0043 décision 1 · Taille : L · Après : T-MEU-11
+- [ ] T-MEU-13 — **Câblage `LF_EU_LAW`, `lf-app`, outils MCP, compression instructions et verrou.** Ajouter `LF_EU_LAW` (`config.rs`, `check.rs`, `wiring.rs`, `AnyEuropeanLaw`, réglage MCPB `eu_law`), exposer `fr_search_eu` et `fr_get_eu`, compresser `INSTRUCTIONS_V03` ≤ 4 000 car. (22 outils), relever `TOOLS_LIST_BUDGETS` (AM-63), régénérer `tests/tools.lock.json` et mettre à jour `PRIVACY.md`, `SECURITY.md`, `README.md`, `05`, `CHANGELOG.md`.\
+  Où : `crates/lf-app/`, `crates/lf-adapter-mcp/`, `xtask/`, `packaging/mcpb/`, `tests/tools.lock.json`, docs · Livrable : binaire 22 outils + verrou + docs · Vérification : G2 et G4 tenues, `make lock`, `make instructions` · Spéc. : ADR-0043 décisions 2–4 · Taille : M · Après : T-MEU-12
+- [ ] T-MEU-20 — **Skills droit européen (enrichissement ou 8ᵉ skill) et validation plugin.** Mettre à jour les skills existantes (ou ajouter `droit-europeen` selon arbitrage V-294), synchroniser `plugin/skills/`, `skills.rs`, `tests/tools.lock.json` et `claude plugin validate`.\
+  Où : `plugin/skills/`, `crates/lf-adapter-mcp/src/skills.rs`, `tests/tools.lock.json` · Livrable : skills à jour · Vérification : tests de dérive verts, `claude plugin validate` · Spéc. : ADR-0043 décision 4 · Taille : S · Après : T-MEU-13
+- [ ] T-MEU-21 — **Recette déclenchement skills et ECLI européens (V-294) *(non bloquant)*.** Vérifier le non-recouvrement des skills sur des questions UE/CJUE/CEDH et consigner dans 09 §2.20.\
+  Où : poste du propriétaire, `09` · Livrable : relevé daté · Vérification : V-294 consignée · Spéc. : ADR-0043 · Taille : S · Prérequis : K · Après : T-MEU-20
+- [ ] T-MEU-22 — **Revues, mutation, `make ci` final et PR de code.** Revue `code-reviewer`, audit `security-auditor` (injection SPARQL/HUDOC, SSRF/redirection, parsing XHTML/HTML, plafonds, `LF_EU_LAW`), `make mutants FILE=…` (0 survivant), `make ci` complet et fusion.\
+  Où : branche `feat/meu-droit-europeen` · Livrable : PR fusionnée · Vérification : G0 à G5 toutes tenues · Spéc. : 00 §10, 06 §13 · Taille : M · Après : T-MEU-20
+- [ ] T-MEU-40 — **PR de version `1.12.0`.** Aligner versions workspace, `lf-adapter-eu`, `Cargo.lock`, `fuzz/Cargo.lock`, `plugin.json`, `CHANGELOG.md`, `README.md`, `tests/tools.lock.json`, `server.json`, `packaging/mcpb/manifest.json`.\
+  Où : GitHub · Livrable : PR de version · Vérification : CI verte, `--compare v1.11.0` = Ajout · Spéc. : 08 §7.3 · Taille : S · Après : T-MEU-22
+- [ ] T-MEU-41 — **Publication `v1.12.0`.** Étiquette posée par le propriétaire, release GitHub, approbations `release` (image OCI puis registre MCP).\
+  Où : GitHub · Livrable : release complète · Vérification : `git ls-remote --tags origin v1.12.0`, `gh run list --workflow Release` · Spéc. : 08 §7.3, §7.4 · Taille : S · Après : T-MEU-40
+
+**Critères d'acceptation (MEU).**
+- [ ] **V-290** à **V-293** levées (V-294 consignée) dans 09 §2.20 et §2.32.
+- [ ] G0 à G5 tenues (`make arch` et `make ci` verts, 100 % régions, 0 mutant survivant, `INSTRUCTIONS_V03` ≤ 4 000 car., revues faites).
+- [ ] `PRIVACY.md`, `SECURITY.md`, `README.md`, bundle MCPB (`eu_law`) et `v1.12.0` publiée en entier.
+
 ---
 
 ## 3. Ordre conseillé et parallélisation
@@ -2347,6 +2498,9 @@ La PR de clôture (« close: Mx ») contient :
 | ML (liens Service-Public et articles de loi) | en cours (publication) : ADR-0038 et AM-106 acceptés (#131, 2026-12-02) ; mesures DILA (#138) et code B1 (#139, `a612d9a`) fusionnés le 2026-12-02 ; PR de version `1.8.0` (groupée avec MF et MA) préparée le 2026-12-03 ; reste la publication (T-ML-41, étiquette posée par le propriétaire) | 13 / 14 | 4 / 4 : **V-259**, **V-260**, **V-261** et **V-263** levées le 2026-12-02 (V-262 et V-265 non bloquantes ; V-264 sans objet) | #139 | 2026-12-02 |
 | MA (autorité des sources) | en cours (publication) : ADR-0039 et AM-107 acceptés (#131, 2026-12-02) ; Q61 à Q63 décidées (2026-12-01) ; code et skills fusionnés le 2026-12-03 (#141, `b0fec29`) ; PR de version `1.8.0` (groupée avec MF et ML) préparée le 2026-12-03 ; reste la publication (T-MA-41, étiquette posée par le propriétaire) | 11 / 12 | 4 / 4 : **V-271**, **V-272**, **V-274** et **V-275** levées le 2026-12-03 sur fixtures/code/budgets (textes externes `NON VÉRIFIÉ VERBATIM` ; V-273 consignée, non bloquante) | #141 | 2026-12-03 |
 | MT (calcul des délais) | en cours (publication) : ADR-0040 et AM-108 acceptés (#144, 2026-12-03) ; Q58–Q60 (2026-12-01) et arbitrages A1–A5 + `openWorldHint: false` (2026-12-03) validés ; code (`fr_compute_deadline`) et 7ᵉ skill (`calculer-un-delai`) fusionnés le 2026-12-04 (#145, `23a8b24`) ; PR de version `1.9.0` (reprenant la `1.8.0` non étiquetée) préparée le 2026-12-04 ; restent la publication (T-MT-41, étiquette posée par le propriétaire) et la recette facultative V-270 (T-MT-21) | 11 / 13 | 4 / 4 : **V-266**, **V-267**, **V-268** et **V-269** levées le 2026-12-03 (réserve verbatim Légifrance Cloudflare consignée ; V-270 non bloquante) | #145 | 2026-12-04 |
+| MJO (surface Journal officiel `JORF`) | à faire : ADR-0041 et AM-109 proposés le 2026-12-07 (Q67, Q68) ; 0 nouvel outil, 9ᵉ `Fond::Jorf`, `/consult/jorf` dans `fr_get_act`, levée de `FR-007` ; version visée `1.10.0` | 0 / 11 | 0 / 5 : **V-280** à **V-284** ouvertes (sondes PISTE par script propriétaire `/var/tmp/lf-jorf/sondes.sh`) | — | — |
+| MBH (BOFiP historique et citations) | à faire : ADR-0042 et AM-110 proposés le 2026-12-07 (Q31, Q67, Q69) ; `version_date?` sur `fr_get_bofip` via `bofip.impots.gouv.fr` + citations `BOI-…`, annexes CGI, `art. 757 b`, pourvoi et dates à tirets ; 0 nouvel outil ; version visée `1.11.0` | 0 / 11 | 0 / 4 : **V-285**, **V-286**, **V-288**, **V-289** ouvertes (V-287 non bloquante) | — | — |
+| MEU (droit européen UE/CJUE/CEDH) | à faire : ADR-0043 et AM-111 proposés le 2026-12-07 (Q67, Q70) ; port `EuropeanLaw`, crate `lf-adapter-eu` (CELLAR + HUDOC, 0 compte), 2 outils unifiés `fr_search_eu` + `fr_get_eu`, `LF_EU_LAW` ; version visée `1.12.0` | 0 / 13 | 0 / 4 : **V-290** à **V-293** ouvertes (V-294 non bloquante) | — | — |
 
 Statuts : `à faire`, `en cours`, `bloqué (prérequis)` avec le prérequis manquant, `terminé`. « Terminé » pour M0 et M1 vaut au sens du livré (plan 1) ; la colonne « Tâches cochées » y décompte les statuts des tâches (§2.0, §2.1) et les reliquats sont suivis par 00 §11.1. Les onze vérifications bloquantes de la recette v0.1.0 sont V-46, V-59, V-103, V-139, V-140, V-142, V-143, V-144, V-173 (si certificat), V-197 et V-204 (09 §2.18).
 
@@ -2402,6 +2556,16 @@ Statuts : `à faire`, `en cours`, `bloqué (prérequis)` avec le prérequis manq
 | MA | V-275 | T-MA-04, T-MA-12 |
 | MT | V-266, V-267, V-268 | T-MT-03 |
 | MT | V-269 | T-MT-04 |
+| MJO | V-280, V-281, V-282 | T-MJO-02 |
+| MJO | V-283 | T-MJO-03 |
+| MJO | V-284 | T-MJO-04 |
+| MBH | V-285 | T-MBH-02 |
+| MBH | V-286 | T-MBH-03 |
+| MBH | V-288 | T-MBH-11 |
+| MBH | V-289 | T-MBH-14 |
+| MEU | V-290, V-291 | T-MEU-02 |
+| MEU | V-292 | T-MEU-03 |
+| MEU | V-293 | T-MEU-04 |
 
 Vérifications à refaire en continu (09 §2.18) : V-38 (statut des bugs de rmcp, à chaque montée), V-46 (Claude Code, à chaque version), V-63 et V-64 (observation passive des journaux de `live.yml`), V-74 (Swagger, à chaque jalon). V-181 à V-183 (Judilibre) : levées le 2026-11-27 (jalon MJ, §2.13) ; après v1.0 : V-184 et V-248 à V-253 (conditionnelles JUFI, Q48 = A) ; V-254 à V-258 (conditionnelles MP, Q51 = A). Le risque R-27 (évolution de la spécification MCP) est revu après v0.3.0, R-12 et R-14 en continu.
 
