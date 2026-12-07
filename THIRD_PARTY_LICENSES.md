@@ -4250,9 +4250,9 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 Utilisé par :
 
 - `anstyle` 1.0.14 : https://github.com/rust-cli/anstyle.git
-- `clap` 4.6.7 : https://github.com/clap-rs/clap
+- `clap` 4.6.8 : https://github.com/clap-rs/clap
 - `clap_builder` 4.6.7 : https://github.com/clap-rs/clap
-- `clap_derive` 4.6.7 : https://github.com/clap-rs/clap
+- `clap_derive` 4.6.8 : https://github.com/clap-rs/clap
 - `clap_lex` 1.1.1 : https://github.com/clap-rs/clap
 - `serde_spanned` 1.1.3 : https://github.com/toml-rs/toml
 - `toml` 1.2.1+spec-1.1.0 : https://github.com/toml-rs/toml
@@ -5367,7 +5367,7 @@ Utilisé par :
 - `serde_json` 1.0.154 : https://github.com/serde-rs/json
 - `serde_path_to_error` 0.1.20 : https://github.com/dtolnay/path-to-error
 - `syn` 2.0.119 : https://github.com/dtolnay/syn
-- `syn` 3.0.9 : https://github.com/dtolnay/syn
+- `syn` 3.0.10 : https://github.com/dtolnay/syn
 - `thiserror-impl` 2.0.21 : https://github.com/dtolnay/thiserror
 - `thiserror` 2.0.21 : https://github.com/dtolnay/thiserror
 - `typeid` 1.0.3 : https://github.com/dtolnay/typeid
