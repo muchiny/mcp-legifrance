@@ -2022,9 +2022,9 @@ Utilisé par :
 - `num-rational` 0.4.2 : https://github.com/rust-num/num-rational
 - `num-traits` 0.2.19 : https://github.com/rust-num/num-traits
 - `num` 0.4.3 : https://github.com/rust-num/num
-- `regex-automata` 0.4.18 : https://github.com/rust-lang/regex
-- `regex-syntax` 0.8.11 : https://github.com/rust-lang/regex
-- `regex` 1.13.1 : https://github.com/rust-lang/regex
+- `regex-automata` 0.4.19 : https://github.com/rust-lang/regex
+- `regex-syntax` 0.8.12 : https://github.com/rust-lang/regex
+- `regex` 1.13.2 : https://github.com/rust-lang/regex
 
 ~~~~~~~~
 Copyright (c) 2014 The Rust Project Developers
