@@ -106,10 +106,11 @@ cov:
 cov-cobertura:
 	cargo llvm-cov report $(COV_IGNORE) --cobertura --output-path cobertura.xml
 
-# Rapport Clippy JSON de SonarQube Cloud, hors `make ci`. Même périmètre que `lint`, mais sans
-# `-D warnings` : le rapport liste tous les avertissements au lieu de s'arrêter au premier.
+# Rapport Clippy JSON de SonarQube Cloud, hors `make ci`. Bibliothèques et binaires du workspace
+# uniquement (sans `--all-targets`, qui vérifierait chaque lib deux fois via son harnais de test et
+# dupliquerait les avertissements dans SonarQube), sans `-D warnings`.
 clippy-json:
-	cargo clippy --workspace --all-targets --all-features --locked --message-format=json > clippy-report.json
+	cargo clippy --workspace --lib --bins --all-features --locked --message-format=json > clippy-report.json
 
 # Contrôle mémoire obligatoire avant cargo-mutants : au moins 8 Gio disponibles.
 mem-check:

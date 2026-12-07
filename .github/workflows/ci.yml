@@ -89,7 +89,8 @@ jobs:
 
   coverage:
     name: couverture 100 %
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -278,23 +279,22 @@ jobs:
           echo "tranches de mutation : $RESULT"
           test "$RESULT" = success
 
-  # SonarQube Cloud (analyse pilotée par la CI : l'analyse automatique ignore Rust). Importe la
-  # couverture de `coverage` et un rapport Clippy ; réglages dans sonar-project.properties.
-  # Les PR de Dependabot et de forks n'ont pas SONAR_TOKEN : le job est sauté pour elles.
-  sonar:
-    name: SonarQube Cloud
-    needs: coverage
+  # Rapport Clippy pour SonarQube Cloud. Tourne ici, dans un job sans secret, car la compilation
+  # exécute les scripts de build et les proc-macros des dépendances (et le code de la branche sur
+  # une PR) : rien de cela ne doit partager une VM avec SONAR_TOKEN.
+  clippy-report:
+    name: Clippy report (SonarQube)
     if: >-
       github.event_name != 'pull_request' ||
       (github.event.pull_request.head.repo.full_name == github.repository &&
       github.actor != 'dependabot[bot]')
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # Historique complet : Sonar lit le blame pour distinguer le code neuf de l'ancien.
-          fetch-depth: 0
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
         with:
@@ -302,12 +302,63 @@ jobs:
           components: clippy
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          key: sonar
+          key: clippy-report
+      - run: make clippy-json
+      - name: Conserver clippy-report.json pour le job sonar
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: clippy-report
+          path: clippy-report.json
+          if-no-files-found: error
+          retention-days: 1
+
+  # SonarQube Cloud (analyse pilotée par la CI : l'analyse automatique ignore Rust). Importe la
+  # couverture de `coverage` et le rapport Clippy de `clippy-report` ; réglages dans
+  # sonar-project.properties. Ce job ne compile rien et ne lance pas cargo.
+  # Les PR de Dependabot et de forks n'ont pas SONAR_TOKEN : le job est sauté pour elles.
+  sonar:
+    name: SonarQube Cloud
+    needs: [coverage, clippy-report]
+    if: >-
+      github.event_name != 'pull_request' ||
+      (github.event.pull_request.head.repo.full_name == github.repository &&
+      github.actor != 'dependabot[bot]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Historique complet : Sonar lit le blame pour distinguer le code neuf de l'ancien.
+          fetch-depth: 0
+          persist-credentials: false
+      # Les artefacts viennent de jobs qui exécutent des scripts de build : extraction hors du
+      # dépôt extrait pour qu'aucun fichier (ex. sonar-project.properties) ne puisse être écrasé.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: coverage-cobertura
-      - run: make clippy-json
+          path: ${{ runner.temp }}/sonar-reports/coverage-cobertura
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: clippy-report
+          path: ${{ runner.temp }}/sonar-reports/clippy-report
+      - name: Copier les deux rapports dans le dépôt extrait
+        env:
+          REPORTS: ${{ runner.temp }}/sonar-reports
+        run: |
+          set -euo pipefail
+          for report in coverage-cobertura/cobertura.xml clippy-report/clippy-report.json; do
+            src="$REPORTS/$report"
+            dst="${report#*/}"
+            [[ -f "$src" && ! -L "$src" ]] \
+              || { echo "::error::$report is missing or not a regular file"; exit 1; }
+            [[ ! -e "$dst" && ! -L "$dst" ]] \
+              || { echo "::error::$dst already exists in the checkout"; exit 1; }
+            cp -- "$src" "$dst"
+          done
       - name: SonarQube scan
-        uses: SonarSource/sonarqube-scan-action@59202af334b4ba7b5db01b701b8e79f8b3bef0f4 # v8.5.0
+        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: https://sonarcloud.io
