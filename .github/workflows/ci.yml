@@ -20,8 +20,42 @@ env:
 # Dependabot propose les montées. dtolnay/rust-toolchain n'a qu'un tag mobile `v1` :
 # SHA du jour de l'épinglage. L'entrée `toolchain:` suit `rust-toolchain.toml`.
 jobs:
+  # Détecte si une PR ne touche que des documents sous `docs/` hors fichiers lus par les tests ou
+  # `make surface` (`check-docs-only.sh`). Pas de `paths:` sur `on.pull_request` : les contrôles
+  # requis de `main-protege` doivent être émis (un job non matriciel sauté par `if:` valide la
+  # protection de branche, alors qu'un workflow non déclenché la bloque indéfiniment).
+  # Fail-closed : sur `push` ou si ce job échoue (`needs.changes.result != 'success'`), tous les
+  # jobs lourds tournent quand même.
+  changes:
+    name: changements hors docs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.detect.outputs.code }}
+    steps:
+      - name: Extraire l'historique (PR uniquement)
+        if: github.event_name == 'pull_request'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Détecter les changements hors docs/
+        id: detect
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" != "pull_request" ]; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          .github/scripts/check-docs-only.sh "origin/${BASE_REF}" HEAD >> "$GITHUB_OUTPUT"
+
   check:
     name: fmt, clippy, doc, arch, purity, machete
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code == 'true') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -37,16 +71,86 @@ jobs:
           tool: cargo-machete@0.9.2
       - run: make fmt-check lint doc arch purity machete
 
-  # Matrice de 3 OS (00 §10, 06 §7.1) ; couverture et mutation restent sous Linux. Aucun réseau
-  # pendant les tests (PT1) : `cargo fetch --locked`, puis les tests hors ligne (CARGO_NET_OFFLINE)
-  # derrière des proxys en échec. La clé de rust-cache comprend l'hôte de rustc : une clé par OS.
-  test:
-    name: tests (${{ matrix.os }})
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-24.04, macos-15, windows-2022]
-    runs-on: ${{ matrix.os }}
+  # Trois OS en jobs statiques (00 §10, 06 §7.1) plutôt qu'une matrice : un job matriciel sauté par
+  # `if:` n'expanse pas ses noms (`tests (ubuntu-24.04)`, etc.), ce qui bloquerait `main-protege`
+  # sur les PR 100 % docs. Aucun réseau pendant les tests (PT1) : `cargo fetch --locked`, puis les
+  # tests hors ligne (CARGO_NET_OFFLINE) derrière des proxys en échec. La clé de rust-cache
+  # comprend l'hôte de rustc : une clé par OS.
+  test-ubuntu:
+    name: tests (ubuntu-24.04)
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code == 'true') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
+        with:
+          toolchain: 1.99.0
+          components: clippy, rustfmt, llvm-tools-preview
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - uses: taiki-e/install-action@ab49d3c64680143e184118bed66a46419fc15519 # v2.90.5
+        with:
+          tool: cargo-nextest@0.9.148
+      - run: cargo fetch --locked
+      - name: tests (aucun réseau hors boucle locale)
+        env:
+          NEXTEST_PROFILE: ci
+          CARGO_NET_OFFLINE: "true"
+          HTTPS_PROXY: http://127.0.0.1:9
+          HTTP_PROXY: http://127.0.0.1:9
+          NO_PROXY: 127.0.0.1,localhost,::1
+        run: make test
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: junit-ubuntu-24.04
+          path: target/nextest/ci/junit.xml
+
+  # Nom de contrôle `tests (macos-15)` conservé pour `main-protege` ; runner `macos-15-intel`
+  # (pool x64 distinct, 4 cœurs / 14 Gio RAM) pour éviter les annulations par saturation du pool
+  # gratuit arm64 (`macos-15`). La cible `aarch64-apple-darwin` reste éprouvée par smoke-targets.yml
+  # et release.yml.
+  test-macos:
+    name: tests (macos-15)
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code == 'true') }}
+    runs-on: macos-15-intel
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
+        with:
+          toolchain: 1.99.0
+          components: clippy, rustfmt, llvm-tools-preview
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - uses: taiki-e/install-action@ab49d3c64680143e184118bed66a46419fc15519 # v2.90.5
+        with:
+          tool: cargo-nextest@0.9.148
+      - run: cargo fetch --locked
+      - name: tests (aucun réseau hors boucle locale)
+        env:
+          NEXTEST_PROFILE: ci
+          CARGO_NET_OFFLINE: "true"
+          HTTPS_PROXY: http://127.0.0.1:9
+          HTTP_PROXY: http://127.0.0.1:9
+          NO_PROXY: 127.0.0.1,localhost,::1
+        run: make test
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: junit-macos-15
+          path: target/nextest/ci/junit.xml
+
+  test-windows:
+    name: tests (windows-2022)
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code == 'true') }}
+    runs-on: windows-2022
     timeout-minutes: 45
     defaults:
       run:
@@ -75,20 +179,18 @@ jobs:
           HTTP_PROXY: http://127.0.0.1:9
           NO_PROXY: 127.0.0.1,localhost,::1
         run: |
-          if [ "$RUNNER_OS" = Windows ]; then
-            cargo nextest run --workspace --all-features --locked
-            cargo test --workspace --doc --all-features --locked
-          else
-            make test
-          fi
+          cargo nextest run --workspace --all-features --locked
+          cargo test --workspace --doc --all-features --locked
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: junit-${{ matrix.os }}
+          name: junit-windows-2022
           path: target/nextest/ci/junit.xml
 
   coverage:
     name: couverture 100 %
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code == 'true') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -118,6 +220,8 @@ jobs:
   # GitHub dans le script : $RUNNER_TEMP est une variable du shell.
   surface:
     name: golden de parité
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code == 'true') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -132,6 +236,8 @@ jobs:
 
   deny:
     name: cargo-deny
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code == 'true') }}
     # Image fixée (06 §7.2) : la règle d'âge emploie bash, git, curl, jq, GNU date et shellcheck.
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -169,6 +275,8 @@ jobs:
 
   licences:
     name: licences tierces à jour
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code == 'true') }}
     # Informatif, hors des contrôles requis de `main` : l'inventaire n'était relu qu'à la publication
     # (release-gates.yml) et avait pris du retard sur dirs 7, toml et serde_spanned sans qu'on le voie.
     # Chaque montée de dépendance le change : il se régénère avec `cargo about generate about.hbs`.
@@ -194,6 +302,8 @@ jobs:
 
   msrv:
     name: MSRV 1.88
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code == 'true') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -212,7 +322,8 @@ jobs:
   # traitée après la PR). Muter tout le diff dépasserait 24 h.
   mutants-shard:
     name: mutants (tranche ${{ matrix.shard }}/4)
-    if: github.event_name == 'pull_request'
+    needs: changes
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && (needs.changes.result != 'success' || needs.changes.outputs.code == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
     strategy:
@@ -267,8 +378,8 @@ jobs:
   # ce job, et un job sauté ne bloque pas la fusion.
   mutants:
     name: mutants (diff de la PR)
-    if: ${{ always() && github.event_name == 'pull_request' }}
-    needs: mutants-shard
+    needs: [changes, mutants-shard]
+    if: ${{ always() && github.event_name == 'pull_request' && (needs.changes.result != 'success' || needs.changes.outputs.code == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -284,10 +395,13 @@ jobs:
   # une PR) : rien de cela ne doit partager une VM avec SONAR_TOKEN.
   clippy-report:
     name: Clippy report (SonarQube)
+    needs: changes
     if: >-
-      github.event_name != 'pull_request' ||
+      !cancelled() &&
+      (needs.changes.result != 'success' || needs.changes.outputs.code == 'true') &&
+      (github.event_name != 'pull_request' ||
       (github.event.pull_request.head.repo.full_name == github.repository &&
-      github.actor != 'dependabot[bot]')
+      github.actor != 'dependabot[bot]'))
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
