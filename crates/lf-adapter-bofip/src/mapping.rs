@@ -25,8 +25,9 @@ use lf_application::ports::DoctrineError;
 use lf_domain::{
     date::CivilDate,
     doctrine::{
-        BofipUrl, BoiId, DoctrineDoc, DoctrineHit, DoctrineKind, DoctrinePage, KindFilter,
-        Permalink, PublicationId, Serie, clean_line, publication_text,
+        BofipUrl, BoiId, DoctrineDoc, DoctrineHit, DoctrineKind, DoctrinePage, DoctrineVersion,
+        KindFilter, Permalink, PublicationId, Serie, clean_line, parse_historical_page,
+        publication_text,
     },
 };
 
@@ -268,8 +269,44 @@ fn doc(
             .map(clean_line)
             .filter(|division| !division.is_empty()),
         valid_from: head.valid_from,
+        valid_to: None,
         source_url: head.source_url,
         text: read.text,
+        versions: Vec::new(),
+    })
+}
+
+/// Décode une page HTML historique de `bofip.impots.gouv.fr` pour la version `selected` de
+/// `current` (ADR-0042).
+///
+/// # Errors
+///
+/// [`DoctrineError::TooLarge`] si le texte extrait dépasse la borne du domaine ;
+/// [`DoctrineError::Decode`] si aucun corps lisible n'est extrait ou si l'article ne correspond
+/// pas à `current`.
+pub(crate) fn historical_doc(
+    html: &str,
+    current: &DoctrineDoc,
+    selected: DoctrineVersion,
+    versions: Vec<DoctrineVersion>,
+) -> Result<DoctrineDoc, DoctrineError> {
+    let page = parse_historical_page(html, &current.id, current.publication_id)
+        .map_err(|_| DoctrineError::TooLarge {
+            detail: "historical publication text over the domain limit".to_owned(),
+        })?
+        .ok_or_else(|| decode("BOFiP historical page has no readable body"))?;
+    Ok(DoctrineDoc {
+        id: current.id.clone(),
+        publication_id: current.publication_id,
+        title: page.title.unwrap_or_else(|| current.title.clone()),
+        kind: current.kind,
+        serie: current.serie.clone(),
+        division: current.division.clone(),
+        valid_from: Some(selected.valid_from),
+        valid_to: selected.valid_to,
+        source_url: Some(selected.source_url),
+        text: page.text,
+        versions,
     })
 }
 
@@ -345,8 +382,10 @@ mod tests {
             serie: Some(Serie::parse("ENR").unwrap()),
             division: Some("DMTG".to_owned()),
             valid_from: CivilDate::new(2023, 5, 24),
+            valid_to: None,
             source_url: link.url,
             text: text("Premier paragraphe.\nSecond paragraphe."),
+            versions: Vec::new(),
         }
     }
 
@@ -483,6 +522,45 @@ mod tests {
             docs(&one(&[("contenu", huge.into())]), &id()),
             Err(DoctrineError::TooLarge {
                 detail: "publication text over the domain limit".to_owned()
+            })
+        );
+    }
+
+    #[test]
+    fn historical_doc_decodes_body_falls_back_on_title_and_guards_domain_limit() {
+        let current = expected_doc();
+        let selected = DoctrineVersion {
+            valid_from: CivilDate::new(2013, 1, 21).unwrap(),
+            valid_to: CivilDate::new(2023, 5, 24),
+            source_url: current.source_url.clone().unwrap(),
+        };
+        // Titre absent -> repli sur `current.title`.
+        let html = format!(
+            r#"<article class="bofip-content" data-legalid="{ID}" data-pgpid="3369-PGP"><div class="field--name-body"><p>Ancien.</p></div></article>"#
+        );
+        let decoded =
+            historical_doc(&html, &current, selected.clone(), vec![selected.clone()]).unwrap();
+        assert_eq!(decoded.title, current.title);
+        assert_eq!(decoded.text.as_str(), "Ancien.");
+        assert_eq!(decoded.valid_from, CivilDate::new(2013, 1, 21));
+        assert_eq!(decoded.valid_to, CivilDate::new(2023, 5, 24));
+        assert_eq!(decoded.versions.len(), 1);
+
+        // Sans corps -> Decode.
+        assert_eq!(
+            historical_doc("<html></html>", &current, selected.clone(), Vec::new()),
+            Err(decode_error("BOFiP historical page has no readable body"))
+        );
+
+        // Texte dépassant `LongText::MAX_CHARS` -> TooLarge.
+        let huge = "a".repeat(usize::try_from(LongText::MAX_CHARS).unwrap() + 1);
+        let huge_html = format!(
+            r#"<article class="bofip-content" data-legalid="{ID}" data-pgpid="3369-PGP"><div class="field--name-body"><p>{huge}</p></div></article>"#
+        );
+        assert_eq!(
+            historical_doc(&huge_html, &current, selected, Vec::new()),
+            Err(DoctrineError::TooLarge {
+                detail: "historical publication text over the domain limit".to_owned()
             })
         );
     }

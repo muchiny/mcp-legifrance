@@ -8,6 +8,7 @@
 use crate::{date::CivilDate, text::LongText};
 
 use super::{
+    history::DoctrineVersion,
     id::{BoiId, PublicationId, Serie},
     kind::DoctrineKind,
     url::BofipUrl,
@@ -58,6 +59,12 @@ pub struct DoctrineDoc {
     pub division: Option<String>,
     /// Début de validité ; `None` : absent ou illisible.
     pub valid_from: Option<CivilDate>,
+    /// Fin de validité exclue pour une version historique ; `None` pour la version en vigueur
+    /// (ADR-0042).
+    pub valid_to: Option<CivilDate>,
+    /// Versions connues de la publication quand l'historique a été interrogé (ADR-0042) ; vide
+    /// hors appel daté.
+    pub versions: Vec<DoctrineVersion>,
     /// Adresse sur le site du BOFiP ; `None` : le permalien sort de la grammaire stricte.
     pub source_url: Option<BofipUrl>,
     /// Texte lu ([`publication_text`](super::publication_text)) ; vide pour une publication
@@ -109,6 +116,8 @@ mod tests {
             serie: Some(Serie::parse("ENR").unwrap()),
             division: Some("DMTG".to_owned()),
             valid_from,
+            valid_to: None,
+            versions: Vec::new(),
             source_url: link.url,
             text: clean_text("1&#13;\nTexte.").unwrap().0,
         }

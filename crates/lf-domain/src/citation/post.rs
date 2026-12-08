@@ -386,6 +386,7 @@ fn years_of(value: &CitationRef) -> Vec<u16> {
         CitationRef::Convention(convention) => vec![year(convention.date)],
         CitationRef::Jorf(jorf) => vec![year(jorf.date)],
         CitationRef::LegifranceId(id) => vec![year(id.version_start)],
+        CitationRef::Bofip(bofip) => vec![year(bofip.version_date)],
         CitationRef::CodeArticle { version: None, .. }
         | CitationRef::Nor(_)
         | CitationRef::Eli(_)
@@ -1268,5 +1269,23 @@ mod tests {
         high.priority = priority_of(CitationKind::Ecli);
         let low = candidate(5..15, text_article(None, 2));
         assert_eq!(kinds(&run(vec![low, high])), [CitationKind::CodeArticle]);
+    }
+
+    #[test]
+    fn bofip_future_version_date_is_flagged() {
+        use crate::citation::types::BofipCite;
+        use crate::doctrine::BoiId;
+
+        let future = candidate(
+            0..29,
+            CitationRef::Bofip(BofipCite {
+                id: BoiId::parse("BOI-SJ-RES-10-10-10").unwrap(),
+                version_date: CivilDate::new(2099, 1, 1),
+                paragraph: None,
+            }),
+        );
+        let opts = ParseOptions { today: CivilDate::new(2026, 12, 8), ..ParseOptions::default() };
+        let out = arbitrate(vec![future], &opts);
+        assert_eq!(out[0].flags, [Flag::AnneeFuture]);
     }
 }

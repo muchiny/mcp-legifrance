@@ -273,8 +273,11 @@ fn dot_or_slash(text: &str, at: usize) -> Option<usize> {
 
 fn date_numeric(text: &str, at: usize) -> Option<DateHit> {
     let (day, pos) = small(text, at, 31)?;
-    let (month, pos) = small(text, dot_or_slash(text, pos)?, 12)?;
-    let (year, end) = year4(text, dot_or_slash(text, pos)?)?;
+    let dashed = consume(text, pos, '-').is_some();
+    let after_first = if dashed { pos + 1 } else { dot_or_slash(text, pos)? };
+    let (month, pos) = small(text, after_first, 12)?;
+    let after_second = if dashed { consume(text, pos, '-')? } else { dot_or_slash(text, pos)? };
+    let (year, end) = year4(text, after_second)?;
     Some(civil(year, month, day, end))
 }
 
@@ -444,31 +447,34 @@ fn capital_letters(text: &str, at: usize) -> Option<(String, usize)> {
 /// « p. » (page), « c. » (contre ou code), « t. » (tome), « v. » (voir).
 const ABBREVIATION_LETTERS: [char; 5] = ['c', 'p', 's', 't', 'v'];
 
-/// Une lettre minuscule isolée lue en `start`, après un numéro (« 757 b », « 150-0 b ter ») : un
-/// suffixe écrit en minuscule, que la grammaire ne lit pas (N36, annexe B §4.2). Exemptées : « a »
-/// (verbe avoir) et « y » (« y compris ») ; une lettre suivie de `)` (subdivision « b) »), d'une
-/// apostrophe, de `°` ou de `/` ; une abréviation devant un point (`ABBREVIATION_LETTERS`) ; le
-/// début d'un code (« 1240 c civ »). La lettre doit tenir seule entre deux frontières de mot.
-fn lone_lowercase_letter(text: &str, start: usize) -> bool {
+/// Une lettre minuscule isolée lue en `start`, après un numéro (« 757 b », « 150-0 b ter ») :
+/// renvoie la majuscule correspondante et la position qui suit, ou `None` hors du motif.
+/// Exemptées (AM-85) : « a » (verbe avoir) et « y » (« y compris ») ; une lettre suivie de `)`
+/// (subdivision « b) »), d'une apostrophe, de `°` ou de `/` ; une abréviation devant un point
+/// (`ABBREVIATION_LETTERS`) ; le début d'un code (« 1240 c civ »). La lettre doit tenir seule
+/// entre deux frontières de mot.
+fn lone_lowercase_letter(text: &str, start: usize) -> Option<(String, usize)> {
     let mut letters = letters_word(text, start).chars();
     let (Some(letter), None) = (letters.next(), letters.next()) else {
-        return false;
+        return None;
     };
     let after = start + letter.len_utf8();
     let follower = next_char(text, after);
-    letter.is_ascii_lowercase()
+    let ok = letter.is_ascii_lowercase()
         && !matches!(letter, 'a' | 'y')
         && boundary(text, after)
         && !matches!(follower, Some(')' | '\'' | '°' | '/'))
         && !(follower == Some('.') && ABBREVIATION_LETTERS.contains(&letter))
-        && dict_at(text, start).is_none()
+        && dict_at(text, start).is_none();
+    ok.then(|| (letter.to_ascii_uppercase().to_string(), after))
 }
 
 /// Suffixes d'un numéro : `[adverbe [-entier]] [lettres] [adverbe]`, chacun au plus une fois
 /// (`199 undecies B`, `150-0 B ter`, `199 terdecies-0 A`). `None` quand un adverbe ou une lettre
 /// valide ne peut plus être lu après un adverbe (`5 bis ter`, `885-0 V bis A`), ou qu'une lettre
-/// minuscule isolée suit (`757 b`) : le numéro serait tronqué, donc aucune citation n'est émise.
-fn suffixes(text: &str, at: usize) -> Option<(Suffixes, usize)> {
+/// minuscule isolée suit (`757 b`) sans `allow_lowercase` (AM-85). Avec `allow_lowercase` (code
+/// reconnu présent, ADR-0042), la lettre minuscule isolée est lue comme son équivalent majuscule.
+fn suffixes(text: &str, at: usize, allow_lowercase: bool) -> Option<(Suffixes, usize)> {
     let (mut found, mut end) = (Suffixes::default(), at);
     while let Some(start) = ws(text, end) {
         let word = letters_word(text, start);
@@ -487,8 +493,11 @@ fn suffixes(text: &str, at: usize) -> Option<(Suffixes, usize)> {
                 return if found.after_adverb() { None } else { Some((found, end)) };
             }
             end = after;
-        } else if lone_lowercase_letter(text, start) {
-            return None;
+        } else if let Some((upper, after)) = lone_lowercase_letter(text, start) {
+            if !allow_lowercase || !found.push_letters(upper) {
+                return None;
+            }
+            end = after;
         } else {
             break;
         }
@@ -523,7 +532,7 @@ enum NumRead {
 }
 
 /// `read_num` : le numéro d'article lu en `at`, ou la raison pour laquelle il ne l'est pas.
-fn read_num(text: &str, at: usize) -> NumRead {
+fn read_num(text: &str, at: usize, allow_lowercase: bool) -> NumRead {
     let special =
         SPECIALS.iter().find_map(|&(lit, special)| word(text, at, lit).map(|end| (special, end)));
     let (num, end) = if let Some((special, end)) = special {
@@ -544,7 +553,8 @@ fn read_num(text: &str, at: usize) -> NumRead {
         let Some((base, pos)) = base_num(text, pos) else {
             return NumRead::Absent;
         };
-        let Some((Suffixes { latin, latin_sub, letters, latin_after }, end)) = suffixes(text, pos)
+        let Some((Suffixes { latin, latin_sub, letters, latin_after }, end)) =
+            suffixes(text, pos, allow_lowercase)
         else {
             return NumRead::Refused;
         };
@@ -564,9 +574,8 @@ fn read_num(text: &str, at: usize) -> NumRead {
     if num_end(text, end) { NumRead::Read(num, end) } else { NumRead::Absent }
 }
 
-/// `art_num` : le numéro d'article et sa fin.
-pub(super) fn art_num(text: &str, at: usize) -> Option<(ArticleNum, usize)> {
-    match read_num(text, at) {
+fn art_num_with(text: &str, at: usize, allow_lowercase: bool) -> Option<(ArticleNum, usize)> {
+    match read_num(text, at, allow_lowercase) {
         NumRead::Read(num, end) => Some((num, end)),
         NumRead::Absent | NumRead::Refused => None,
     }
@@ -736,7 +745,11 @@ fn inline_version(text: &str, at: usize) -> Option<(VersionQualifier, usize)> {
 
 /// `art_item` : un numéro, son qualificatif de version collé et ses subdivisions.
 pub(super) fn art_item(text: &str, at: usize) -> Option<Item> {
-    let (num, num_end) = art_num(text, at)?;
+    art_item_with(text, at, false)
+}
+
+fn art_item_with(text: &str, at: usize, allow_lowercase: bool) -> Option<Item> {
+    let (num, num_end) = art_num_with(text, at, allow_lowercase)?;
     let (version, pos) =
         inline_version(text, num_end).map_or((None, num_end), |(v, end)| (Some(v), end));
     let (subs, end) = sub_list(text, pos);
@@ -776,12 +789,16 @@ fn range_bound(text: &str, at: usize) -> Option<usize> {
 /// refusé après un séparateur ou à la borne d'une plage refuse toute la liste : rendre les autres
 /// perdrait un article sans signal (« articles 757 et 787 b »).
 pub(super) fn art_list(text: &str, at: usize) -> Option<ArtList> {
-    let first = art_item(text, at)?;
+    art_list_with(text, at, false)
+}
+
+fn art_list_with(text: &str, at: usize, allow_lowercase: bool) -> Option<ArtList> {
+    let first = art_item_with(text, at, allow_lowercase)?;
     if let Some(pos) = range_bound(text, first.end) {
-        if matches!(read_num(text, pos), NumRead::Refused) {
+        if matches!(read_num(text, pos, allow_lowercase), NumRead::Refused) {
             return None;
         }
-        if let Some(last) = art_item(text, pos) {
+        if let Some(last) = art_item_with(text, pos, allow_lowercase) {
             let mut subs = first.subs;
             subs.extend(last.subs);
             let item = Item {
@@ -798,10 +815,10 @@ pub(super) fn art_list(text: &str, at: usize) -> Option<ArtList> {
     let mut end = first.end;
     let mut items = vec![first];
     while let Some(pos) = list_sep(text, end) {
-        if matches!(read_num(text, pos), NumRead::Refused) {
+        if matches!(read_num(text, pos, allow_lowercase), NumRead::Refused) {
             return None;
         }
-        let Some(next) = art_item(text, pos) else { break };
+        let Some(next) = art_item_with(text, pos, allow_lowercase) else { break };
         end = next.end;
         items.push(next);
     }
@@ -1355,9 +1372,11 @@ fn coded(code: &CodeHit) -> impl Fn(ArticleRef, Option<VersionQualifier>) -> Cit
 /// « Code civil : articles 1240, 1241 et 1242 » (ADR-0038, décision 1).
 fn code_first(text: &str, start: usize) -> Option<Hit> {
     let code = dict_at(text, start)?;
+    // Un code reconnu du dictionnaire précède : une lettre minuscule isolée (« CGI, art. 757 b »)
+    // est lue comme son équivalent majuscule (ADR-0042, décision 3).
     let list = code_sep(text, code.end)
         .and_then(|pos| art_kw(text, pos))
-        .and_then(|pos| art_list(text, pos))?;
+        .and_then(|pos| art_list_with(text, pos, true))?;
     // Un code appartient à une seule citation : un article qui porte le sien n'emprunte pas
     // celui-ci. Un code qui ouvre à son tour une forme « code, art. » n'est pas le sien. Seul un
     // code sans réserve compte comme le sien : un sigle ambigu (« CE »), une anaphore ou un titre
@@ -1383,9 +1402,17 @@ fn code_first(text: &str, start: usize) -> Option<Hit> {
 /// `[sub_lead] art_kw WS art_list [code_link code_ref [version_q]]` : formes 1, 3, 4 et 6.
 fn article_first(text: &str, start: usize) -> Option<Hit> {
     let (lead, pos) = sub_lead(text, start).unwrap_or_else(|| (Vec::new(), start));
-    let list = art_list(text, art_kw(text, pos)?)?;
+    let kw_end = art_kw(text, pos)?;
+    let (list, used_lowercase) = match art_list(text, kw_end) {
+        Some(list) => (list, false),
+        None => (art_list_with(text, kw_end, true)?, true),
+    };
     let Some(code) = gap(text, after_list(text, list.end)).and_then(|pos| code_part(text, pos))
     else {
+        // Sans code reconnu : une lettre minuscule isolée reste refusée (AM-85, ADR-0042).
+        if used_lowercase {
+            return None;
+        }
         // Sans code ni texte : « l'article 12 ».
         let tail = Tail {
             span_end: list.end,
@@ -1406,6 +1433,10 @@ fn article_first(text: &str, start: usize) -> Option<Hit> {
             found: article_founds(start, &lead, &list, &tail, &coded(&missing)),
         });
     };
+    // La lettre minuscule isolée n'est acceptée qu'avec un code reconnu et non ambigu (ADR-0042).
+    if used_lowercase && (!matches!(code.code, CodeRef::Known(_)) || code.ambiguity.is_some()) {
+        return None;
+    }
     let version = version_q(text, code.end);
     let end = version.as_ref().map_or(code.end, |&(_, end)| end);
     let tail = Tail {
@@ -1421,10 +1452,18 @@ fn article_first(text: &str, start: usize) -> Option<Hit> {
 
 /// `prefixed_num …` : formes 5 et 7, un numéro préfixé avec ou sans code.
 fn prefixed(text: &str, start: usize) -> Option<Hit> {
-    let item = art_item(text, start).filter(|item| item.num.prefix.is_some())?;
+    let (item, used_lowercase) = match art_item(text, start)
+        .filter(|item| item.num.prefix.is_some())
+    {
+        Some(item) => (item, false),
+        None => (art_item_with(text, start, true).filter(|item| item.num.prefix.is_some())?, true),
+    };
     let (num_span, item_end, dashed) = (item.span.clone(), item.end, item.num.base.len() > 1);
     let list = ArtList { items: vec![item], end: item_end };
     if let Some(code) = gap(text, after_list(text, item_end)).and_then(|pos| code_part(text, pos)) {
+        if used_lowercase && (!matches!(code.code, CodeRef::Known(_)) || code.ambiguity.is_some()) {
+            return None;
+        }
         let version = version_q(text, code.end);
         let end = version.as_ref().map_or(code.end, |&(_, end)| end);
         let tail = Tail {
@@ -1436,6 +1475,9 @@ fn prefixed(text: &str, start: usize) -> Option<Hit> {
             version: version.map(|(version, _)| version),
         };
         return Some(Hit { end, found: article_founds(start, &[], &list, &tail, &coded(&code)) });
+    }
+    if used_lowercase {
+        return None;
     }
     // Sans code, seul un numéro à tiret est une citation (annexe B §4.2, règle 3).
     dashed.then(|| {
@@ -2786,12 +2828,15 @@ mod tests {
         (Some(iso.to_owned()), Vec::new(), end)
     }
 
-    /// Garantie 14 n° 8 (U12) : le lecteur des versions d'article ne lit pas les dates à tirets ;
-    /// seule la jurisprudence les lit. Limite écrite, 1.2.0.
+    /// ADR-0042 : le lecteur des versions d'article lit les dates à tirets `jj-mm-aaaa` (comme la
+    /// jurisprudence) mais rejette les séparateurs mélangés (`12/05-2020`, `12-05/2020`).
     #[test]
-    fn a_dashed_date_is_not_a_date_in_codes_u12() {
-        for text in ["6-07-1989", "01-01-2020", "25-11-2015"] {
-            assert_eq!(date_of(text), None, "{text}");
+    fn a_dashed_date_is_read_in_codes_with_consistent_separators() {
+        assert_eq!(date_of("6-07-1989"), Some(valid("1989-07-06", 9)));
+        assert_eq!(date_of("01-01-2020"), Some(valid("2020-01-01", 10)));
+        assert_eq!(date_of("25-11-2015"), Some(valid("2015-11-25", 10)));
+        for mixed in ["12/05-2020", "12-05/2020", "12-05.2020"] {
+            assert_eq!(date_of(mixed), None, "{mixed}");
         }
     }
 
@@ -2896,7 +2941,7 @@ mod tests {
     }
 
     fn num_of(text: &str) -> Option<(String, usize)> {
-        art_num(text, 0).map(|(num, end)| (num.num_key(), end))
+        art_num_with(text, 0, false).map(|(num, end)| (num.num_key(), end))
     }
 
     fn key(key: &str, end: usize) -> (String, usize) {
@@ -3204,10 +3249,21 @@ mod tests {
             ) {
                 use crate::citation::parse;
                 let neighbour = "art. 1240 du code civil";
-                let refused = format!("art. {base} {letter} du CGI");
+                // ADR-0042 : sans code reconnu, la lettre minuscule isolée reste refusée et laisse
+                // la citation voisine intacte.
+                let refused = format!("art. {base} {letter}");
                 let alone = parse(neighbour);
                 let together = parse(&format!("{refused} ; {neighbour}"));
                 prop_assert_eq!(together.len(), alone.len(), "{}", refused);
+                // Avec un code reconnu, elle est normalisée en majuscule sans tronquer le numéro.
+                let accepted = format!("art. {base} {letter} du CGI");
+                let parsed = parse(&accepted);
+                prop_assert_eq!(parsed.len(), 1, "{}", accepted);
+                let upper = letter.to_ascii_uppercase();
+                prop_assert_eq!(
+                    crate::citation::format::canonical(&parsed[0].value),
+                    Some(format!("Code général des impôts, art. {base} {upper}")),
+                );
             }
         }
     }
@@ -3513,5 +3569,78 @@ mod tests {
             canonical("Code civil, art. 1240, Code pénal, art. 121-3"),
             ["Code civil, art. 1240", "Code pénal, art. 121-3"]
         );
+    }
+
+    #[test]
+    fn cgi_annex_long_forms_and_lowercase_suffix_with_known_code_adr_0042() {
+        use crate::citation::{format, parse};
+
+        let canonical = |text: &str| -> Vec<String> {
+            parse(text).iter().filter_map(|c| format::canonical(&c.value)).collect()
+        };
+
+        // Formes longues d'annexes du CGI.
+        assert_eq!(
+            canonical("article 75 de l'annexe II au code général des impôts"),
+            ["Code général des impôts, annexe II, art. 75"]
+        );
+        assert_eq!(
+            canonical("art. 75 de l'annexe II au CGI"),
+            ["Code général des impôts, annexe II, art. 75"]
+        );
+        assert_eq!(
+            canonical("article 38 sexdecies-00 A de l'annexe III du code général des impôts"),
+            ["Code général des impôts, annexe III, art. 38 sexdecies-0 A"]
+        );
+        assert_eq!(
+            canonical("article 121 de l'annexe 4 au CGI"),
+            ["Code général des impôts, annexe IV, art. 121"]
+        );
+        assert_eq!(
+            canonical("annexe I au CGI, art. 1er"),
+            ["Code général des impôts, annexe I, art. 1er"]
+        );
+
+        // Lettre minuscule isolée avec code reconnu -> normalisée en majuscule.
+        assert_eq!(canonical("art. 757 b du CGI"), ["Code général des impôts, art. 757 B"]);
+        assert_eq!(canonical("CGI, art. 757 b"), ["Code général des impôts, art. 757 B"]);
+        assert_eq!(
+            canonical("articles 757 et 787 b du CGI"),
+            ["Code général des impôts, art. 757", "Code général des impôts, art. 787 B"]
+        );
+        assert_eq!(
+            canonical("article 150-0 b ter du CGI"),
+            ["Code général des impôts, art. 150-0 B ter"]
+        );
+        assert_eq!(
+            canonical("article 199 undecies b du CGI"),
+            ["Code général des impôts, art. 199 undecies B"]
+        );
+        assert_eq!(
+            canonical("L. 1234-5 b du code du travail"),
+            ["Code du travail, art. L1234-5 B"]
+        );
+        assert_eq!(
+            canonical("articles 757 à 760 b du CGI"),
+            ["Code général des impôts, art. 757 à 760 B"]
+        );
+
+        // Sans code reconnu (aucun code, code inconnu, anaphore, sigle sans code, doublon `B b`) :
+        // reste strictement refusé.
+        for refused in [
+            "art. 757 b",
+            "art. 757 b.",
+            "art. 757 b du code imaginaire",
+            "art. 757 b du même code",
+            "art. 757 b CC",
+            "L. 1234-5 b",
+            "L. 1234-5 b du code imaginaire",
+            "L. 1234-5 b du même code",
+            "L. 1234-5 b CP",
+            "art. 5 B b du CGI",
+            "CGI, art. 5 B b",
+        ] {
+            assert_eq!(parse(refused), vec![], "{refused}");
+        }
     }
 }

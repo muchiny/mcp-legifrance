@@ -294,6 +294,17 @@ impl TaxDoctrine for AnyDoctrine {
             Self::Off => Err(DoctrineError::Disabled),
         }
     }
+
+    async fn get_version(
+        &self,
+        current: &DoctrineDoc,
+        version_date: lf_domain::date::CivilDate,
+    ) -> Result<DoctrineDoc, DoctrineError> {
+        match self {
+            Self::Bofip(portal) => portal.get_version(current, version_date).await,
+            Self::Off => Err(DoctrineError::Disabled),
+        }
+    }
 }
 
 /// La source de doctrine que la configuration demande. Coupée, aucun client n'est construit ;

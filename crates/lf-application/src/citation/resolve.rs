@@ -32,15 +32,16 @@ use futures::lock::Mutex;
 
 use lf_domain::{
     citation::{
-        Ambiguity, ArticleNum, ArticleRef, CaseNumber, CitationRef, CnilCite, CnilNumber, CodeRef,
-        Confidence, ConventionCite, Court, DecisionCite, Flag, LegifranceIdRef, Resolvability,
-        Spanned, TextCite, TextNature, TextNumber, UnresolvableWhy, UnsupportedFamily,
-        VersionQualifier,
+        Ambiguity, ArticleNum, ArticleRef, BofipCite, CaseNumber, CitationRef, CnilCite,
+        CnilNumber, CodeRef, Confidence, ConventionCite, Court, DecisionCite, Flag,
+        LegifranceIdRef, Resolvability, Spanned, TextCite, TextNature, TextNumber, UnresolvableWhy,
+        UnsupportedFamily, VersionQualifier,
         dict::courts::{CaaSeat, CassChamber, CcType},
         parse,
     },
     contract::{Citable, Eli, Nor},
     date::{CivilDate, VersionDate},
+    doctrine::{BoiId, DoctrineDoc, is_before_bofip_epoch},
     ecli::Ecli,
     entity::{Act, ArticleText, CodeListing, Decision, SearchHit, Toc, TocArticle, TocNode},
     fond::Fond,
@@ -58,7 +59,9 @@ use super::{
     notes::FOUND_DATES_MAX,
     policy::{self, Absence, CONSULT_LIMIT, Family, MAX_CANDIDATES, fold_line, fold_words},
 };
-use crate::ports::{ArticleAt, CorpusError, LegalCorpus, PisteEnvironment};
+use crate::ports::{
+    ArticleAt, CorpusError, DoctrineError, LegalCorpus, NoDoctrine, PisteEnvironment, TaxDoctrine,
+};
 
 /// Ce que la résolution d'une citation a établi.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -402,9 +405,14 @@ fn unresolvable_why(item: &Spanned<CitationRef>, why: UnresolvableWhy) -> Resolu
     }
 }
 
-/// Moteur de résolution : un corpus, le jour et la liste des codes.
-pub(crate) struct Resolver<'a, C: LegalCorpus> {
+/// Source de doctrine coupée partagée par [`Resolver::new`].
+#[cfg(test)]
+const NO_DOCTRINE: NoDoctrine = NoDoctrine;
+
+/// Moteur de résolution : un corpus, une source BOFiP, le jour et la liste des codes.
+pub(crate) struct Resolver<'a, C: LegalCorpus, D: TaxDoctrine = NoDoctrine> {
     corpus: &'a C,
+    doctrine: &'a D,
     today: VersionDate,
     codes: &'a CodeTable,
     /// Sommaires lus pendant cet appel (U10).
@@ -488,10 +496,23 @@ struct SeatCheck {
     number: Option<CaaSeat>,
 }
 
-impl<'a, C: LegalCorpus> Resolver<'a, C> {
-    /// Moteur pour un appel : `today` est le jour de Paris, `codes` la liste des codes déjà chargée.
+#[cfg(test)]
+impl<'a, C: LegalCorpus> Resolver<'a, C, NoDoctrine> {
+    /// Moteur sans source BOFiP (utilisé par les tests unitaires hors BOFiP).
     pub(crate) fn new(corpus: &'a C, today: VersionDate, codes: &'a CodeTable) -> Self {
-        Self { corpus, today, codes, acts: Mutex::default() }
+        Self::with_doctrine(corpus, &NO_DOCTRINE, today, codes)
+    }
+}
+
+impl<'a, C: LegalCorpus, D: TaxDoctrine> Resolver<'a, C, D> {
+    /// Moteur complet : corpus Légifrance, source BOFiP, jour de Paris et table des codes.
+    pub(crate) fn with_doctrine(
+        corpus: &'a C,
+        doctrine: &'a D,
+        today: VersionDate,
+        codes: &'a CodeTable,
+    ) -> Self {
+        Self { corpus, doctrine, today, codes, acts: Mutex::default() }
     }
 
     /// Résout une citation. `at` est la date de version voulue par l'appelant (la date de
@@ -532,9 +553,90 @@ impl<'a, C: LegalCorpus> Resolver<'a, C> {
             CitationRef::Nor(nor) => self.by_nor(nor).await,
             CitationRef::Eli(eli) => self.eli(eli).await,
             CitationRef::LegifranceId(id) => self.legifrance_id(id).await,
+            CitationRef::Bofip(bofip) => self.bofip(bofip, at).await,
             CitationRef::TextArticle { text: None, .. }
             | CitationRef::Jorf(_)
             | CitationRef::Unsupported(_) => not_supported("this kind of citation"),
+        }
+    }
+
+    /// Résout une citation BOFiP via `TaxDoctrine` (0 appel PISTE, ADR-0042).
+    async fn bofip(&self, cite: &BofipCite, at: Option<VersionDate>) -> Resolution {
+        let target = cite.version_date.or_else(|| at.map(VersionDate::as_civil));
+        if let Some(date) = target {
+            if date > self.today.as_civil() {
+                return Resolution::of(Outcome::Invalid {
+                    note: Note::Impossible { fact: "The date is in the future" },
+                });
+            }
+            if is_before_bofip_epoch(date) {
+                return Resolution::unresolvable(Note::BofipNotFound {
+                    id: cite.id.as_str().to_owned(),
+                    date: Some(date),
+                });
+            }
+        }
+        let docs = match self.doctrine.get(&cite.id).await {
+            Ok(docs) if !docs.is_empty() => docs,
+            Ok(_) => {
+                return Resolution::unresolvable(Note::BofipNotFound {
+                    id: cite.id.as_str().to_owned(),
+                    date: target,
+                });
+            }
+            Err(error) => return doctrine_err(&cite.id, target, &error),
+        };
+        // Défense en profondeur (identique à `fr_get_bofip`, ADR-0042) : plafond de publications
+        // et identité stricte de chaque document rendu.
+        if docs.len() > crate::usecase::get_bofip::PUBLICATIONS_MAX
+            || !docs.iter().all(|doc| doc.id == cite.id)
+        {
+            return Resolution::unresolvable(Note::NotChecked {
+                reason: NotCheckedReason::Upstream,
+            });
+        }
+        let doc = match <[DoctrineDoc; 1]>::try_from(docs) {
+            Ok([doc]) => doc,
+            Err(docs) => {
+                let n = docs.len();
+                let items: Vec<Candidate> = docs
+                    .iter()
+                    .take(MAX_CANDIDATES)
+                    .map(|doc| Candidate {
+                        kind: CandidateKind::Bofip,
+                        record: ResolvedRecord::of_doctrine(doc),
+                        confidence: Confidence::Medium,
+                    })
+                    .collect();
+                return Resolution::of(Outcome::Candidates { items, note: Note::Candidates { n } });
+            }
+        };
+        let doc = if let Some(date) = target {
+            match self.doctrine.get_version(&doc, date).await {
+                Ok(version)
+                    if version.id == cite.id && version.publication_id == doc.publication_id =>
+                {
+                    version
+                }
+                Ok(_) => {
+                    return Resolution::unresolvable(Note::NotChecked {
+                        reason: NotCheckedReason::Upstream,
+                    });
+                }
+                Err(error) => return doctrine_err(&cite.id, Some(date), &error),
+            }
+        } else {
+            doc
+        };
+        let note = cite.paragraph.map(|_| Note::BofipParagraphNotChecked);
+        let official = (!doc.text.is_empty()).then(|| doc.text.as_str().to_owned());
+        Resolution {
+            outcome: Outcome::Verified {
+                record: ResolvedRecord::of_doctrine(&doc),
+                confidence: Confidence::High,
+                note,
+            },
+            official,
         }
     }
 
@@ -1354,6 +1456,17 @@ fn text_mismatch(cite: &TextCite, hit: &SearchHit, fit: &TextFit) -> Resolution 
 
 fn verified(record: ResolvedRecord, confidence: Confidence, note: Option<Note>) -> Resolution {
     Resolution::of(Outcome::Verified { record, confidence, note })
+}
+
+/// Traduit un échec du port `TaxDoctrine` en issue `Unresolvable` (0 dégradation des citations
+/// Légifrance voisines, ADR-0042).
+fn doctrine_err(id: &BoiId, date: Option<CivilDate>, error: &DoctrineError) -> Resolution {
+    let note = match error {
+        DoctrineError::NotFound => Note::BofipNotFound { id: id.as_str().to_owned(), date },
+        DoctrineError::Disabled => Note::BofipDisabled,
+        _ => Note::NotChecked { reason: NotCheckedReason::Upstream },
+    };
+    Resolution::unresolvable(note)
 }
 
 /// Plage d'articles (« articles 1240 à 1244 », L2-07) : la dernière borne `end` est lue par le même
@@ -8202,6 +8315,232 @@ mod tests {
         #[test]
         fn a_modern_joined_title_carries_only_the_first_number() {
             assert_eq!(title_numbers(MODERN_TITLE), ["393099"]);
+        }
+
+        #[tokio::test]
+        async fn bofip_citations_resolve_via_tax_doctrine_with_zero_piste_calls() {
+            use crate::testing::{DoctrineRequest, FakeDoctrine, fixtures::bofip};
+
+            let corpus = FakeCorpus::new();
+            let codes = CodeTable::empty();
+            let parse_one = |text: &str| parse(text).into_iter().next().unwrap();
+
+            // 1. Citation BOFiP sans date ni paragraphe -> verified + texte officiel.
+            let doctrine = FakeDoctrine::new();
+            let doc = bofip::doc(3369, "Doctrine fiscale officielle.");
+            doctrine.push_get(Ok(vec![doc.clone()]));
+            let res = Resolver::with_doctrine(&corpus, &doctrine, today(), &codes)
+                .resolve_ref(&parse_one("BOI-ENR-DMTG-10-50-20"), None)
+                .await;
+            assert_eq!(res.official.as_deref(), Some("Doctrine fiscale officielle."));
+            assert_eq!(
+                res.outcome,
+                Outcome::Verified {
+                    record: ResolvedRecord::of_doctrine(&doc),
+                    confidence: Confidence::High,
+                    note: None,
+                }
+            );
+            assert_eq!(doctrine.seen_requests(), [DoctrineRequest::Get(bofip::id())]);
+            assert_eq!(corpus.calls(), 0);
+
+            // 2. Citation datée avec paragraphe -> appelle `get` puis `get_version`, note paragraphe.
+            let doctrine = FakeDoctrine::new();
+            let past = DoctrineDoc {
+                valid_from: CivilDate::new(2013, 1, 21),
+                valid_to: CivilDate::new(2023, 5, 24),
+                ..bofip::doc(3369, "Ancienne doctrine.")
+            };
+            doctrine.push_get(Ok(vec![doc.clone()]));
+            doctrine.push_get_version(Ok(past.clone()));
+            let res = Resolver::with_doctrine(&corpus, &doctrine, today(), &codes)
+                .resolve_ref(&parse_one("BOI-ENR-DMTG-10-50-20-20150601 § 120"), None)
+                .await;
+            assert_eq!(res.official.as_deref(), Some("Ancienne doctrine."));
+            assert_eq!(
+                res.outcome,
+                Outcome::Verified {
+                    record: ResolvedRecord::of_doctrine(&past),
+                    confidence: Confidence::High,
+                    note: Some(Note::BofipParagraphNotChecked),
+                }
+            );
+            assert_eq!(
+                doctrine.seen_requests(),
+                [
+                    DoctrineRequest::Get(bofip::id()),
+                    DoctrineRequest::GetVersion {
+                        id: bofip::id(),
+                        publication_id: doc.publication_id,
+                        version_date: CivilDate::new(2015, 6, 1).unwrap(),
+                    },
+                ]
+            );
+
+            // 3. Date passée via `at` (paramètre `date` de `fr_resolve`) : antérieure à 2012-09-12
+            // -> Unresolvable sans appel ; future (dans la même année mais après `today`) -> Invalid.
+            let doctrine = FakeDoctrine::new();
+            let res_old = Resolver::with_doctrine(&corpus, &doctrine, today(), &codes)
+                .resolve_ref(
+                    &parse_one("BOI-ENR-DMTG-10-50-20"),
+                    Some(VersionDate::parse("2012-09-11").unwrap()),
+                )
+                .await;
+            assert_eq!(
+                res_old.outcome,
+                Outcome::Unresolvable {
+                    note: Note::BofipNotFound {
+                        id: bofip::ID.to_owned(),
+                        date: CivilDate::new(2012, 9, 11),
+                    }
+                }
+            );
+            let res_future = Resolver::with_doctrine(&corpus, &doctrine, today(), &codes)
+                .resolve_ref(
+                    &parse_one("BOI-ENR-DMTG-10-50-20"),
+                    Some(VersionDate::parse("2026-12-31").unwrap()),
+                )
+                .await;
+            assert_eq!(
+                res_future.outcome,
+                Outcome::Invalid { note: Note::Impossible { fact: "The date is in the future" } }
+            );
+            assert_eq!(doctrine.calls(), 0);
+
+            // 3b. `at == today` (borne haute exacte) est acceptée et appelle `get_version`.
+            let doctrine = FakeDoctrine::new();
+            doctrine.push_get(Ok(vec![doc.clone()]));
+            doctrine.push_get_version(Ok(doc.clone()));
+            let res_today = Resolver::with_doctrine(&corpus, &doctrine, today(), &codes)
+                .resolve_ref(&parse_one("BOI-ENR-DMTG-10-50-20"), Some(today()))
+                .await;
+            assert_eq!(
+                res_today.outcome,
+                Outcome::Verified {
+                    record: ResolvedRecord::of_doctrine(&doc),
+                    confidence: Confidence::High,
+                    note: None,
+                }
+            );
+
+            assert_eq!(corpus.calls(), 0);
+        }
+
+        #[tokio::test]
+        async fn bofip_citations_guard_candidates_identity_and_errors() {
+            use crate::testing::{FakeDoctrine, fixtures::bofip};
+
+            let corpus = FakeCorpus::new();
+            let codes = CodeTable::empty();
+            let parse_one = |text: &str| parse(text).into_iter().next().unwrap();
+            let doc = bofip::doc(3369, "Doctrine fiscale officielle.");
+
+            // 4. Plusieurs publications sous un même identifiant -> Candidates plafonnés à
+            // MAX_CANDIDATES (`n` garde le total) et URL canonique de secours si `source_url` manque.
+            let doctrine = FakeDoctrine::new();
+            let mut docs_many: Vec<DoctrineDoc> = (1..=10).map(|n| bofip::doc(n, "X")).collect();
+            docs_many[0].source_url = None;
+            doctrine.push_get(Ok(docs_many.clone()));
+            let res_multi = Resolver::with_doctrine(&corpus, &doctrine, today(), &codes)
+                .resolve_ref(&parse_one("BOI-ENR-DMTG-10-50-20"), None)
+                .await;
+            let expected_items: Vec<Candidate> = docs_many
+                .iter()
+                .take(MAX_CANDIDATES)
+                .map(|d| Candidate {
+                    kind: CandidateKind::Bofip,
+                    record: ResolvedRecord::of_doctrine(d),
+                    confidence: Confidence::Medium,
+                })
+                .collect();
+            assert_eq!(
+                expected_items[0].record.source_url,
+                "https://bofip.impots.gouv.fr/bofip/1-PGP.html"
+            );
+            assert_eq!(
+                res_multi.outcome,
+                Outcome::Candidates { items: expected_items, note: Note::Candidates { n: 10 } }
+            );
+
+            // 5. Défense en profondeur : trop de publications, identifiant étranger sur `get`,
+            // ou identifiant / numéro de publication étranger sur `get_version` -> Upstream.
+            let upstream = Outcome::Unresolvable {
+                note: Note::NotChecked { reason: NotCheckedReason::Upstream },
+            };
+            let doctrine = FakeDoctrine::new();
+            doctrine.push_get(Ok((1..=11).map(|n| bofip::doc(n, "X")).collect()));
+            let r_too_many = Resolver::with_doctrine(&corpus, &doctrine, today(), &codes)
+                .resolve_ref(&parse_one("BOI-ENR-DMTG-10-50-20"), None)
+                .await;
+            assert_eq!(r_too_many.outcome, upstream);
+
+            let doctrine = FakeDoctrine::new();
+            let foreign = DoctrineDoc {
+                id: lf_domain::doctrine::BoiId::parse("BOI-IR-LIQ-20-10").unwrap(),
+                ..bofip::doc(3369, "Autre")
+            };
+            doctrine.push_get(Ok(vec![foreign.clone()]));
+            let r_foreign = Resolver::with_doctrine(&corpus, &doctrine, today(), &codes)
+                .resolve_ref(&parse_one("BOI-ENR-DMTG-10-50-20"), None)
+                .await;
+            assert_eq!(r_foreign.outcome, upstream);
+
+            for bad_version in [foreign, bofip::doc(9999, "Mauvais numéro")] {
+                let doctrine = FakeDoctrine::new();
+                doctrine.push_get(Ok(vec![doc.clone()]));
+                doctrine.push_get_version(Ok(bad_version));
+                let r_bad_ver = Resolver::with_doctrine(&corpus, &doctrine, today(), &codes)
+                    .resolve_ref(&parse_one("BOI-ENR-DMTG-10-50-20-20150601"), None)
+                    .await;
+                assert_eq!(r_bad_ver.outcome, upstream);
+            }
+
+            // 6. Liste vide, NotFound, Disabled (`LF_BOFIP=off`), Timeout, et échec `get_version`.
+            let doctrine = FakeDoctrine::new();
+            doctrine.push_get(Ok(Vec::new()));
+            let r_empty = Resolver::with_doctrine(&corpus, &doctrine, today(), &codes)
+                .resolve_ref(&parse_one("BOI-ENR-DMTG-10-50-20"), None)
+                .await;
+            assert_eq!(
+                r_empty.outcome,
+                Outcome::Unresolvable {
+                    note: Note::BofipNotFound { id: bofip::ID.to_owned(), date: None }
+                }
+            );
+
+            let r_off = Resolver::new(&corpus, today(), &codes)
+                .resolve_ref(&parse_one("BOI-ENR-DMTG-10-50-20"), None)
+                .await;
+            assert_eq!(r_off.outcome, Outcome::Unresolvable { note: Note::BofipDisabled });
+
+            let doctrine = FakeDoctrine::new();
+            doctrine.push_get(Err(DoctrineError::Timeout));
+            let r_err = Resolver::with_doctrine(&corpus, &doctrine, today(), &codes)
+                .resolve_ref(&parse_one("BOI-ENR-DMTG-10-50-20"), None)
+                .await;
+            assert_eq!(
+                r_err.outcome,
+                Outcome::Unresolvable {
+                    note: Note::NotChecked { reason: NotCheckedReason::Upstream }
+                }
+            );
+
+            let doctrine = FakeDoctrine::new();
+            doctrine.push_get(Ok(vec![doc]));
+            doctrine.push_get_version(Err(DoctrineError::NotFound));
+            let r_ver_nf = Resolver::with_doctrine(&corpus, &doctrine, today(), &codes)
+                .resolve_ref(&parse_one("BOI-ENR-DMTG-10-50-20-20130101"), None)
+                .await;
+            assert_eq!(
+                r_ver_nf.outcome,
+                Outcome::Unresolvable {
+                    note: Note::BofipNotFound {
+                        id: bofip::ID.to_owned(),
+                        date: CivilDate::new(2013, 1, 1),
+                    }
+                }
+            );
+            assert_eq!(corpus.calls(), 0);
         }
     }
 }

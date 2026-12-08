@@ -19,14 +19,15 @@ But : répondre à une question d'impôt en lisant la loi fiscale à la date du 
    - `serie` restreint, par exemple ENR (enregistrement, donations, successions), IR (impôt sur le revenu), RFPI (revenus fonciers, plus-values immobilières). `kind` : `doctrine` (défaut), `news` ou `all`. `page` tant que `has_more`.
    - Un résultat donne `id`, `publication_id`, `valid_from` et `source_url`, jamais le texte.
 3. **Lire** : `fr_get_bofip` avec `id`.
+   - Sans `version_date`, seule la version en vigueur aujourd'hui est lue (aucun appel à bofip.impots.gouv.fr). Pour une opération passée à compter du 12 septembre 2012, passer `version_date` (AAAA-MM-JJ, ou un identifiant daté BOI-…-AAAAMMJJ) : la réponse rend `valid_from`, `valid_to` et la liste `versions`.
    - `focus` rend les passages les plus proches (3 par défaut, jusqu'à 10 avec `passages`). Pour une tolérance, une exception ou un exemple de calcul : `focus`, ou `detail: "full"` en suivant `next_offset`.
    - Si l'identifiant désigne deux publications, la réponse les liste : relancer avec `publication_id`.
-   - Noter `valid_from`, `source_url`, `cited_articles` et `authority`. `authority` vaut `tax_doctrine` sur une publication de doctrine (`kind: "doctrine"`) et est omis sur une actualité (`kind: "news"`, identifiants d'actualité publiés pour annoncer une mise à jour) : ne pas traiter une actualité seule comme de la doctrine opposable, ouvrir la publication de doctrine qu'elle vise.
-4. **Contrôler que la doctrine est à jour.** Seule la version du jour est servie, et elle peut dater sur la loi.
+   - Noter `valid_from`, `valid_to` le cas échéant, `source_url`, `cited_articles` et `authority`. `authority` vaut `tax_doctrine` sur une publication de doctrine (`kind: "doctrine"`) et est omis sur une actualité (`kind: "news"`, identifiants d'actualité publiés pour annoncer une mise à jour) : ne pas traiter une actualité seule comme de la doctrine opposable, ouvrir la publication de doctrine qu'elle vise.
+4. **Contrôler que la doctrine est à jour.** Sans `version_date`, la version lue est celle du jour, et elle peut dater sur la loi.
    - Passer `cited_articles` à `fr_verify_citations` : chaque article rend la date de début de sa version en vigueur (`date_debut`). `cited_articles_truncated` dit si la liste est incomplète.
    - Pour un article dont la version commence après `valid_from` : `fr_diff_article` avec `date_a` égale à `valid_from` montre ce qui a changé. Chercher ensuite la loi modificatrice (`fr_search` avec `fond: "LODA"`) pour son entrée en vigueur.
    - Les lois et décrets non codifiés ne sont pas dans la liste : les chercher à part.
-5. **Un fait passé.** La doctrine qui comptait est celle du jour des faits, et le serveur ne sert pas les versions passées. Le dire. `source_url` mène au site du BOFiP, où les versions passées se consultent.
+5. **Un fait passé.** La doctrine qui comptait est celle du jour des faits (art. L. 80 A LPF). Passer `version_date` à `fr_get_bofip` pour lire la version publiée à cette date (depuis le 12 septembre 2012) pour toute publication présente dans le jeu courant. Si la publication a été totalement retirée ou si le fait précède le 12 septembre 2012, le dire sans reconstituer la doctrine (archives antérieures sur bofip-archives.impots.gouv.fr).
 6. **Les garanties contre l'administration.**
    - Doctrine publiée (BOFiP, `authority` valant `tax_doctrine`) : article L. 80 A du livre des procédures fiscales. Cet article distingue plusieurs garanties selon ses alinéas (notamment l'interprétation formellement admise opposée à un rehaussement d'imposition antérieure, l'application d'un texte fiscal selon l'interprétation publiée et non rapportée à la date des opérations en cause, et les règles propres aux instructions et circulaires) : comparer la date de la publication (`valid_from`) à celle des opérations et lire l'intégralité de l'article avant de conclure.
    - Réponse personnelle de l'administration (« l'administration m'a répondu que… ») : article L. 80 B et procédure de rescrit individuel. Se demander si la réponse est écrite, formelle, répond à une demande précise et complète, vise la situation de fait du contribuable, et n'a pas été modifiée ou retirée. Une réponse orale ou un renseignement informel ne se range pas là d'office : le dire.
@@ -46,10 +47,10 @@ But : répondre à une question d'impôt en lisant la loi fiscale à la date du 
 ## Limites de cette skill
 
 - **Outils absents.** Si les outils du serveur ne sont pas disponibles (serveur legifrance non connecté), le dire dès la première phrase, ne rien affirmer comme lu dans un texte, et n'utiliser qu'une recherche web limitée aux sites officiels (legifrance.gouv.fr, bofip.impots.gouv.fr), en le signalant dans la réponse.
-- Les mots d'une recherche BOFiP partent vers le portail de données ouvertes de la DGFiP. Une recherche fiscale peut en dire long sur une situation : mots de droit généraux seulement, ni nom, ni montant, ni bien, ni lien familial.
+- Les mots d'une recherche BOFiP partent vers le portail de données ouvertes de la DGFiP ; une lecture avec `version_date` (ou une référence BOI-… datée) interroge aussi bofip.impots.gouv.fr. Une recherche fiscale peut en dire long sur une situation : mots de droit généraux seulement, ni nom, ni montant, ni bien, ni lien familial.
 - Le BOFiP se lit sans identifiants PISTE ; la loi et le contrôle de l'étape 4, non. Si la loi est inaccessible, dire que la doctrine n'est pas recoupée.
 - `[config_error]` sur un outil du BOFiP : source coupée par l'administrateur ou mode hors ligne. Le dire, ne pas réessayer, ne pas répondre de mémoire.
-- Les identifiants du BOFiP ne passent pas par `fr_verify_citations` : les lire avec `fr_get_bofip`.
+- Les références BOI-… (éventuellement datées -AAAAMMJJ) passent par `fr_resolve` et `fr_verify_citations` (sans appel PISTE) ; les lire en détail avec `fr_get_bofip`. Les actualités ACTU-… se lisent directement avec `fr_get_bofip`.
 - Le BOFiP ne lie pas le juge. Le droit de l'Union et la hiérarchie des normes peuvent écarter ou éclairer une règle fiscale : le serveur ne les couvre pas.
 
 ## Règles communes

@@ -23,10 +23,10 @@ use crate::{
     views::resolve::ResolveView,
 };
 
-/// Description de l'outil (586 caractères, 4 phrases ; 05 §5.10). « for example » et non « e.g. » :
+/// Description de l'outil (4 phrases ; 05 §5.10, ADR-0042). « for example » et non « e.g. » :
 /// le contrôle de `xtask` compte chaque point suivi d'une espace pour une fin de phrase. Elle cite
 /// `fr_verify_citations`, pour le texte entier, et le motif `fr_get_*` des outils de lecture.
-pub(crate) const DESCRIPTION: &str = "Turn one free-text legal citation into Légifrance ids, for example \"article 1240 du code civil\", \"loi n° 78-17 du 6 janvier 1978\", \"Cass. civ. 1re, 4 juin 2025, n° 24-13.470\" or an ECLI. Returns `candidates` (id, kind, citation, source_url, confidence high/medium/low), best first; nothing is guessed or fabricated, and an empty list comes with a `note` saying why. Pass `date` (YYYY-MM-DD, default: today in Paris) for the article version in force on that day. Then open a candidate with the fr_get_* tool for its kind; to check all citations of a text at once use fr_verify_citations.";
+pub(crate) const DESCRIPTION: &str = "Turn one free-text legal citation into Légifrance or BOFiP ids, for example \"article 1240 du code civil\", \"loi n° 78-17 du 6 janvier 1978\", \"Cass. civ. 1re, 4 juin 2025, n° 24-13.470\", an ECLI or \"BOI-ENR-DMTG-10-50-20\". Returns `candidates` (id, kind, citation, source_url, confidence high/medium/low), best first; nothing is guessed or fabricated, and an empty list comes with a `note` saying why. Pass `date` (YYYY-MM-DD, default: today in Paris) for the article or BOFiP version in force on that day. Then open a candidate with the fr_get_* tool for its kind; to check all citations of a text at once use fr_verify_citations.";
 
 #[tool_router(router = resolve_router, vis = "pub(crate)")]
 impl<C: LegalCorpus, A: AuditLog, K: Clock, D: TaxDoctrine, G: PublicGuidance, J: JudicialOpenData>
@@ -311,7 +311,7 @@ mod tests {
 
         let description = tool.description.as_deref().unwrap();
         assert_eq!(description, DESCRIPTION);
-        assert_eq!(description.chars().count(), 586, "05 §5.10");
+        assert_eq!(description.chars().count(), 629, "05 §5.10, ADR-0042");
         // Une phrase finit par un point suivi d'une espace et d'une majuscule (« Cass. civ. » non).
         let chars: Vec<char> = description.chars().collect();
         let boundaries =
@@ -335,5 +335,35 @@ mod tests {
         assert!(output.get("$schema").is_none());
         jsonschema::validator_for(&input).unwrap();
         jsonschema::validator_for(&output).unwrap();
+    }
+
+    #[tokio::test]
+    async fn resolves_bofip_citation_over_the_wire_without_piste_calls() {
+        use lf_domain::doctrine::{BoiId, DoctrineDoc, DoctrineKind, Permalink, Serie, clean_text};
+
+        let fixture = Fixture::default();
+        let raw = "https://bofip.impots.gouv.fr/bofip/3369-PGP.html/identifiant=BOI-ENR-DMTG-10-50-20-20230524";
+        let link = Permalink::parse(raw).unwrap();
+        fixture.doctrine.push_get(Ok(vec![DoctrineDoc {
+            id: BoiId::parse("BOI-ENR-DMTG-10-50-20").unwrap(),
+            publication_id: link.publication_id,
+            title: "ENR - Mutations à titre gratuit".to_owned(),
+            kind: DoctrineKind::Doctrine,
+            serie: Some(Serie::parse("ENR").unwrap()),
+            division: Some("DMTG".to_owned()),
+            valid_from: CivilDate::new(2023, 5, 24),
+            valid_to: None,
+            source_url: link.url,
+            text: clean_text("Doctrine fiscale.").unwrap().0,
+            versions: Vec::new(),
+        }]));
+        let result = call(&fixture, &json!({"citation": "BOI-ENR-DMTG-10-50-20"})).await;
+        assert_eq!(result.is_error, Some(false));
+        let content = result.structured_content.unwrap();
+        assert_eq!(content["interpreted_as"], "BOI-ENR-DMTG-10-50-20");
+        assert_eq!(content["candidates"][0]["id"], "BOI-ENR-DMTG-10-50-20");
+        assert_eq!(content["candidates"][0]["kind"], "bofip");
+        assert_eq!(content["candidates"][0]["confidence"], "high");
+        assert_eq!(fixture.corpus.calls(), 0);
     }
 }

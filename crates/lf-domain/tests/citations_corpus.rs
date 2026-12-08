@@ -418,6 +418,10 @@ fn project(c: &Spanned<CitationRef>) -> Value {
             "prefix": l.prefix.as_str(), "num": format!("{:012}", l.digits),
             "version_date": iso(l.version_start), "url_kind": opt(l.url_kind.clone()),
         }),
+        CitationRef::Bofip(b) => json!({
+            "id": b.id.as_str(), "version_date": iso(b.version_date),
+            "paragraph": opt(b.paragraph),
+        }),
         CitationRef::Unsupported(u) => {
             json!({"family": u.family.code(), "key": opt(u.key.clone())})
         }

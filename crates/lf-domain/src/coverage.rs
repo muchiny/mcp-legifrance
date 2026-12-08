@@ -167,7 +167,8 @@ pub enum DoctrineSource {
     /// ceux d'avant le jalon MB.
     #[default]
     NotServed,
-    /// Source active : lacune FR-106 (seules les publications en vigueur sont servies).
+    /// Source active : lacune FR-106 (recherche sur les publications en vigueur ; historique via
+    /// `version_date` pour les pages présentes dans `bofip-vigueur`, hors publications retirées).
     Active,
     /// Source coupée (`LF_BOFIP=off`, valeur invalide ou mode hors ligne) : lacune FR-107.
     Off,
@@ -380,12 +381,14 @@ const LOCAL_SNAPSHOT_GAP: GapText = GapText {
     fallback: "Treat an absence as unproven; unset LF_DILA_DIR to query Légifrance live.",
 };
 
-/// FR-106 : source BOFiP active. Le jeu ouvert ne porte que les publications en vigueur.
+/// FR-106 : source BOFiP active. La recherche ne porte que sur les publications en vigueur ; les
+/// versions passées sont accessibles par `version_date` sur `fr_get_bofip` pour les publications
+/// présentes dans `bofip-vigueur`, pas pour les pages totalement retirées (ADR-0042, V-287).
 const DOCTRINE_IN_FORCE_ONLY_GAP: GapText = GapText {
     id: "FR-106",
     fond: None,
-    missing: "BOFiP holds only the publications in force today: no past version of the tax doctrine is served.",
-    fallback: "Check valid_from; for earlier facts, look up the past versions on the BOFiP website (source_url).",
+    missing: "BOFiP search covers current pages only; publications withdrawn from bofip-vigueur are not served.",
+    fallback: "Use fr_get_bofip with version_date for past versions (from 2012-09-12), or check source_url.",
 };
 
 /// FR-107 : source BOFiP coupée (`LF_BOFIP=off`, valeur invalide, ou mode hors ligne).
@@ -1073,10 +1076,10 @@ mod tests {
             (
                 "FR-106",
                 "BOFIP",
-                "BOFiP holds only the publications in force today: no past version of the tax \
-                 doctrine is served.",
-                "Check valid_from; for earlier facts, look up the past versions on the BOFiP \
-                 website (source_url)."
+                "BOFiP search covers current pages only; publications withdrawn from bofip-vigueur \
+                 are not served.",
+                "Use fr_get_bofip with version_date for past versions (from 2012-09-12), or check \
+                 source_url."
             )
         );
         // Source coupée : FR-107, et jamais FR-106.

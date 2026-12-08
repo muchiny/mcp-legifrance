@@ -40,7 +40,7 @@ impl<C: LegalCorpus, A: AuditLog, K: Clock, D: TaxDoctrine, G: PublicGuidance, J
     ) -> Result<GetBofipOutput, AppError> {
         let meta = CallMeta::new(ToolName::FR_GET_BOFIP, self.clock.now_utc(), call.canonical);
         let input = call.input;
-        let use_case = GetBofipUseCase::new(&self.doctrine);
+        let use_case = GetBofipUseCase::new(&self.doctrine, &self.clock);
         self.audited.run(meta, cancel, async move { use_case.execute(input?).await }).await
     }
 }

@@ -242,13 +242,17 @@ pub struct SearchBofipInput {
     pub page_size: Option<i64>,
 }
 
-/// Arguments de `fr_get_bofip` (05 §5.15).
+/// Arguments de `fr_get_bofip` (05 §5.15, ADR-0042).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct GetBofipInput {
-    /// Identifiant de la publication (`BOI-…`, `ACTU-…`).
+    /// Identifiant de la publication (`BOI-…`, `ACTU-…`). Un suffixe `-AAAAMMJJ` sur `BOI-…`
+    /// sélectionne la version historique à défaut de `version_date`.
     pub id: Option<String>,
     /// Numéro de la publication, quand deux publications portent le même identifiant.
     pub publication_id: Option<i64>,
+    /// Date de version voulue, `AAAA-MM-JJ` (à partir du `2012-09-12`) ; absent : version en
+    /// vigueur aujourd'hui sans appel à `bofip.impots.gouv.fr`.
+    pub version_date: Option<String>,
     /// Paramètres de lecture.
     pub reading: ReadingInput,
 }

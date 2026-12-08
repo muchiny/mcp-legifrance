@@ -59,9 +59,10 @@ jobs:
           --all-features --locked
           --profile live --run-ignored only --no-fail-fast
 
-  # Portail ouvert `data.economie.gouv.fr` (jeu `bofip-vigueur`, ADR-0028 et ADR-0029) : ni compte,
-  # ni clé, donc ni secret ni environnement protégé (contrôlé par `live_job_has_no_piste_secret`).
-  # Neuf requêtes par passage, une par seconde. Non bloquant : le portail peut refuser un passage
+  # Portail ouvert `data.economie.gouv.fr` (jeu `bofip-vigueur`, ADR-0028 et ADR-0029) et
+  # versions historiques sur `bofip.impots.gouv.fr` (ADR-0042) : ni compte, ni clé, donc ni secret
+  # ni environnement protégé (contrôlé par `live_job_has_no_piste_secret`).
+  # Une requête par seconde. Non bloquant : le portail ou le site peut refuser un passage
   # (quota, panne) sans que ce soit un défaut du dépôt.
   bofip:
     name: live (bofip)

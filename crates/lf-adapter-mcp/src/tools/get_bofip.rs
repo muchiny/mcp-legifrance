@@ -22,8 +22,8 @@ use crate::{
     views::get_bofip::BofipView,
 };
 
-/// Description du descripteur, mot pour mot (05 §5.15, 878 caractères, sans adresse).
-pub(crate) const DESCRIPTION: &str = r#"Read one BOFiP publication by its id (BOI-... or ACTU-..., from fr_search_bofip): title, kind, serie, valid_from, citation, source_url and cited_articles (the code articles its text cites, at most 50). BOFiP is the tax administration's doctrine, not the law; only the publication in force today is served, never a past version, and it may predate a change of the law: check cited_articles with fr_verify_citations before relying on it. By default a text of about 1,200 characters or less comes back whole in `text` and a longer one as a `summary` (its beginning). `detail`="full" pages through the text with `offset`/`max_chars` (default 4,000 characters) and `next_offset`; `focus` returns the most relevant passages (default 3) and takes precedence over `detail` and `offset`. A few ids designate two publications: the answer then lists them, and `publication_id` selects one."#;
+/// Description du descripteur, mot pour mot (05 §5.15, ADR-0042, sans adresse).
+pub(crate) const DESCRIPTION: &str = r#"Read one BOFiP publication by its id (BOI-... or ACTU-..., from fr_search_bofip): title, kind, serie, valid_from, citation, source_url and cited_articles (the code articles its text cites, at most 50). BOFiP is the tax administration's doctrine, not the law, and may predate a change of the law: check cited_articles with fr_verify_citations before relying on it. Omit `version_date` for the current publication, or pass `version_date` (YYYY-MM-DD, from 2012-09-12; or BOI-...-YYYYMMDD) to read a past version with `valid_to` and `versions`. By default a text of about 1,200 characters or less comes back whole in `text` and a longer one as a `summary` (its beginning); `detail`="full" pages through the text with `offset`/`max_chars` (default 4,000 characters) and `next_offset`, while `focus` returns the most relevant passages (default 3) and takes precedence over `detail` and `offset`. A few ids designate two publications: the answer then lists them, and `publication_id` selects one."#;
 
 #[tool_router(router = get_bofip_router, vis = "pub(crate)")]
 impl<C: LegalCorpus, A: AuditLog, K: Clock, D: TaxDoctrine, G: PublicGuidance, J: JudicialOpenData>
@@ -62,10 +62,10 @@ mod tests {
 
     #[test]
     fn the_description_is_the_documented_text() {
-        assert_eq!(DESCRIPTION.chars().count(), 878);
+        assert_eq!(DESCRIPTION.chars().count(), 990);
         assert!(DESCRIPTION.starts_with("Read one BOFiP publication by its id"));
         assert!(DESCRIPTION.contains("not the law"));
-        assert!(DESCRIPTION.contains("never a past version"));
+        assert!(DESCRIPTION.contains("`version_date` (YYYY-MM-DD, from 2012-09-12"));
         // ADR-0032 : la liste des articles cités, et comment la vérifier.
         assert!(
             DESCRIPTION.contains("cited_articles (the code articles its text cites, at most 50)")
@@ -110,8 +110,10 @@ mod tests {
                 serie: Some(Serie::parse("ENR").unwrap()),
                 division: Some("DMTG".to_owned()),
                 valid_from: CivilDate::new(2023, 5, 24),
+                valid_to: None,
                 source_url: link.url,
                 text: clean_text(text).unwrap().0,
+                versions: Vec::new(),
             }
         }
 
@@ -266,6 +268,37 @@ mod tests {
             let records = fixture.audit.records();
             assert_eq!(records.len(), 3);
             assert!(records.iter().all(|record| record.error_code == Some(ErrorCode::InvalidArg)));
+        }
+
+        #[tokio::test]
+        async fn version_date_fetches_historical_version_and_renders_valid_to_and_versions() {
+            let fixture = Fixture::default();
+            let current = doc(3369, "Version courante.");
+            let link = current.source_url.clone().unwrap();
+            let past = DoctrineDoc {
+                valid_from: CivilDate::new(2013, 1, 21),
+                valid_to: CivilDate::new(2023, 5, 24),
+                versions: vec![lf_domain::doctrine::DoctrineVersion {
+                    valid_from: CivilDate::new(2013, 1, 21).unwrap(),
+                    valid_to: CivilDate::new(2023, 5, 24),
+                    source_url: link,
+                }],
+                ..doc(3369, "Version 2013.")
+            };
+            fixture.doctrine.push_get(Ok(vec![current]));
+            fixture.doctrine.push_get_version(Ok(past));
+            let client = fixture.connect().await;
+            let result = client
+                .call_tool(request(&json!({"id": ID, "version_date": "2015-06-01"})))
+                .await
+                .unwrap();
+            assert_eq!(result.is_error, Some(false));
+            let structured = result.structured_content.unwrap();
+            assert_eq!(structured["valid_from"], "2013-01-21");
+            assert_eq!(structured["valid_to"], "2023-05-24");
+            assert_eq!(structured["text"], "Version 2013.");
+            assert_eq!(structured["versions"].as_array().unwrap().len(), 1);
+            assert_eq!(fixture.corpus.calls(), 0);
         }
     }
 }

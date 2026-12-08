@@ -189,9 +189,8 @@ fn family_view(family: &CoverageFamily, surface: Surface) -> Option<FamilyView> 
     })
 }
 
-/// Libellé de la famille du BOFiP : la source et sa licence (ADR-0029, décision 10).
-const DOCTRINE_LABEL: &str =
-    "Tax doctrine: BOFiP-Impôts (DGFiP open data portal, Licence Ouverte 2.0), in force only";
+/// Libellé de la famille du BOFiP : les sources et leur licence (ADR-0029, ADR-0042).
+const DOCTRINE_LABEL: &str = "Tax doctrine: BOFiP-Impôts (DGFiP open data; bofip.impots.gouv.fr for past versions, Licence Ouverte 2.0)";
 
 /// Famille du BOFiP, qui n'est pas un fond de Légifrance : le domaine ne la liste pas, la vue la
 /// rend à la surface qui enregistre ses deux outils, que la source soit active ou coupée (D-34 :
@@ -623,8 +622,8 @@ mod tests {
             &json!({
                 "id": "FR-106",
                 "fond": "BOFIP",
-                "missing": "BOFiP holds only the publications in force today: no past version of the tax doctrine is served.",
-                "fallback": "Check valid_from; for earlier facts, look up the past versions on the BOFiP website (source_url)."
+                "missing": "BOFiP search covers current pages only; publications withdrawn from bofip-vigueur are not served.",
+                "fallback": "Use fr_get_bofip with version_date for past versions (from 2012-09-12), or check source_url."
             })
         );
         assert_eq!(gap_family("BOFIP"), Some("BOFIP".to_owned()));
@@ -676,7 +675,7 @@ mod tests {
         }
         let family = json!({
             "fond": "BOFIP",
-            "label": "Tax doctrine: BOFiP-Impôts (DGFiP open data portal, Licence Ouverte 2.0), in force only",
+            "label": "Tax doctrine: BOFiP-Impôts (DGFiP open data; bofip.impots.gouv.fr for past versions, Licence Ouverte 2.0)",
             "tools": ["fr_search_bofip", "fr_get_bofip"]
         });
         let view = sandbox_view(Surface::V03);

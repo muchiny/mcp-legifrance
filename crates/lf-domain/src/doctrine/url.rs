@@ -28,12 +28,20 @@ const NUMBER_MAX_DIGITS: usize = 7;
 
 /// Adresse publique d'une publication du BOFiP (`source_url` des deux outils BOFiP) : toujours
 /// `https://bofip.impots.gouv.fr/bofip/<1 à 7 chiffres>-PGP.html`, puis au plus un segment de
-/// lettres ASCII, chiffres et `. _ % = -`, [`BOFIP_URL_MAX_BYTES`] octets au plus. Seul
-/// [`Permalink::parse`] la construit.
+/// lettres ASCII, chiffres et `. _ % = -` (sans segment `.`/`..` ni `%` mal formé),
+/// [`BOFIP_URL_MAX_BYTES`] octets au plus. Construite par [`Permalink::parse`] ou
+/// [`BofipUrl::canonical`].
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct BofipUrl(String);
 
 impl BofipUrl {
+    /// Permalien minimal vers la publication `publication_id`
+    /// (`https://bofip.impots.gouv.fr/bofip/<n>-PGP.html`).
+    #[must_use]
+    pub fn canonical(publication_id: PublicationId) -> Self {
+        Self(format!("{BOFIP_PAGE_BASE}{publication_id}{PAGE_SUFFIX}"))
+    }
+
     /// L'adresse.
     pub fn as_str(&self) -> &str {
         &self.0
@@ -102,9 +110,44 @@ fn is_rendered(len: usize, tail: &str) -> bool {
         && (tail.is_empty() || tail.strip_prefix('/').is_some_and(is_segment))
 }
 
-/// Un segment de chemin non vide, fait de lettres ASCII, de chiffres et de `. _ % = -`.
+/// Un segment de chemin non vide, fait de lettres ASCII, de chiffres et de `. _ % = -`,
+/// où chaque `%` précède deux chiffres hexadécimaux ASCII et qui n'est ni `.` ni `..`
+/// (y compris sous forme encodée `%2e` / `%2E`).
 fn is_segment(segment: &str) -> bool {
-    !segment.is_empty() && segment.bytes().all(is_segment_byte)
+    if segment.is_empty() {
+        return false;
+    }
+    let bytes = segment.as_bytes();
+    let mut i = 0;
+    let mut decoded_len: usize = 0;
+    let mut all_dots = true;
+    while let Some(&byte) = bytes.get(i) {
+        if !is_segment_byte(byte) {
+            return false;
+        }
+        if byte == b'%' {
+            let Some(&hi) = bytes.get(i.saturating_add(1)) else {
+                return false;
+            };
+            let Some(&lo) = bytes.get(i.saturating_add(2)) else {
+                return false;
+            };
+            if !hi.is_ascii_hexdigit() || !lo.is_ascii_hexdigit() {
+                return false;
+            }
+            if hi != b'2' || !matches!(lo, b'e' | b'E') {
+                all_dots = false;
+            }
+            i = i.saturating_add(3);
+        } else {
+            if byte != b'.' {
+                all_dots = false;
+            }
+            i = i.saturating_add(1);
+        }
+        decoded_len = decoded_len.saturating_add(1);
+    }
+    !(all_dots && decoded_len <= 2)
 }
 
 /// Octet admis dans le segment final : ni `/` (un second segment), ni `?`, ni `#`, ni espace,
@@ -143,13 +186,17 @@ mod tests {
                 3350,
             ),
             ("https://bofip.impots.gouv.fr/bofip/77-PGP.html/identifiant=BOI-X%20-20200101", 77),
-            ("https://bofip.impots.gouv.fr/bofip/77-PGP.html/a.b_c%d=e-F9", 77),
+            ("https://bofip.impots.gouv.fr/bofip/77-PGP.html/%20", 77),
+            ("https://bofip.impots.gouv.fr/bofip/77-PGP.html/%3e", 77),
+            ("https://bofip.impots.gouv.fr/bofip/77-PGP.html/a.b_c%2d=e-F9", 77),
+            ("https://bofip.impots.gouv.fr/bofip/77-PGP.html/...", 77),
             // Zéros de tête : même numéro, adresse gardée telle qu'écrite.
             ("https://bofip.impots.gouv.fr/bofip/0000077-PGP.html", 77),
         ] {
             assert_eq!(read(raw), Some((number, Some(raw.to_owned()))));
             assert_eq!(Permalink::parse(raw).unwrap().url.unwrap().as_str(), raw);
         }
+        assert_eq!(BofipUrl::canonical(PublicationId::new(3350).unwrap()).as_str(), PAGE);
     }
 
     /// Formes qui ne désignent aucune publication du site : ni numéro, ni adresse.
@@ -223,6 +270,19 @@ mod tests {
             "x",
             ".bak",
             "-PGP.html",
+            // Segments `.` / `..` (bruts ou encodés `%2e`) et `%` tronqués / non hexadécimaux.
+            "/.",
+            "/..",
+            "/%2e",
+            "/%2E",
+            "/%2e%2e",
+            "/.%2E",
+            "/%2e.",
+            "/%",
+            "/%2",
+            "/%2g",
+            "/%g2",
+            "/a%ZZb",
         ] {
             assert_eq!(read(&format!("{PAGE}{tail}")), Some((3350, None)));
         }
@@ -243,21 +303,19 @@ mod tests {
         #[test]
         fn well_formed_permalinks_are_rendered_as_written(
             number in 1_u32..=9_999_999,
-            tail in "(/[A-Za-z0-9._%=-]{1,40})?",
+            tail in "(/([A-Za-z0-9_=-]|%[0-9A-Fa-f]{2})[A-Za-z0-9._=-]{0,36})?",
         ) {
             let raw = format!("{BOFIP_PAGE_BASE}{number}{PAGE_SUFFIX}{tail}");
+            prop_assume!(tail != "/%2e" && tail != "/%2E" && tail != "/%2e." && tail != "/%2E.");
             prop_assert_eq!(read(&raw), Some((number, Some(raw.clone()))));
         }
 
         /// Après `-PGP.html`, seul un segment unique de la grammaire laisse rendre l'adresse : ni
-        /// requête, ni fragment, ni second segment, ni espace, ni balisage.
+        /// requête, ni fragment, ni second segment, ni espace, ni balisage, ni `.`/`..` ni `%` invalide.
         #[test]
         fn only_a_single_plain_segment_is_rendered(tail in "/?[A-Za-z0-9._%=?#/ \"<-]{0,8}") {
             let raw = format!("{PAGE}{tail}");
-            let rendered = tail.is_empty()
-                | (tail.starts_with('/')
-                    & (tail.len() > 1)
-                    & tail.bytes().skip(1).all(is_segment_byte));
+            let rendered = tail.is_empty() || tail.strip_prefix('/').is_some_and(is_segment);
             prop_assert_eq!(read(&raw), Some((3350, rendered.then_some(raw.clone()))));
         }
     }

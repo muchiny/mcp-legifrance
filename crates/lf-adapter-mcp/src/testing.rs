@@ -180,6 +180,14 @@ impl TaxDoctrine for SharedDoctrine {
     async fn get(&self, id: &BoiId) -> Result<Vec<DoctrineDoc>, DoctrineError> {
         self.0.get(id).await
     }
+
+    async fn get_version(
+        &self,
+        current: &DoctrineDoc,
+        version_date: lf_domain::date::CivilDate,
+    ) -> Result<DoctrineDoc, DoctrineError> {
+        self.0.get_version(current, version_date).await
+    }
 }
 
 /// Source de Service-Public partagée : le service possède sa source, le test en garde une poignée.

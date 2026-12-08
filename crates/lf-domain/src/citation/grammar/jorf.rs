@@ -341,11 +341,15 @@ impl Win {
         Some(DateHit::civil(q, year, month, day))
     }
 
-    /// `DATE_NUM` : `29/05/2026`, `29.5.2026`.
+    /// `DATE_NUM` : `29/05/2026`, `29.5.2026`, `29-05-2026` (le tiret doit être cohérent aux deux
+    /// séparateurs, comme en jurisprudence, ADR-0042).
     fn date_num(&self, p: usize) -> Option<DateHit> {
         let (q, day) = self.digits(p, 1, 2)?;
-        let (q, month) = self.digits(self.date_sep(q)?, 1, 2)?;
-        let (q, year) = self.year4(self.date_sep(q)?)?;
+        let dashed = self.at(q) == Some('-');
+        let after_first = if dashed { q + 1 } else { self.date_sep(q)? };
+        let (q, month) = self.digits(after_first, 1, 2)?;
+        let after_second = if dashed { self.cs(q, "-")? } else { self.date_sep(q)? };
+        let (q, year) = self.year4(after_second)?;
         Some(DateHit::civil(q, year, ranged(month, 12)?, ranged(day, 31)?))
     }
 
@@ -1182,12 +1186,21 @@ mod tests {
         }
     }
 
-    /// Garantie 14 n° 8 (U12) : le lecteur des lois ne lit pas les dates à tirets ; seule la
-    /// jurisprudence (`cassation::lex`) les lit. Limite écrite, 1.2.0.
+    /// ADR-0042 : le lecteur des lois lit les dates à tirets `jj-mm-aaaa` (comme la jurisprudence)
+    /// mais refuse les séparateurs mélangés (`12/05-2020`, `12-05/2020`).
     #[test]
-    fn a_dashed_date_is_not_a_date_in_jorf_u12() {
-        for text in ["6-07-1989", "01-01-2020", "10-01-2019", "25-11-2015"] {
-            assert_eq!(win0(text).date(0), None, "{text}");
+    fn a_dashed_date_is_read_in_jorf_with_consistent_separators() {
+        for (text, y, m, d) in [
+            ("6-07-1989", 1989, 7, 6),
+            ("01-01-2020", 2020, 1, 1),
+            ("10-01-2019", 2019, 1, 10),
+            ("25-11-2015", 2015, 11, 25),
+        ] {
+            let hit = win0(text).date(0).expect(text);
+            assert_eq!((hit.end == text.len(), hit.date, hit.flag()), (true, date(y, m, d), None));
+        }
+        for mixed in ["12/05-2020", "12-05/2020", "12-05.2020"] {
+            assert_eq!(win0(mixed).date(0), None, "{mixed}");
         }
     }
 
@@ -1224,7 +1237,8 @@ mod tests {
             "7octobre 2016",
             "32/01/2020",
             "01/13/2020",
-            "01-01-2020",
+            "01-01/2020",
+            "01/01-2020",
             "01/01x2020",
             "2020-13-01",
             "2020-12-32",

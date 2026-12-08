@@ -43,9 +43,14 @@ impl<C: LegalCorpus, A: AuditLog, K: Clock, D: TaxDoctrine, G: PublicGuidance, J
         self.audited
             .run(meta, cancel, async {
                 let input = input.map_err(AppError::from)?;
-                ResolveUseCase::new(&self.corpus, &self.clock, self.settings.proof())
-                    .execute(input)
-                    .await
+                ResolveUseCase::new(
+                    &self.corpus,
+                    &self.doctrine,
+                    &self.clock,
+                    self.settings.proof(),
+                )
+                .execute(input)
+                .await
             })
             .await
     }

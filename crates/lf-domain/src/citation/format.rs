@@ -35,9 +35,10 @@
 
 use crate::citation::dict::courts::{CassChamber, CeFormation};
 use crate::citation::types::{
-    Ambiguity, ArticleRef, CaseNumber, CcNumber, CitationRef, CnilCite, CnilNumber, CodeRef,
-    ConventionCite, ConventionKind, Court, DecisionCite, JorfCite, LegifranceIdRef, Resolvability,
-    Severity, Spanned, TextCite, TextNature, UnresolvableWhy, UnsupportedCite, UnsupportedFamily,
+    Ambiguity, ArticleRef, BofipCite, CaseNumber, CcNumber, CitationRef, CnilCite, CnilNumber,
+    CodeRef, ConventionCite, ConventionKind, Court, DecisionCite, JorfCite, LegifranceIdRef,
+    Resolvability, Severity, Spanned, TextCite, TextNature, UnresolvableWhy, UnsupportedCite,
+    UnsupportedFamily,
 };
 use crate::contract::{article_citation, cnil_citation, constit_citation};
 use crate::date::CivilDate;
@@ -66,6 +67,7 @@ pub fn canonical(c: &CitationRef) -> Option<String> {
         CitationRef::Nor(nor) => Some(format!("NOR {nor}")),
         CitationRef::Eli(eli) => Some(eli.to_string()),
         CitationRef::LegifranceId(id) => Some(legifrance_id_form(id)),
+        CitationRef::Bofip(bofip) => Some(bofip_form(bofip)),
         CitationRef::Unsupported(_) => None,
     }
 }
@@ -436,6 +438,20 @@ fn legifrance_id_form(id: &LegifranceIdRef) -> String {
     }
 }
 
+/// Référence BOFiP citée, avec sa date de version `-AAAAMMJJ` et son paragraphe `§ N` éventuels.
+fn bofip_form(bofip: &BofipCite) -> String {
+    let base = match bofip.version_date {
+        Some(date) => {
+            format!("{}-{:04}{:02}{:02}", bofip.id, date.year(), date.month(), date.day())
+        }
+        None => bofip.id.to_string(),
+    };
+    match bofip.paragraph {
+        Some(paragraph) => format!("{base} § {paragraph}"),
+        None => base,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use pretty_assertions::assert_eq;
@@ -444,8 +460,9 @@ mod tests {
     use crate::citation::dict::codes::CodeKey;
     use crate::citation::dict::courts::{CA_SEATS, CaSeat, CaaSeat, TaSeat};
     use crate::citation::types::{
-        Anaphora, BulletinRef, CodeVia, Confidence, EcliFamily, Flag, IdPrefix, Publication, Sigle,
-        Span, SpecialNum, Subdivision, TextAnaphora, TextNumber, VersionQualifier,
+        Anaphora, BofipCite, BulletinRef, CodeVia, Confidence, EcliFamily, Flag, IdPrefix,
+        Publication, Sigle, Span, SpecialNum, Subdivision, TextAnaphora, TextNumber,
+        VersionQualifier,
     };
     use crate::contract::{Eli, Idcc, Nor};
     use crate::ecli::Ecli;
@@ -1431,5 +1448,25 @@ mod tests {
                 "{ambiguity:?}"
             );
         }
+    }
+
+    #[test]
+    fn bofip_canonical_formats_with_or_without_date_and_is_resolvable() {
+        use crate::doctrine::BoiId;
+        let plain = CitationRef::Bofip(BofipCite {
+            id: BoiId::parse("BOI-IR-RICI-250").unwrap(),
+            version_date: None,
+            paragraph: None,
+        });
+        assert_eq!(canonical(&plain).as_deref(), Some("BOI-IR-RICI-250"));
+        assert_eq!(plain.resolvability(), Resolvability::Resolvable);
+
+        let dated = CitationRef::Bofip(BofipCite {
+            id: BoiId::parse("BOI-SJ-RES-10-10-10").unwrap(),
+            version_date: Some(date(2013, 7, 18)),
+            paragraph: Some(120),
+        });
+        assert_eq!(canonical(&dated).as_deref(), Some("BOI-SJ-RES-10-10-10-20130718 § 120"));
+        assert_eq!(dated.resolvability(), Resolvability::Resolvable);
     }
 }

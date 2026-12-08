@@ -68,6 +68,8 @@ pub(crate) enum AnchorClass {
     ArticlePrefix,
     /// Mot-clé CNIL lu seulement pour un numéro à série : `décision`, `mise en demeure`.
     CnilKeyword,
+    /// Référence BOFiP : `BOI-<SERIE>-…` (ADR-0042).
+    Bofip,
 }
 
 /// Une ancre : sa classe et sa plage, en octets de `Normalized::text`.
@@ -261,6 +263,7 @@ static TOKENS: LazyLock<Vec<Token>> = LazyLock::new(|| {
         // `_` borne l'identifiant autant qu'une frontière de mot : `_JJ-MM-AAAA` est le suffixe de
         // version (P198), et `\b` ne sépare pas un chiffre d'un `_`.
         token(AnchorClass::LegifranceId, &format!(r"\b(?:{ids})[0-9]{{12}}(?:\b|_)")),
+        token(AnchorClass::Bofip, r"\bBOI-[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+\b"),
         token(AnchorClass::Pourvoi, r"\b[0-9]{2}-[0-9]{2}\.?[0-9]{3}\b"),
         token(AnchorClass::CaaNumber, &format!(r"\b[0-9]{{2}}(?:{caa})[0-9]{{5}}\b")),
         token(AnchorClass::Rg, r"\b[0-9]{2}/[0-9]{4,5}\b"),
@@ -433,15 +436,14 @@ mod tests {
         assert_eq!(found("bonjour tout le monde"), []);
     }
 
-    /// Une ligne par classe d'ancre du tableau du §4.16 : une entrée, la classe attendue et
-    /// l'extrait exact du texte normalisé qu'elle couvre.
-    #[test]
-    fn anchor_classes_of_annex_b_4_16() {
+    /// Une ligne par classe d'ancre du tableau du §4.16 (+ BOFiP ADR-0042) : une entrée, la classe
+    /// attendue et l'extrait exact du texte normalisé qu'elle couvre.
+    const ANCHOR_CASES: &[(&str, AnchorClass, &str)] = {
         use AnchorClass::{
-            ArticleKeyword, ArticlePrefix, CaaNumber, CcNumber, CnilKeyword, Code, Court, Ecli,
-            Family, LegifranceId, Nor, Pourvoi, Rg, Sigle, Sink, TextNature,
+            ArticleKeyword, ArticlePrefix, Bofip, CaaNumber, CcNumber, CnilKeyword, Code, Court,
+            Ecli, Family, LegifranceId, Nor, Pourvoi, Rg, Sigle, Sink, TextNature,
         };
-        let cases: &[(&str, AnchorClass, &str)] = &[
+        &[
             // Mots-clés d'articles et de subdivisions.
             ("vu les articles L. 104-1", ArticleKeyword, "articles"),
             ("vu l'article 9", ArticleKeyword, "article"),
@@ -538,14 +540,20 @@ mod tests {
             ("note sous D. 2016, p. 1234", ArticlePrefix, "D. 2"),
             // Mots-clés CNIL (U07), lus seulement pour un numéro à série.
             ("Décision n° MED-2024-150 du 15 novembre 2024", CnilKeyword, "Décision"),
-        ];
-        for &(input, class, slice) in cases {
+            // Doctrine fiscale BOFiP (ADR-0042).
+            ("voir BOI-ENR-DMTG-10-50-20 du 24 mai 2023", Bofip, "BOI-ENR-DMTG-10-50-20"),
+        ]
+    };
+
+    #[test]
+    fn anchor_classes_of_annex_b_4_16() {
+        for &(input, class, slice) in ANCHOR_CASES {
             let seen = found(input);
             assert!(has(input, class, slice), "{input:?} : {class:?} {slice:?} dans {seen:?}");
         }
-        // Les seize classes du tableau sont couvertes.
-        let covered: BTreeSet<u8> = cases.iter().map(|&(_, class, _)| class as u8).collect();
-        assert_eq!(covered.len(), 16);
+        // Les dix-sept classes (seize d'annexe B + BOFiP ADR-0042) sont couvertes.
+        let covered: BTreeSet<u8> = ANCHOR_CASES.iter().map(|&(_, class, _)| class as u8).collect();
+        assert_eq!(covered.len(), 17);
     }
 
     /// U07 : `décision` et `mise en demeure` ancrent la classe `CnilKeyword` (casse et accents

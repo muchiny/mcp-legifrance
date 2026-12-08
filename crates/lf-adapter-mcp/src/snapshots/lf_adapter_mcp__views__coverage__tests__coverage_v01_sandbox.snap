@@ -129,10 +129,10 @@ expression: "sandbox_view(Surface::V01)"
       "missing": "Running on the PISTE sandbox: data may differ from production and availability is not guaranteed."
     },
     {
-      "fallback": "Check valid_from; for earlier facts, look up the past versions on the BOFiP website (source_url).",
+      "fallback": "Use fr_get_bofip with version_date for past versions (from 2012-09-12), or check source_url.",
       "fond": "BOFIP",
       "id": "FR-106",
-      "missing": "BOFiP holds only the publications in force today: no past version of the tax doctrine is served."
+      "missing": "BOFiP search covers current pages only; publications withdrawn from bofip-vigueur are not served."
     }
   ],
   "general_tools": [

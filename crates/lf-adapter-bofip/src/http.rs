@@ -13,11 +13,17 @@ use std::{fmt, time::Duration};
 use lf_application::ports::{DoctrineError, PortalCode};
 use reqwest::{
     Client, Response, Url,
-    header::{ACCEPT, HeaderMap, HeaderValue, RETRY_AFTER},
+    header::{ACCEPT, RETRY_AFTER},
     redirect,
 };
 
 use crate::dto::Refusal;
+
+/// En-tête `Accept` des requêtes JSON vers `data.economie.gouv.fr`.
+pub(crate) const ACCEPT_JSON: &str = "application/json";
+
+/// En-tête `Accept` des lectures HTML vers `bofip.impots.gouv.fr` (ADR-0042).
+pub(crate) const ACCEPT_HTML: &str = "text/html";
 
 /// Taille maximale du corps d'une recherche, après décompression : 1 Mio. La plus grosse page
 /// mesurée (100 résultats) fait moins de 60 Kio.
@@ -69,14 +75,11 @@ pub(crate) fn build_client(
     request_timeout: Duration,
     plain_http: bool,
 ) -> Result<Client, DoctrineError> {
-    let mut defaults = HeaderMap::new();
-    defaults.insert(ACCEPT, HeaderValue::from_static("application/json"));
     Client::builder()
         .connect_timeout(CONNECT_TIMEOUT)
         // Simple filet : le délai effectif est celui que `send_once` reçoit.
         .timeout(request_timeout)
         .user_agent(user_agent)
-        .default_headers(defaults)
         .gzip(true)
         .redirect(redirect::Policy::none())
         .referer(false)
@@ -89,8 +92,9 @@ pub(crate) fn build_client(
         })
 }
 
-/// Un seul `GET` de `url`, sans réessai ni jugement du statut. `timeout` remplace le délai du
-/// client ; `limit` borne le corps d'une réponse 200.
+/// Un seul `GET` de `url`, sans réessai ni jugement du statut. `accept` fixe l'en-tête `Accept`
+/// (`application/json` sur le portail, `text/html` sur `bofip.impots.gouv.fr`) ; `timeout`
+/// remplace le délai du client ; `limit` borne le corps d'une réponse 200.
 ///
 /// # Errors
 ///
@@ -100,10 +104,12 @@ pub(crate) fn build_client(
 pub(crate) async fn send_once(
     client: &Client,
     url: Url,
+    accept: &'static str,
     timeout: Duration,
     limit: u64,
 ) -> Result<Reply, DoctrineError> {
-    let response = client.get(url).timeout(timeout).send().await.map_err(classify)?;
+    let response =
+        client.get(url).header(ACCEPT, accept).timeout(timeout).send().await.map_err(classify)?;
     let status = response.status().as_u16();
     let retry_after = response
         .headers()
@@ -240,8 +246,14 @@ mod tests {
             .expect(1)
             .mount(&server)
             .await;
-        let reply =
-            send_once(&test_client(), url(&server.uri(), "/records?limit=1"), LONG, 100).await;
+        let reply = send_once(
+            &test_client(),
+            url(&server.uri(), "/records?limit=1"),
+            ACCEPT_JSON,
+            LONG,
+            100,
+        )
+        .await;
         assert_eq!(
             reply,
             Ok(Reply { status: 200, retry_after: None, body: fixture("search-empty.json") })
@@ -255,6 +267,33 @@ mod tests {
         names.sort_unstable();
         assert_eq!(names, ["accept", "accept-encoding", "host", "user-agent"]);
         assert_eq!(requests[0].headers.get("accept-encoding").unwrap(), "gzip");
+    }
+
+    #[tokio::test]
+    async fn a_get_for_html_asks_for_text_html_with_the_same_four_headers() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/bofip/1-PGP.html"))
+            .and(header("user-agent", AGENT))
+            .and(header("accept", "text/html"))
+            .respond_with(ResponseTemplate::new(200).set_body_bytes(b"<html></html>".to_vec()))
+            .expect(1)
+            .mount(&server)
+            .await;
+        let reply = send_once(
+            &test_client(),
+            url(&server.uri(), "/bofip/1-PGP.html"),
+            ACCEPT_HTML,
+            LONG,
+            100,
+        )
+        .await;
+        assert_eq!(reply.map(|r| r.status), Ok(200));
+        let requests = server.received_requests().await.unwrap();
+        let mut names: Vec<&str> =
+            requests[0].headers.keys().map(reqwest::header::HeaderName::as_str).collect();
+        names.sort_unstable();
+        assert_eq!(names, ["accept", "accept-encoding", "host", "user-agent"]);
     }
 
     #[test]
@@ -285,11 +324,13 @@ mod tests {
     async fn production_client_refuses_plain_http() {
         let server = server(ResponseTemplate::new(200)).await;
         let production = build_client(AGENT, LONG, false).unwrap();
-        let refused = send_once(&production, url(&server.uri(), "/records"), LONG, 100).await;
+        let refused =
+            send_once(&production, url(&server.uri(), "/records"), ACCEPT_JSON, LONG, 100).await;
         assert_eq!(refused, Err(network("request")));
         assert_eq!(server.received_requests().await.unwrap().len(), 0);
         // Le même appel passe avec le client de test : c'est bien le schéma qui est refusé.
-        let allowed = send_once(&test_client(), url(&server.uri(), "/records"), LONG, 100).await;
+        let allowed =
+            send_once(&test_client(), url(&server.uri(), "/records"), ACCEPT_JSON, LONG, 100).await;
         assert_eq!(allowed.map(|reply| reply.status), Ok(200));
     }
 
@@ -301,7 +342,9 @@ mod tests {
             let template =
                 ResponseTemplate::new(status).insert_header("location", location.as_str());
             let origin = server(template).await;
-            let reply = send_once(&test_client(), url(&origin.uri(), "/records"), LONG, 100).await;
+            let reply =
+                send_once(&test_client(), url(&origin.uri(), "/records"), ACCEPT_JSON, LONG, 100)
+                    .await;
             assert_eq!(reply, Ok(Reply { status, retry_after: None, body: Vec::new() }));
         }
         assert_eq!(target.received_requests().await.unwrap().len(), 0);
@@ -313,7 +356,8 @@ mod tests {
     async fn a_body_at_the_limit_passes_and_one_byte_more_is_too_large() {
         let server = server(ResponseTemplate::new(200).set_body_bytes(vec![b'a'; 1000])).await;
         let client = test_client();
-        let call = |limit| send_once(&client, url(&server.uri(), "/records"), LONG, limit);
+        let call =
+            |limit| send_once(&client, url(&server.uri(), "/records"), ACCEPT_JSON, LONG, limit);
         assert_eq!(call(1000).await.map(|reply| reply.body.len()), Ok(1000));
         assert_eq!(
             call(999).await,
@@ -331,8 +375,14 @@ mod tests {
             .insert_header("content-encoding", "gzip")
             .set_body_bytes(bomb);
         let server = server(template).await;
-        let reply =
-            send_once(&test_client(), url(&server.uri(), "/records"), LONG, SEARCH_MAX_BYTES).await;
+        let reply = send_once(
+            &test_client(),
+            url(&server.uri(), "/records"),
+            ACCEPT_JSON,
+            LONG,
+            SEARCH_MAX_BYTES,
+        )
+        .await;
         assert_eq!(
             reply,
             Err(DoctrineError::TooLarge { detail: "response body over 1048576 bytes".to_owned() })
@@ -346,8 +396,14 @@ mod tests {
             .insert_header("content-encoding", "gzip")
             .set_body_bytes(gzip(&plain));
         let server = server(template).await;
-        let reply =
-            send_once(&test_client(), url(&server.uri(), "/records"), LONG, SEARCH_MAX_BYTES).await;
+        let reply = send_once(
+            &test_client(),
+            url(&server.uri(), "/records"),
+            ACCEPT_JSON,
+            LONG,
+            SEARCH_MAX_BYTES,
+        )
+        .await;
         assert_eq!(reply.map(|reply| reply.body), Ok(plain));
     }
 
@@ -366,7 +422,8 @@ mod tests {
             .set_body_bytes(fixture("error-400-syntax.json"));
         let server = server(template).await;
         // La borne des réponses 200 ne s'applique pas au corps d'un refus.
-        let reply = send_once(&test_client(), url(&server.uri(), "/records"), LONG, 1).await;
+        let reply =
+            send_once(&test_client(), url(&server.uri(), "/records"), ACCEPT_JSON, LONG, 1).await;
         assert_eq!(
             reply,
             Ok(Reply {
@@ -381,7 +438,9 @@ mod tests {
     async fn a_refusal_body_over_64_kib_is_not_kept() {
         for (size, kept) in [(65_536, 65_536), (65_537, 0)] {
             let server = server(ResponseTemplate::new(500).set_body_bytes(vec![b'x'; size])).await;
-            let reply = send_once(&test_client(), url(&server.uri(), "/records"), LONG, 1).await;
+            let reply =
+                send_once(&test_client(), url(&server.uri(), "/records"), ACCEPT_JSON, LONG, 1)
+                    .await;
             assert_eq!(reply.map(|reply| (reply.status, reply.body.len())), Ok((500, kept)));
         }
     }
@@ -391,7 +450,8 @@ mod tests {
         let template =
             ResponseTemplate::new(429).insert_header("retry-after", "demain à midi".as_bytes());
         let server = server(template).await;
-        let reply = send_once(&test_client(), url(&server.uri(), "/records"), LONG, 1).await;
+        let reply =
+            send_once(&test_client(), url(&server.uri(), "/records"), ACCEPT_JSON, LONG, 1).await;
         assert_eq!(reply, Ok(Reply { status: 429, retry_after: None, body: Vec::new() }));
     }
 
@@ -465,14 +525,17 @@ mod tests {
     #[tokio::test]
     async fn a_closed_port_is_a_connect_failure() {
         let closed = ClosedPort::new();
-        let reply = send_once(&test_client(), url(&closed.uri(), "/records"), LONG, 100).await;
+        let reply =
+            send_once(&test_client(), url(&closed.uri(), "/records"), ACCEPT_JSON, LONG, 100).await;
         assert_eq!(reply, Err(network("connect")));
     }
 
     #[tokio::test]
     async fn a_slow_answer_is_a_timeout() {
         let server = server(ResponseTemplate::new(200).set_delay(Duration::from_secs(30))).await;
-        let reply = send_once(&test_client(), url(&server.uri(), "/records"), SHORT, 100).await;
+        let reply =
+            send_once(&test_client(), url(&server.uri(), "/records"), ACCEPT_JSON, SHORT, 100)
+                .await;
         assert_eq!(reply, Err(DoctrineError::Timeout));
     }
 
@@ -480,7 +543,8 @@ mod tests {
     async fn a_body_cut_short_is_a_body_failure() {
         let cut = b"HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: 500\r\n\r\n{\"total_count\"";
         let base = raw_server(cut).await;
-        let reply = send_once(&test_client(), url(&base, "/records"), LONG, 1000).await;
+        let reply =
+            send_once(&test_client(), url(&base, "/records"), ACCEPT_JSON, LONG, 1000).await;
         assert_eq!(reply, Err(network("body")));
     }
 
@@ -490,7 +554,9 @@ mod tests {
             .insert_header("content-encoding", "gzip")
             .set_body_bytes(b"ceci n'est pas du gzip".to_vec());
         let server = server(template).await;
-        let reply = send_once(&test_client(), url(&server.uri(), "/records"), LONG, 1000).await;
+        let reply =
+            send_once(&test_client(), url(&server.uri(), "/records"), ACCEPT_JSON, LONG, 1000)
+                .await;
         assert_eq!(reply, Err(network("body")));
     }
 
@@ -499,7 +565,8 @@ mod tests {
     async fn a_refusal_whose_body_is_cut_short_keeps_its_status() {
         let cut = b"HTTP/1.1 503 Service Unavailable\r\ncontent-length: 500\r\n\r\n{\"error_code\"";
         let base = raw_server(cut).await;
-        let reply = send_once(&test_client(), url(&base, "/records"), LONG, 1000).await;
+        let reply =
+            send_once(&test_client(), url(&base, "/records"), ACCEPT_JSON, LONG, 1000).await;
         assert_eq!(reply, Ok(Reply { status: 503, retry_after: None, body: Vec::new() }));
     }
 
@@ -509,7 +576,8 @@ mod tests {
     async fn a_failed_tls_handshake_is_a_connect_failure() {
         let base = raw_server(b"HTTP/1.1 400 Bad Request\r\n\r\n").await;
         let secure = base.replacen("http://", "https://", 1);
-        let reply = send_once(&test_client(), url(&secure, "/records"), LONG, 100).await;
+        let reply =
+            send_once(&test_client(), url(&secure, "/records"), ACCEPT_JSON, LONG, 100).await;
         assert_eq!(reply, Err(network("connect")));
     }
 }

@@ -349,6 +349,19 @@ pub enum Note {
     /// article et n'a pas été repris ; les titres de `liens` sont des fragments de prose (V-117),
     /// les codes des liens d'une décision peuvent donc être inexacts.
     DecisionLinkCodes,
+    /// Citation BOFiP non contrôlée parce que la source BOFiP est coupée (`LF_BOFIP=off` ou mode
+    /// hors ligne) : note fixe, sans dégrader les citations Légifrance du même lot (ADR-0042).
+    BofipDisabled,
+    /// Publication ou version BOFiP absente de `bofip-vigueur` (inconnue, retirée ou antérieure à
+    /// la première publication) : `unresolvable` (pas d'absence sans preuve, V-287).
+    BofipNotFound {
+        /// Identifiant BOFiP canonique.
+        id: String,
+        /// Date demandée ou citée, s'il y en a une.
+        date: Option<CivilDate>,
+    },
+    /// Citation BOFiP avec paragraphe (`§ N`) : seule la publication a été vérifiée (ADR-0042).
+    BofipParagraphNotChecked,
 }
 
 /// Sens des sigles ambigus (annexe B §5.3), vocabulaire fermé.
@@ -732,6 +745,26 @@ impl Note {
             }
             Self::NoDecisionReferences => NO_DECISION_REFERENCES.to_owned(),
             Self::DecisionLinkCodes => DECISION_LINK_CODES.to_owned(),
+            Self::BofipDisabled => {
+                "BOFiP source is turned off (LF_BOFIP=off or offline mode); BOI reference not \
+                 checked."
+                    .to_owned()
+            }
+            Self::BofipNotFound { id, date: None } => fit(id, |id| {
+                format!(
+                    "{id} was not found in current BOFiP (unknown or withdrawn); check \
+                     bofip.impots.gouv.fr."
+                )
+            }),
+            Self::BofipNotFound { id, date: Some(date) } => fit(id, |id| {
+                format!(
+                    "No BOFiP version of {id} found on {date} (before first publication or \
+                     withdrawn)."
+                )
+            }),
+            Self::BofipParagraphNotChecked => {
+                "The BOFiP paragraph was not checked, only the publication.".to_owned()
+            }
         };
         messages::clip(&text, NOTE_MAX_CHARS)
     }
@@ -938,6 +971,25 @@ mod tests {
                     (Field::Chamber, "SOC".to_owned(), "CIV1".to_owned()),
                 ]),
                 "Cited date 2015-10-07 differs from the official record (2016-10-07); chamber SOC differs (CIV1).",
+            ),
+            (
+                Note::BofipDisabled,
+                "BOFiP source is turned off (LF_BOFIP=off or offline mode); BOI reference not checked.",
+            ),
+            (
+                Note::BofipNotFound { id: "BOI-ZZ-INCONNU-99".to_owned(), date: None },
+                "BOI-ZZ-INCONNU-99 was not found in current BOFiP (unknown or withdrawn); check bofip.impots.gouv.fr.",
+            ),
+            (
+                Note::BofipNotFound {
+                    id: "BOI-ENR-DMTG-10-50-20".to_owned(),
+                    date: Some(civil(2010, 1, 1)),
+                },
+                "No BOFiP version of BOI-ENR-DMTG-10-50-20 found on 2010-01-01 (before first publication or withdrawn).",
+            ),
+            (
+                Note::BofipParagraphNotChecked,
+                "The BOFiP paragraph was not checked, only the publication.",
             ),
             (
                 Note::Mismatches(vec![

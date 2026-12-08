@@ -32,46 +32,54 @@ fn raws(input: &str) -> Vec<&str> {
     parse(input).iter().filter_map(|c| input.get(c.span.start..c.span.end)).collect()
 }
 
-/// V1 à V7, V9, V10, V12 et V13 : aucun article n'est lu, ni le voisin ni le numéro tronqué.
+/// ADR-0042 (révision d'AM-85) : avec un code reconnu du dictionnaire, une lettre minuscule isolée
+/// après le numéro (`art. 757 b du CGI`) est normalisée en majuscule (`757 B`) ; sans code reconnu
+/// (texte, Constitution, article seul ou doublon `bis ter`), elle reste refusée en entier.
 #[test]
-fn a_lone_lowercase_suffix_is_never_read_as_the_neighbour_article() {
-    for input in [
-        "article 787 b du CGI",
-        "art. 757 b du code général des impôts",
-        "CGI, art. 757 b",
-        "Voir CGI, art. 757 b.",
-        "l'article 757 b du CGI",
-        "art. 1240 b du code civil",
-        "article L. 1234-5 b du code du travail",
-        "article 150-0 b ter du CGI",
-        "article 199 undecies b du CGI",
-        "articles 757 et 787 b du CGI",
-        "art 757 b code general des impots",
-        "articles 757 à 760 b du CGI",
+fn a_lone_lowercase_suffix_is_read_with_a_known_code_and_refused_without() {
+    for (input, expected) in [
+        ("article 787 b du CGI", vec!["787 B"]),
+        ("art. 757 b du code général des impôts", vec!["757 B"]),
+        ("CGI, art. 757 b", vec!["757 B"]),
+        ("Voir CGI, art. 757 b.", vec!["757 B"]),
+        ("l'article 757 b du CGI", vec!["757 B"]),
+        ("art. 1240 b du code civil", vec!["1240 B"]),
+        ("article L. 1234-5 b du code du travail", vec!["L1234-5 B"]),
+        ("article 150-0 b ter du CGI", vec!["150-0 B ter"]),
+        ("article 199 undecies b du CGI", vec!["199 undecies B"]),
+        ("articles 757 et 787 b du CGI", vec!["757", "787 B"]),
+        ("art 757 b code general des impots", vec!["757 B"]),
+        ("articles 757 à 760 b du CGI", vec!["757"]),
+    ] {
+        assert_eq!(keys(input), expected, "{input}");
+    }
+    for refused in [
+        "art. 757 b",
+        "articles 757 et 787 b",
         "articles 5 et 5 bis ter du code civil",
         "loi n° 78-17 du 6 janvier 1978, art. 4 b",
         "article 4 b de la loi n° 78-17 du 6 janvier 1978",
         "article 61 b de la Constitution",
     ] {
-        assert_eq!(keys(input), Vec::<String>::new(), "{input}");
+        assert_eq!(keys(refused), Vec::<String>::new(), "{refused}");
     }
 }
 
-/// V8 : la liste refusée disparaît en entier, la citation voisine reste lue.
+/// V8 : une liste refusée (sans code reconnu) disparaît en entier, la citation voisine reste lue.
 #[test]
 fn a_refused_list_leaves_the_neighbour_citation_read() {
-    let input = "articles 757 b et 787 b du CGI, puis l'article 1240 du code civil.";
+    let input = "articles 757 b et 787 b, puis l'article 1240 du code civil.";
     assert_eq!(keys(input), ["1240"]);
     assert_eq!(raws(input), ["article 1240 du code civil"]);
 }
 
-/// Une citation refusée ne change le code d'aucune de ses voisines (composition).
+/// Une citation refusée (sans code reconnu) ne change le code d'aucune de ses voisines.
 #[test]
 fn a_refused_citation_does_not_change_the_code_of_its_neighbours_u03() {
     let input = "Le CGI (art. 777 ; art. 757 b ; art. 787 B) prévoit un barème.";
     assert_eq!(keys(input), ["777", "787 B"]);
     let alone = |piece: &str| parse(piece).len();
-    let both = parse("art. 777 du CGI ; art. 757 b du CGI ; art. 787 B du CGI").len();
+    let both = parse("art. 777 du CGI ; art. 757 b ; art. 787 B du CGI").len();
     assert_eq!(both, alone("art. 777 du CGI") + alone("art. 787 B du CGI"));
 }
 

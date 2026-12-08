@@ -135,7 +135,7 @@ mod tests {
             kind: CandidateKind::of(&document),
             record: ResolvedRecord {
                 source_url: format!("https://www.legifrance.gouv.fr/{page}/{}", document.as_str()),
-                id: document,
+                id: document.into(),
                 citation: citation.to_owned(),
                 ecli: None,
                 validity: None,

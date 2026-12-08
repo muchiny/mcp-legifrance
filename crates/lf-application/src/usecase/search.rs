@@ -2017,10 +2017,11 @@ mod tests {
                     (CitationKind::Nor, CitationKind::Nor, "nor"),
                     (CitationKind::Eli, CitationKind::Eli, "eli"),
                     (CitationKind::LegifranceId, CitationKind::LegifranceId, "legifrance_id"),
+                    (CitationKind::Bofip, CitationKind::Bofip, "bofip"),
                     (CitationKind::Unsupported, CitationKind::Unsupported, "unsupported"),
                 ]
             );
-            assert_eq!(CitationKind::ALL.len(), 12);
+            assert_eq!(CitationKind::ALL.len(), 13);
             // kind (candidats de fr_resolve)
             pin!(
                 "kind (resolve)",
@@ -2035,6 +2036,7 @@ mod tests {
                     (CandidateKind::Cnil, CandidateKind::Cnil, "cnil"),
                     (CandidateKind::Kali, CandidateKind::Kali, "kali"),
                     (CandidateKind::Acco, CandidateKind::Acco, "acco"),
+                    (CandidateKind::Bofip, CandidateKind::Bofip, "bofip"),
                 ]
             );
             // confidence (candidats de fr_resolve)
@@ -2274,6 +2276,17 @@ mod tests {
                         "NoDecisionReferences"
                     ),
                     (Note::DecisionLinkCodes, Note::DecisionLinkCodes, "DecisionLinkCodes"),
+                    (Note::BofipDisabled, Note::BofipDisabled, "BofipDisabled"),
+                    (
+                        Note::BofipNotFound { .. },
+                        Note::BofipNotFound { id: String::new(), date: None },
+                        "BofipNotFound"
+                    ),
+                    (
+                        Note::BofipParagraphNotChecked,
+                        Note::BofipParagraphNotChecked,
+                        "BofipParagraphNotChecked"
+                    ),
                 ]
             );
             pin!(

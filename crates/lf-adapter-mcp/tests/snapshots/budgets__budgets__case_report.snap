@@ -1,6 +1,5 @@
 ---
 source: crates/lf-adapter-mcp/tests/budgets.rs
-assertion_line: 1779
 expression: report
 ---
 [
@@ -269,7 +268,7 @@ expression: report
   {
     "case": "bofip_get_choice_of_10_publications_with_1000_char_titles",
     "kept": {
-      "chars": 12687,
+      "chars": 12690,
       "publications": 10
     },
     "outcome": "rendered",

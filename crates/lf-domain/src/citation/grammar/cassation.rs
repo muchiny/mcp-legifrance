@@ -1053,11 +1053,20 @@ fn pourvoi_list(c: &Cur<'_>, i: usize) -> Option<(usize, Vec<CaseNumber>)> {
     Some((end, numbers))
 }
 
-/// `cass_numbers` : `[pourvoi] [n°] liste`.
+/// `"de" WS ("pourvoi" | "pourvois") WS? [":"] WS?` après `NUM_SIGN` (ADR-0042 : « N° de
+/// pourvoi : 14-24.444 »).
+fn de_pourvoi_label(c: &Cur<'_>, p: usize) -> Option<usize> {
+    let q = c.ws(c.kwb(p, "de")?)?;
+    let q = c.kwb(q, "pourvois").or_else(|| c.kwb(q, "pourvoi"))?;
+    let q = c.ws0(q);
+    Some(if c.is(q, ':') { c.ws0(q + 1) } else { q })
+}
+
+/// `cass_numbers` : `[pourvoi] [n° [de pourvoi [:]]] liste`.
 fn cass_numbers(c: &Cur<'_>, i: usize) -> Option<(usize, Vec<CaseNumber>)> {
     let word = c.kwb(i, "pourvois").or_else(|| c.kwb(i, "pourvoi")).and_then(|e| c.ws(e));
     let p = word.unwrap_or(i);
-    let p = c.num_sign(p, true).map_or(p, |(e, _)| e);
+    let p = c.num_sign(p, true).map_or(p, |(e, _)| de_pourvoi_label(c, e).unwrap_or(e));
     pourvoi_list(c, p)
 }
 
@@ -1355,9 +1364,11 @@ fn bulletin_alone(c: &Cur<'_>, s: usize) -> Option<Hit> {
     )
 }
 
-/// `NUM_SIGN pourvoi` : juridiction inférée de la forme du numéro (N29).
+/// `NUM_SIGN ["de pourvoi" [":"]] pourvoi` : juridiction inférée de la forme du numéro (N29,
+/// ADR-0042).
 fn pourvoi_alone(c: &Cur<'_>, s: usize) -> Option<Hit> {
     let (p, _) = c.num_sign(s, false)?;
+    let p = de_pourvoi_label(c, p).unwrap_or(p);
     let (end, numbers) = pourvoi_list(c, p)?;
     let mut dec = lex::decision(Some(Court::CourDeCassation { chamber: None }));
     dec.court_via = Some(CourtVia::FormeDuNumero);
@@ -2618,12 +2629,23 @@ mod tests {
         }
     }
 
-    /// U12 garantie 14 n° 7 : « N° de pourvoi : » et « n°: » ne sont pas lus, comme en 1.1.0
-    /// (aucune citation) ; la forme sans deux-points garde sa lecture.
+    /// ADR-0042 : « N° de pourvoi : 14-24.444 » et « N° de pourvoi: 14-24.444 » sont lus ;
+    /// « n°: 14-24.444 » sans « de pourvoi » reste refusé.
     #[test]
-    fn a_pourvoi_label_with_a_colon_keeps_its_1_1_0_reading_u12() {
-        for input in ["N° de pourvoi : 14-24.444", "n°: 14-24.444", "N° de pourvoi: 14-24.444"] {
-            assert_eq!(crate::citation::parse(input), vec![], "{input}");
+    fn a_pourvoi_label_with_a_colon_is_recognized() {
+        for input in [
+            "N° de pourvoi : 14-24.444",
+            "N° de pourvoi: 14-24.444",
+            "N° de pourvoi 14-24.444",
+            "N° de pourvois : 14-24.444, 14-24.445",
+            "Cass. soc., 25 novembre 2015, N° de pourvoi : 14-24.444",
+        ] {
+            let got = parsed(input);
+            assert_eq!(got.len(), 1, "{input} : {got:?}");
+            assert_eq!(got[0].0, input, "{input}");
+        }
+        for rejected in ["n°: 14-24.444", "N° de, 14-24.444", "N° de role 14-24.444"] {
+            assert_eq!(crate::citation::parse(rejected), vec![], "{rejected}");
         }
         for (input, span) in
             [("pourvoi n° 14-24.444", "n° 14-24.444"), ("Pourvoi N° 14-24.444", "N° 14-24.444")]
