@@ -4,9 +4,10 @@ name: Conformance HTTP
 # C-60). L'exemple `conformance_server` (jamais distribué) sert `LegifranceServer` sur 127.0.0.1
 # avec un corpus factice et les éléments de test que la suite exige ; la suite
 # `@modelcontextprotocol/conformance` l'éprouve en 2026-07-28, puis en 2025-11-25. Les échecs
-# attendus sont dans `tests/conformance-baseline.yml`, chacun avec sa raison. Aucun filtre de
-# chemins : le job est destiné à être requis (V-42 levée après le premier passage au vert), et un
-# contrôle requis qu'un filtre ferait sauter bloquerait la fusion.
+# attendus sont dans `tests/conformance-baseline.yml`, chacun avec sa raison. Aucun `paths:` sur
+# `on.pull_request` : le contrôle est requis et un workflow non déclenché bloquerait la fusion ; le
+# job `changes` laisse sauter `conformance-http` sur les PR 100 % docs (hors fichiers lus par les
+# tests), en mode fail-closed.
 on:
   push:
     branches: [main]
@@ -35,8 +36,36 @@ env:
 
 # Actions épinglées par SHA complet, version en commentaire : voir ci.yml.
 jobs:
+  changes:
+    name: changements hors docs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.detect.outputs.code }}
+    steps:
+      - name: Extraire l'historique (PR uniquement)
+        if: github.event_name == 'pull_request'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Détecter les changements hors docs/
+        id: detect
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" != "pull_request" ]; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          .github/scripts/check-docs-only.sh "origin/${BASE_REF}" HEAD >> "$GITHUB_OUTPUT"
+
   conformance-http:
     name: conformance-http
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code == 'true') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
