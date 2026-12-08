@@ -32,7 +32,7 @@ MIN_AGE_DAYS ?= 14
 SURFACE_DIR ?= target/surface
 DONNEES := docs/plan/annexes/donnees
 
-.PHONY: fmt fmt-check lint test doc arch purity deny audit-fuzz min-age min-age-selftest release-selftest machete cov cov-cobertura clippy-json mem-check mutants mutants-diff workflow-lint surface instructions lock ci
+.PHONY: fmt fmt-check lint test doc arch purity deny audit-fuzz min-age min-age-selftest release-selftest docs-only-selftest machete cov cov-cobertura clippy-json mem-check mutants mutants-diff workflow-lint surface instructions lock ci
 
 fmt:
 	cargo fmt --all
@@ -92,6 +92,11 @@ min-age-selftest:
 release-selftest:
 	shellcheck .github/scripts/check-release-workflow.sh .github/scripts/install-release-tool.sh .github/scripts/tests/release/run.sh
 	.github/scripts/tests/release/run.sh
+
+# Auto-test du filtre documentaire de la CI (`check-docs-only.sh`), hors réseau.
+docs-only-selftest:
+	shellcheck .github/scripts/check-docs-only.sh .github/scripts/tests/docs-only/run.sh
+	.github/scripts/tests/docs-only/run.sh
 
 machete:
 	cargo machete
@@ -158,4 +163,4 @@ instructions:
 lock:
 	cargo xtask lock-descriptors --check
 
-ci: fmt-check lint test doc arch purity deny min-age-selftest release-selftest machete cov surface instructions lock
+ci: fmt-check lint test doc arch purity deny min-age-selftest release-selftest docs-only-selftest machete cov surface instructions lock
