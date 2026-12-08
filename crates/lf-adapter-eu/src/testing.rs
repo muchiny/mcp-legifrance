@@ -1,12 +1,12 @@
 //! Aides de test partagées entre `http.rs`, `pace.rs`, `cellar.rs`, `hudoc.rs` et `eu_law.rs`.
 
 use std::{
+    cell::RefCell,
     fs,
     io::{self, Write},
-    net::TcpListener,
     path::Path,
     sync::{
-        Arc, Mutex, Once,
+        Arc, Once,
         atomic::{AtomicI64, Ordering},
     },
 };
@@ -15,7 +15,10 @@ use chrono::{DateTime, Utc};
 use flate2::{Compression, write::GzEncoder};
 use lf_application::ports::Clock;
 use lf_domain::date::CivilDate;
-use tokio::{io::AsyncWriteExt, net::TcpListener as AsyncTcpListener};
+use tokio::{
+    io::{AsyncReadExt, AsyncWriteExt},
+    net::TcpListener as AsyncTcpListener,
+};
 
 /// Midi UTC le 2026-11-15 (jour 20 772).
 pub(crate) const MIDDAY: i64 = 1_794_744_000;
@@ -58,14 +61,16 @@ mod tests {
     }
 }
 
-static JOURNAL: Mutex<Vec<u8>> = Mutex::new(Vec::new());
+thread_local! {
+    static JOURNAL: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
+}
 
 #[derive(Clone, Copy)]
 struct JournalWriter;
 
 impl io::Write for JournalWriter {
     fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
-        JOURNAL.lock().unwrap().extend_from_slice(buf);
+        JOURNAL.with_borrow_mut(|journal| journal.extend_from_slice(buf));
         Ok(buf.len())
     }
 
@@ -82,7 +87,7 @@ impl<'a> tracing_subscriber::fmt::MakeWriter<'a> for JournalWriter {
     }
 }
 
-/// Installe une seule fois l'abonné `TRACE` et vide le tampon partagé.
+/// Installe une seule fois l'abonné `TRACE` et vide le tampon du fil courant.
 pub(crate) fn start_journal() {
     static INSTALL: Once = Once::new();
     INSTALL.call_once(|| {
@@ -93,12 +98,12 @@ pub(crate) fn start_journal() {
             .finish();
         tracing::subscriber::set_global_default(subscriber).unwrap();
     });
-    JOURNAL.lock().unwrap().clear();
+    JOURNAL.with_borrow_mut(Vec::clear);
 }
 
 /// Lit et vide les événements capturés depuis [`start_journal`].
 pub(crate) fn journal() -> String {
-    String::from_utf8(std::mem::take(&mut *JOURNAL.lock().unwrap())).unwrap()
+    String::from_utf8(JOURNAL.with_borrow_mut(std::mem::take)).unwrap()
 }
 
 /// Lit une fixture réelle enregistrée sous `tests/fixtures/`.
@@ -114,17 +119,29 @@ pub(crate) fn gzip(plain: &[u8]) -> Vec<u8> {
     encoder.finish().unwrap()
 }
 
-/// Port local réservé puis libéré (refuse toute connexion).
+/// Port local fermé réservé pendant la durée du test (sans course de port éphémère).
+///
+/// Sous Linux et Windows, un `TcpSocket` lié sans `listen` refuse les connexions et garde le
+/// port exclusif ; sous macOS, où un socket lié sans `listen` attend son délai, le port
+/// privilégié 9 (`< 1024`, hors plage éphémère) évite toute collision.
 pub(crate) struct ClosedPort {
+    #[cfg(not(target_os = "macos"))]
+    _socket: tokio::net::TcpSocket,
     uri: String,
 }
 
 impl ClosedPort {
+    #[cfg(not(target_os = "macos"))]
     pub(crate) fn new() -> Self {
-        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-        let addr = listener.local_addr().unwrap();
-        drop(listener);
-        Self { uri: format!("http://{addr}") }
+        let socket = tokio::net::TcpSocket::new_v4().unwrap();
+        socket.bind(std::net::SocketAddr::from(([127, 0, 0, 1], 0))).unwrap();
+        let uri = format!("http://{}", socket.local_addr().unwrap());
+        Self { _socket: socket, uri }
+    }
+
+    #[cfg(target_os = "macos")]
+    pub(crate) fn new() -> Self {
+        Self { uri: "http://127.0.0.1:9".to_owned() }
     }
 
     pub(crate) fn uri(&self) -> &str {
@@ -132,13 +149,15 @@ impl ClosedPort {
     }
 }
 
-/// Serveur TCP brut qui écrit `response` puis ferme la connexion.
+/// Serveur TCP brut qui lit la requête, écrit `response` puis ferme la connexion.
 pub(crate) async fn raw_server(response: &'static [u8]) -> String {
     let listener = AsyncTcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
     tokio::spawn(async move {
         let (mut socket, _) = listener.accept().await.unwrap();
-        let _ = socket.write_all(response).await;
+        let mut request = [0_u8; 2048];
+        let _ = socket.read(&mut request).await.unwrap();
+        socket.write_all(response).await.unwrap();
         let _ = socket.shutdown().await;
     });
     format!("http://{addr}")
