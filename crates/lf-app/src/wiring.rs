@@ -1,7 +1,7 @@
 //! Câblage : assemble les adapters en un `LegalService`, puis le sert sur stdio (02 §8.4).
 //!
 //! La composition de production est
-//! `LegalService<AnyCorpus, AppAudit, SystemClock, AnyDoctrine, AnyGuidance, AnyCaseLaw>`
+//! `LegalService<AnyCorpus, AppAudit, SystemClock, AnyDoctrine, AnyGuidance, AnyCaseLaw, AnyEuropeanLaw>`
 //! ([`AppService`]) :
 //!
 //! - [`AnyCorpus`] choisit la source des textes à l'exécution (02 §8.5), sans `Box<dyn>` : PISTE
@@ -29,7 +29,10 @@
 //! - [`AnyCaseLaw`] est la source des décisions de justice (jalon MJ) : l'API Judilibre, ou rien,
 //!   mêmes règles (`LF_JUDILIBRE`). Elle passe par **le même** `PisteCorpus` que Légifrance (jeton,
 //!   client, limiteur, sémaphore : G12), construit une fois par [`build`], même en mode hors
-//!   ligne, sans E/S. Sans identifiants, ce cœur ne fait aucune requête.
+//!   ligne, sans E/S. Sans identifiants, ce cœur ne fait aucune requête ;
+//! - [`AnyEuropeanLaw`] est la source de droit européen (jalon MEU) : CELLAR (EUR-Lex / CJUE) et
+//!   HUDOC (CEDH), ou rien, mêmes règles (`LF_EU_LAW`). `EuLawAdapter::new` ne fait aucune E/S et
+//!   ne dépend pas de PISTE : elle sert même sans identifiants.
 //!
 //! # Source locale DILA (M9)
 //!
@@ -64,6 +67,7 @@ use lf_adapter_bofip::BofipDoctrine;
 use lf_adapter_cache::{CachePolicy, CachedCorpus};
 #[cfg(feature = "dila")]
 use lf_adapter_dila::DilaCorpus;
+use lf_adapter_eu::EuLawAdapter;
 use lf_adapter_mcp::{LegifranceServer, serve_stdio};
 use lf_adapter_piste::{PisteCorpus, PisteJudilibre};
 use lf_adapter_service_public::ServicePublicGuidance;
@@ -72,8 +76,8 @@ use lf_application::{
     budget::ResponseBudget,
     ports::{
         ArticleAt, AuditError, AuditErrorKind, AuditLog, AuditRecord, CaseLawError, ConfigKind,
-        CorpusError, DoctrineError, GuidanceError, GuidanceFound, GuidanceRead, JudicialOpenData,
-        LegalCorpus, PisteEnvironment, PublicGuidance, TaxDoctrine,
+        CorpusError, DoctrineError, EuLawError, EuropeanLaw, GuidanceError, GuidanceFound,
+        GuidanceRead, JudicialOpenData, LegalCorpus, PisteEnvironment, PublicGuidance, TaxDoctrine,
     },
     service::{LegalService, ServiceSettings},
 };
@@ -84,6 +88,7 @@ use lf_domain::{
         Act, ArticleText, ArticleVersion, CodeListing, CompanyAgreement, Convention, Decision,
         Deliberation, RelatedLinks, SearchHit, SearchPage,
     },
+    eu::{EuDoc, EuDocId, EuLanguage, EuSearchPage, EuSearchQuery},
     guidance::{Audience, GuidanceQuery, SheetId},
     id::{AccoTextId, ArticleId, CnilTextId, DecisionId, KaliTextId, LegiTextId},
     judilibre::{CaseLawDoc, CaseLawPage, CaseLawQuery, JudilibreId},
@@ -94,7 +99,8 @@ use tokio_util::sync::CancellationToken;
 use crate::{
     clock::SystemClock,
     config::{
-        AppConfig, AuditSettings, BofipSource, CaseLawSource, CorpusSource, ServicePublicSource,
+        AppConfig, AuditSettings, BofipSource, CaseLawSource, CorpusSource, EuLawSourceConfig,
+        ServicePublicSource,
     },
 };
 
@@ -102,9 +108,16 @@ use crate::{
 pub(crate) type AppCorpus = AnyCorpus;
 
 /// La façade de production : corpus, journal d'audit, horloge, source de doctrine, source des
-/// fiches pratiques et source des décisions de justice de [`build`].
-pub(crate) type AppService =
-    LegalService<AppCorpus, AppAudit, SystemClock, AnyDoctrine, AnyGuidance, AnyCaseLaw>;
+/// fiches pratiques, source des décisions de justice et source du droit européen de [`build`].
+pub(crate) type AppService = LegalService<
+    AppCorpus,
+    AppAudit,
+    SystemClock,
+    AnyDoctrine,
+    AnyGuidance,
+    AnyCaseLaw,
+    AnyEuropeanLaw,
+>;
 
 /// Ce que le modèle lit quand l'index local DILA demandé ne peut pas être ouvert : ni chemin ni
 /// cause, que le journal de diagnostic porte.
@@ -391,6 +404,44 @@ pub(crate) fn case_law_with(config: &AppConfig, piste: &PisteCorpus) -> AnyCaseL
     }
 }
 
+/// Source du droit européen, choisie une fois au démarrage : CELLAR + HUDOC, ou rien (ADR-0043).
+#[expect(
+    clippy::large_enum_variant,
+    reason = "une seule valeur par processus, tenue par la façade : une boîte n'économiserait rien"
+)]
+pub(crate) enum AnyEuropeanLaw {
+    /// CELLAR (`publications.europa.eu`) et HUDOC (`hudoc.echr.coe.int`), sans compte PISTE.
+    Live(EuLawAdapter<SystemClock>),
+    /// Source coupée : chaque opération répond [`EuLawError::Disabled`], sans client ni réseau.
+    Off,
+}
+
+impl EuropeanLaw for AnyEuropeanLaw {
+    async fn search(&self, query: &EuSearchQuery) -> Result<EuSearchPage, EuLawError> {
+        match self {
+            Self::Live(adapter) => adapter.search(query).await,
+            Self::Off => Err(EuLawError::Disabled),
+        }
+    }
+
+    async fn get(&self, id: &EuDocId, language: EuLanguage) -> Result<EuDoc, EuLawError> {
+        match self {
+            Self::Live(adapter) => adapter.get(id, language).await,
+            Self::Off => Err(EuLawError::Disabled),
+        }
+    }
+}
+
+/// La source de droit européen que la configuration demande (aucune E/S au démarrage).
+pub(crate) fn eu_law_for(config: &AppConfig) -> AnyEuropeanLaw {
+    match &config.eu_law {
+        EuLawSourceConfig::On(settings) => {
+            AnyEuropeanLaw::Live(EuLawAdapter::new(settings.clone(), SystemClock))
+        }
+        EuLawSourceConfig::Off(_) => AnyEuropeanLaw::Off,
+    }
+}
+
 /// Journal d'audit du processus : le fichier JSONL, ou l'impossibilité d'en avoir un.
 ///
 /// Une configuration d'audit inutilisable (`LF_AUDIT_DIR` relatif, répertoire personnel ou de
@@ -475,6 +526,7 @@ pub(crate) fn build(config: &AppConfig) -> AppService {
     tracing::info!(source = config.bofip.label(), "tax doctrine source");
     tracing::info!(source = config.service_public.label(), "public guidance source");
     tracing::info!(source = config.judilibre.label(), "case law source");
+    tracing::info!(source = config.eu_law.label(), "european law source");
     let piste = PisteCorpus::new(config.piste.clone());
     let case_law = case_law_with(config, &piste);
     LegalService::new(
@@ -486,6 +538,7 @@ pub(crate) fn build(config: &AppConfig) -> AppService {
     .with_doctrine(doctrine_for(config))
     .with_guidance(guidance_for(config))
     .with_case_law(case_law)
+    .with_eu_law(eu_law_for(config))
 }
 
 /// Commande `serve` : sert le serveur MCP sur stdin et stdout jusqu'à l'EOF de stdin ou jusqu'à
@@ -518,19 +571,22 @@ mod tests {
         audited::AuditMode,
         error::ErrorCode,
         input::{
-            CanonicalInput, CoverageInput, GetBofipInput, GetJudilibreInput, GetServicePublicInput,
-            SearchBofipInput, SearchJudilibreInput, SearchServicePublicInput, ToolCall,
+            CanonicalInput, CoverageInput, GetBofipInput, GetEuInput, GetJudilibreInput,
+            GetServicePublicInput, SearchBofipInput, SearchEuInput, SearchJudilibreInput,
+            SearchServicePublicInput, ToolCall,
         },
         messages::{
-            DOCTRINE_DISABLED_MESSAGE, GUIDANCE_DISABLED_MESSAGE, JUDILIBRE_DISABLED_MESSAGE,
+            DOCTRINE_DISABLED_MESSAGE, EU_LAW_DISABLED_MESSAGE, GUIDANCE_DISABLED_MESSAGE,
+            JUDILIBRE_DISABLED_MESSAGE,
         },
         output::coverage::CoverageOutput,
         ports::AuditStatus,
-        service::{DoctrineSource, GuidanceSource, JudilibreSource},
+        service::{DoctrineSource, EuLawSource, GuidanceSource, JudilibreSource},
         tools::ToolName,
     };
     use lf_domain::{
         doctrine::{DoctrineTerms, KindFilter},
+        eu::{EuSourceFilter, EuTerms},
         fond::Fond,
         guidance::{AudienceFilter, GuidanceTerms},
         judilibre::{CaseLawFilters, CaseLawSort, CourtSet},
@@ -1019,6 +1075,68 @@ mod tests {
         assert_ne!(error.message(), JUDILIBRE_DISABLED_MESSAGE);
     }
 
+    const EU_LAW_OFF: [(&str, &str); 3] =
+        [("LF_EU_LAW", "off"), ("LF_EU_LAW", "false"), ("LF_DILA_DIR", "relative/index")];
+
+    #[tokio::test]
+    async fn eu_law_wiring_defaults_and_disabled_behavior() {
+        assert!(matches!(eu_law_for(&config_with(&[])), AnyEuropeanLaw::Live(_)));
+        let bare = load(&MapEnv::new(&[])).config;
+        assert!(matches!(eu_law_for(&bare), AnyEuropeanLaw::Live(_)));
+        assert_eq!(service_settings(&bare).configuration.eu_law, EuLawSource::Active);
+        let forced = config_with(&[("LF_DILA_DIR", "relative/index"), ("LF_EU_LAW", "on")]);
+        assert!(matches!(eu_law_for(&forced), AnyEuropeanLaw::Live(_)));
+
+        let q = EuSearchQuery {
+            terms: EuTerms::parse("données").unwrap(),
+            source: EuSourceFilter::All,
+            language: EuLanguage::Fr,
+            date_from: None,
+            date_to: None,
+            page: NonZeroU32::MIN,
+            page_size: NonZeroU32::new(10).unwrap(),
+        };
+        let doc_id = EuDocId::parse("32016R0679").unwrap();
+        let search_call = || ToolCall {
+            input: Ok(SearchEuInput {
+                query: Some("données".to_owned()),
+                ..SearchEuInput::default()
+            }),
+            canonical: CanonicalInput::new(r#"{"query":"données"}"#),
+        };
+        let get_call = || ToolCall {
+            input: Ok(GetEuInput { id: Some("32016R0679".to_owned()), ..GetEuInput::default() }),
+            canonical: CanonicalInput::new(r#"{"id":"32016R0679"}"#),
+        };
+
+        for pair in EU_LAW_OFF {
+            let dir = tempfile::tempdir().expect("a temporary directory");
+            let config = config_with(&[audit_dir(dir.path()), pair]);
+            assert_eq!(service_settings(&config).configuration.eu_law, EuLawSource::Off);
+            let adapter = eu_law_for(&config);
+            assert!(matches!(adapter, AnyEuropeanLaw::Off), "{pair:?}");
+            assert_eq!(adapter.search(&q).await, Err(EuLawError::Disabled), "{pair:?}");
+            assert_eq!(
+                adapter.get(&doc_id, EuLanguage::Fr).await,
+                Err(EuLawError::Disabled),
+                "{pair:?}"
+            );
+            let service = build(&config);
+            let e1 = Box::pin(service.search_eu(search_call(), pending())).await.unwrap_err();
+            assert_eq!(e1.code(), Some(ErrorCode::ConfigError), "{pair:?}");
+            assert_eq!(e1.message(), EU_LAW_DISABLED_MESSAGE, "{pair:?}");
+            let e2 = Box::pin(service.get_eu(get_call(), pending())).await.unwrap_err();
+            assert_eq!(e2.code(), Some(ErrorCode::ConfigError), "{pair:?}");
+            assert_eq!(e2.message(), EU_LAW_DISABLED_MESSAGE, "{pair:?}");
+            let coverage = service.coverage(coverage_call(), pending()).await.unwrap();
+            assert_eq!(gaps_of(&coverage, "EU_LAW"), ["FR-113"], "{pair:?}");
+        }
+        let dir = tempfile::tempdir().expect("a temporary directory");
+        let service = build(&config_with(&[audit_dir(dir.path())]));
+        let coverage = service.coverage(coverage_call(), pending()).await.unwrap();
+        assert_eq!(gaps_of(&coverage, "EU_LAW"), ["FR-112"]);
+    }
+
     #[test]
     fn piste_stays_the_source_unless_a_local_index_is_asked_for() {
         let corpus = corpus_for(&config_with(&[]));
@@ -1123,11 +1241,11 @@ mod tests {
         assert_eq!(output.environment, PisteEnvironment::Production);
         assert_eq!(output.configuration.problems, Vec::<String>::new());
         assert!(output.configuration.local_snapshot);
-        // La lacune de l'instantané, puis celles du BOFiP, de Service-Public et de Judilibre,
-        // coupés d'office en mode hors ligne.
+        // La lacune de l'instantané, puis celles du BOFiP, de Service-Public, de Judilibre et du
+        // droit européen, coupés d'office en mode hors ligne.
         let gaps: Vec<&str> =
             output.coverage.known_gaps().iter().map(|gap| gap.id.as_str()).collect();
-        assert_eq!(gaps[gaps.len() - 4..], ["FR-105", "FR-107", "FR-109", "FR-111"]);
+        assert_eq!(gaps[gaps.len() - 5..], ["FR-105", "FR-107", "FR-109", "FR-111", "FR-113"]);
         let families: Vec<&str> =
             output.coverage.families().iter().map(|family| family.name.as_str()).collect();
         assert_eq!(families, ["LODA", "CODE"]);

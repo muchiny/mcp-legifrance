@@ -136,13 +136,17 @@ const DEV_ONLY_FEATURES: [(&str, &str); 2] =
 /// `lf-app` s'écrit `mcp-legifrance`.
 /// `lf-adapter-bofip` (jalon MB) n'a que la porte de `reqwest` : ni `rustls`, ni `governor`, ni
 /// `backon` (ADR-0029, décision 9). `lf-adapter-service-public` (jalon MS) a celles de `reqwest`,
-/// de `quick-xml` et de `flate2` (ADR-0033, décision 2).
+/// de `quick-xml` et de `flate2` (ADR-0033, décision 2). `lf-adapter-eu` (jalon MEU) n'a que la
+/// porte de `reqwest` (ADR-0043, décision 1).
 const CONFINED: [(&str, &[&str]); 21] = [
     ("rmcp", &["lf-adapter-mcp"]),
     ("rmcp-macros", &["lf-adapter-mcp"]),
     ("schemars", &["lf-adapter-mcp"]),
     ("axum", &["lf-adapter-mcp"]),
-    ("reqwest", &["lf-adapter-piste", "lf-adapter-bofip", "lf-adapter-service-public"]),
+    (
+        "reqwest",
+        &["lf-adapter-piste", "lf-adapter-bofip", "lf-adapter-service-public", "lf-adapter-eu"],
+    ),
     ("rustls", &["lf-adapter-piste"]),
     ("backon", &["lf-adapter-piste"]),
     ("governor", &["lf-adapter-piste"]),
@@ -224,7 +228,7 @@ const LIBRARY: CrateRule = CrateRule {
     dev_adapters: true,
 };
 
-const RULES: [CrateRule; 11] = [
+const RULES: [CrateRule; 12] = [
     CrateRule {
         name: "lf-domain",
         external: Some(&DOMAIN_ALLOWED),
@@ -250,6 +254,7 @@ const RULES: [CrateRule; 11] = [
         internal: &["lf-application", "lf-domain"],
         ..LIBRARY
     },
+    CrateRule { name: "lf-adapter-eu", internal: &["lf-application", "lf-domain"], ..LIBRARY },
     CrateRule {
         name: "mcp-legifrance",
         internal: &[
@@ -262,6 +267,7 @@ const RULES: [CrateRule; 11] = [
             "lf-adapter-dila",
             "lf-adapter-bofip",
             "lf-adapter-service-public",
+            "lf-adapter-eu",
         ],
         bin: true,
         lib: false,
@@ -1244,7 +1250,10 @@ mod tests {
         // R2 (liste fermée) d'abord, puis R6 pour les crates aussi confinés.
         let confined = [
             ("rmcp", "lf-adapter-mcp"),
-            ("reqwest", "lf-adapter-piste, lf-adapter-bofip, lf-adapter-service-public"),
+            (
+                "reqwest",
+                "lf-adapter-piste, lf-adapter-bofip, lf-adapter-service-public, lf-adapter-eu",
+            ),
             ("moka", "lf-adapter-cache"),
             ("governor", "lf-adapter-piste"),
             ("backon", "lf-adapter-piste"),
@@ -1266,7 +1275,10 @@ mod tests {
         ("rmcp-macros", &["lf-adapter-mcp"]),
         ("schemars", &["lf-adapter-mcp"]),
         ("axum", &["lf-adapter-mcp"]),
-        ("reqwest", &["lf-adapter-piste", "lf-adapter-bofip", "lf-adapter-service-public"]),
+        (
+            "reqwest",
+            &["lf-adapter-piste", "lf-adapter-bofip", "lf-adapter-service-public", "lf-adapter-eu"],
+        ),
         ("rustls", &["lf-adapter-piste"]),
         ("backon", &["lf-adapter-piste"]),
         ("governor", &["lf-adapter-piste"]),
@@ -1286,7 +1298,7 @@ mod tests {
     ];
 
     /// Membres connus de `RULES`.
-    const MEMBERS: [&str; 11] = [
+    const MEMBERS: [&str; 12] = [
         "lf-domain",
         "lf-application",
         "lf-adapter-piste",
@@ -1296,6 +1308,7 @@ mod tests {
         "lf-adapter-dila",
         "lf-adapter-bofip",
         "lf-adapter-service-public",
+        "lf-adapter-eu",
         "mcp-legifrance",
         "xtask",
     ];
@@ -1678,7 +1691,7 @@ mod tests {
             [
                 "lf-application must not depend on lf-adapter-bofip",
                 "lf-adapter-piste must not depend on lf-adapter-bofip",
-                "lf-adapter-cache must not depend on reqwest (confined to lf-adapter-piste, lf-adapter-bofip, lf-adapter-service-public)",
+                "lf-adapter-cache must not depend on reqwest (confined to lf-adapter-piste, lf-adapter-bofip, lf-adapter-service-public, lf-adapter-eu)",
             ]
         );
     }
@@ -1726,6 +1739,36 @@ mod tests {
                 "lf-adapter-bofip must not depend on lf-adapter-service-public",
                 "lf-adapter-bofip must not depend on quick-xml (confined to lf-adapter-dila, lf-adapter-service-public)",
                 "lf-adapter-bofip must not depend on flate2 (confined to lf-adapter-dila, lf-adapter-service-public)",
+            ]
+        );
+    }
+
+    /// Jalon MEU : `lf-adapter-eu` n'a que la porte de `reqwest` (ADR-0043).
+    #[test]
+    fn eu_member_has_a_rule() {
+        let member = |deps: &[&str]| [pkg("lf-domain", &[]), pkg("lf-adapter-eu", deps)];
+        let own = ["lf-application", "lf-domain", "reqwest", "serde", "serde_json", "tokio"];
+        assert_eq!(violations(&member(&own)), Vec::<String>::new());
+        assert_eq!(
+            violations(&member(&["lf-adapter-bofip", "mcp-legifrance", "rustls", "quick-xml"])),
+            [
+                "lf-adapter-eu must not depend on lf-adapter-bofip",
+                "lf-adapter-eu must not depend on mcp-legifrance",
+                "lf-adapter-eu must not depend on rustls (confined to lf-adapter-piste)",
+                "lf-adapter-eu must not depend on quick-xml (confined to lf-adapter-dila, lf-adapter-service-public)",
+            ]
+        );
+        let graph = [
+            pkg("lf-domain", &[]),
+            pkg("lf-application", &["lf-adapter-eu"]),
+            pkg("lf-adapter-bofip", &["lf-adapter-eu"]),
+            app(&["lf-adapter-eu"]),
+        ];
+        assert_eq!(
+            violations(&graph),
+            [
+                "lf-application must not depend on lf-adapter-eu",
+                "lf-adapter-bofip must not depend on lf-adapter-eu",
             ]
         );
     }

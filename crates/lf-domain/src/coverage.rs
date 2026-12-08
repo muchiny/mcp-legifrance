@@ -5,7 +5,7 @@
 //!
 //! La forme livrée est gardée (D11 du plan « fin du projet », qui tranche M1-D20) ; la fonction
 //! pure [`coverage`] la remplit (03 §4.8) : le catalogue statique des lacunes FR-001 à FR-009 et
-//! les lacunes calculées FR-101 à FR-111 d'après l'environnement, la configuration
+//! les lacunes calculées FR-101 à FR-113 d'après l'environnement, la configuration
 //! ([`ConfigFacts`]) et les fonds servis. Le domaine ne nomme aucun outil MCP : une famille porte
 //! le nom du fond (`Fond::name`), et c'est l'adapter MCP qui rattache libellé et outils à ce
 //! fond. De même, une lacune nomme le fond concerné dans `family`, vide quand elle vaut pour le
@@ -22,12 +22,16 @@
 //! calcule pour toute surface ; la vue l'écarte hors de la v0.3 (05 §5.8).
 //!
 //! Judilibre (ADR-0035) suit le même chemin : son état ([`JudilibreSource`]) donne une lacune de
-//! famille [`JUDILIBRE_FAMILY`] (FR-110 ou FR-111), en dernier. FR-005 garde le texte du
-//! catalogue ; la vue de la v0.3 lui substitue [`judilibre_fr005`].
+//! famille [`JUDILIBRE_FAMILY`] (FR-110 ou FR-111). FR-005 garde le texte du catalogue ; la vue
+//! de la v0.3 lui substitue [`judilibre_fr005`].
+//!
+//! Le droit européen (EUR-Lex, CJUE, CEDH, ADR-0043) suit le même chemin : son état
+//! ([`EuLawSource`]) donne une lacune de famille [`EU_LAW_FAMILY`] (FR-112 ou FR-113), en dernier.
 //!
 //! De même, FR-009 garde le texte du catalogue (et sa reformulation du BOFiP) dans le domaine ;
 //! la vue de la v0.3 lui substitue [`fr009_excluding_jufi`] pour nommer l'exclusion des
-//! juridictions financières (`JUFI`), sans toucher aux surfaces v0.1 et v0.2 (jalon MF, 05 §5.8).
+//! juridictions financières (`JUFI`) sans lister UE/CJUE/CEDH comme exclus, sans toucher aux
+//! surfaces v0.1 et v0.2 (jalons MF et MEU, 05 §5.8).
 
 use std::fmt;
 
@@ -210,7 +214,24 @@ pub enum JudilibreSource {
 /// Famille (`family`) des lacunes de Judilibre, qui n'est pas un fond de Légifrance.
 pub const JUDILIBRE_FAMILY: &str = "JUDILIBRE";
 
-/// Ce que la configuration du processus apprend à la couverture (03 §4.8) : sept faits, sans
+/// État de la source de droit européen (EUR-Lex, CJUE, CEDH ; ADR-0043), tel que la couverture le
+/// lit : un fait à trois états, comme [`JudilibreSource`], et sans plus d'effet sur le statut.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum EuLawSource {
+    /// Le serveur ne sert aucun outil du droit européen : la couverture n'en dit rien.
+    #[default]
+    NotServed,
+    /// Source active : lacune FR-112 (titres/métadonnées CELLAR sensibles aux accents, repli EN
+    /// sur HUDOC, réutilisation HUDOC non commerciale).
+    Active,
+    /// Source coupée (`LF_EU_LAW=off`, valeur invalide ou mode hors ligne) : lacune FR-113.
+    Off,
+}
+
+/// Famille (`family`) des lacunes du droit européen, qui n'est pas un fond de Légifrance.
+pub const EU_LAW_FAMILY: &str = "EU_LAW";
+
+/// Ce que la configuration du processus apprend à la couverture (03 §4.8) : huit faits, sans
 /// secret ni phrase. La liste des problèmes détectés reste dans `lf-application`
 /// (`ConfigurationState`) et n'entre pas dans le domaine.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -236,6 +257,8 @@ pub struct ConfigFacts {
     pub guidance: GuidanceSource,
     /// État de la source Judilibre (FR-110 active, FR-111 coupée), sans effet sur le statut.
     pub judilibre: JudilibreSource,
+    /// État de la source droit européen (FR-112 active, FR-113 coupée), sans effet sur le statut.
+    pub eu_law: EuLawSource,
 }
 
 /// Source des données de chaque famille (`SOURCE`, `coverage.py:57`).
@@ -433,6 +456,22 @@ const JUDILIBRE_OFF_GAP: GapText = GapText {
     fallback: "The operator can set LF_JUDILIBRE=on; it needs PISTE credentials and an application subscribed to the Judilibre API (free).",
 };
 
+/// FR-112 : source droit européen active (ADR-0043, V-290, V-292).
+const EU_LAW_ACTIVE_GAP: GapText = GapText {
+    id: "FR-112",
+    fond: None,
+    missing: "EU law search (CELLAR SPARQL) matches titles and metadata with accent-sensitive words, not full text; some ECHR rulings on HUDOC exist in English only (served with explicit fallback_from=fr), and HUDOC free reuse is for private, informational or educational use only.",
+    fallback: "Pass a CELEX, EU/ECHR ECLI or HUDOC id directly to fr_get_eu; check fallback_from and source_url on each record.",
+};
+
+/// FR-113 : source droit européen coupée (`LF_EU_LAW=off`, valeur invalide, ou mode hors ligne).
+const EU_LAW_OFF_GAP: GapText = GapText {
+    id: "FR-113",
+    fond: None,
+    missing: "The EU law source (EUR-Lex, CJEU, ECHR) is turned off (LF_EU_LAW, or offline mode): fr_search_eu and fr_get_eu fail with config_error.",
+    fallback: "The operator can set LF_EU_LAW=on; search words are then sent to publications.europa.eu and hudoc.echr.coe.int (no PISTE account needed).",
+};
+
 /// FR-005 telle que la surface qui sert les outils de Judilibre la rend (05 §5.8) : les décisions
 /// des juges du fond ne sont plus dites hors d'atteinte. Les autres surfaces gardent le texte du
 /// catalogue, à l'octet.
@@ -450,16 +489,17 @@ pub fn judilibre_fr005() -> CoverageGap {
     JUDILIBRE_FR005.to_gap()
 }
 
-/// FR-009 telle que la surface v0.3 la rend (jalon MF, 05 §5.8) : elle reprend la reformulation du
-/// BOFiP (doctrine fiscale couverte) et cite explicitement les décisions des juridictions
+/// FR-009 telle que la surface v0.3 la rend (jalons MF et MEU, ADR-0043, 05 §5.8) : elle reprend
+/// la reformulation du BOFiP (doctrine fiscale couverte), retire le droit UE/CJUE/CEDH (désormais
+/// servi par `fr_search_eu`/`fr_get_eu`) et cite explicitement les décisions des juridictions
 /// financières (`JUFI` : Cour des comptes, chambres régionales et territoriales des comptes, Cour
 /// d'appel financière) parmi ce qui n'est pas couvert. Les surfaces v0.1 et v0.2 gardent le texte
 /// du catalogue, à l'octet (la borne v0.1 de 3 727 caractères n'a que 16 de marge).
 const FR009_EXCLUDING_JUFI: GapText = GapText {
     id: "FR-009",
     fond: None,
-    missing: "Not covered: EU law, CJEU and ECHR case law, financial court decisions (JUFI: Cour des comptes, regional and territorial chambers of accounts, Cour d'appel financière), doctrine other than the tax doctrine (BOFiP), circulars, parliamentary documents.",
-    fallback: "Use EUR-Lex, HUDOC or the relevant official source.",
+    missing: "Not covered: financial court decisions (JUFI: Cour des comptes, regional and territorial chambers of accounts, Cour d'appel financière), doctrine other than the tax doctrine (BOFiP), circulars, parliamentary documents.",
+    fallback: "Use the relevant official source (Cour des comptes, Assemblée nationale, Sénat, ministère).",
 };
 
 /// FR-009 reformulée pour la surface v0.3 : la vue la substitue à celle du catalogue (05 §5.8,
@@ -515,6 +555,11 @@ fn judilibre_gap(text: &GapText) -> CoverageGap {
     CoverageGap { family: JUDILIBRE_FAMILY.to_owned(), ..text.to_gap() }
 }
 
+/// Lacune du droit européen : celle de `text`, de famille [`EU_LAW_FAMILY`].
+fn eu_law_gap(text: &GapText) -> CoverageGap {
+    CoverageGap { family: EU_LAW_FAMILY.to_owned(), ..text.to_gap() }
+}
+
 /// Famille d'un fond servi : le nom du fond, sans outil (hors du domaine). Interrogée en direct,
 /// sauf depuis l'instantané local, qui n'a pas de date de capture rendue.
 fn family_of(fond: Fond, local_snapshot: bool) -> CoverageFamily {
@@ -548,9 +593,13 @@ fn family_of(fond: Fond, local_snapshot: bool) -> CoverageFamily {
 ///   reformulé ; sinon, tout est rendu comme avant le jalon MB.
 /// - **Service-Public** ([`ConfigFacts::guidance`]) : sa seule lacune, après celle du BOFiP ;
 ///   rien d'autre ne change.
-/// - **Judilibre** ([`ConfigFacts::judilibre`]) : sa seule lacune, en dernier ; rien d'autre ne
-///   change. FR-005 garde ici le texte du catalogue : la vue la reformule
+/// - **Judilibre** ([`ConfigFacts::judilibre`]) : sa seule lacune, après Service-Public ; rien
+///   d'autre ne change. FR-005 garde ici le texte du catalogue : la vue la reformule
 ///   ([`judilibre_fr005`]) à la surface qui sert les outils de Judilibre.
+/// - **Droit européen** ([`ConfigFacts::eu_law`], jalon MEU) : ajoute FR-112 (source active) ou
+///   FR-113 (source coupée) en dernier ; la vue de la v0.3 ajoute la famille `EU_LAW` et
+///   substitue [`fr009_excluding_jufi`] à FR-009 (qui retire l'UE/CJUE/CEDH des exclusions tout
+///   en gardant les juridictions financières `JUFI`).
 /// - **Juridictions financières** (jalon MF) : FR-009 garde ici le texte du catalogue (ou sa
 ///   reformulation du BOFiP) ; la vue de la v0.3 lui substitue [`fr009_excluding_jufi`].
 #[must_use]
@@ -588,6 +637,11 @@ pub fn coverage(env: PisteEnvironment, facts: &ConfigFacts, served: &[Fond]) -> 
         JudilibreSource::Active => Some(&JUDILIBRE_BETA_GAP),
         JudilibreSource::Off => Some(&JUDILIBRE_OFF_GAP),
     };
+    let of_eu_law = match facts.eu_law {
+        EuLawSource::NotServed => None,
+        EuLawSource::Active => Some(&EU_LAW_ACTIVE_GAP),
+        EuLawSource::Off => Some(&EU_LAW_OFF_GAP),
+    };
     let known_gaps = STATIC_GAPS
         .iter()
         .chain(computed.into_iter().filter_map(|(active, gap)| active.then_some(gap)))
@@ -596,6 +650,7 @@ pub fn coverage(env: PisteEnvironment, facts: &ConfigFacts, served: &[Fond]) -> 
         .chain(of_doctrine.map(doctrine_gap))
         .chain(of_guidance.map(guidance_gap))
         .chain(of_judilibre.map(judilibre_gap))
+        .chain(of_eu_law.map(eu_law_gap))
         .collect();
 
     let as_of_note = if facts.local_snapshot { SNAPSHOT_AS_OF_NOTE } else { AS_OF_NOTE };
@@ -682,6 +737,7 @@ mod tests {
         doctrine: DoctrineSource::NotServed,
         guidance: GuidanceSource::NotServed,
         judilibre: JudilibreSource::NotServed,
+        eu_law: EuLawSource::NotServed,
     };
 
     /// Les seize combinaisons de faits de configuration, sans outil du BOFiP servi.
@@ -700,6 +756,7 @@ mod tests {
                             doctrine: DoctrineSource::NotServed,
                             guidance: GuidanceSource::NotServed,
                             judilibre: JudilibreSource::NotServed,
+                            eu_law: EuLawSource::NotServed,
                         })
                     })
                 })
@@ -969,6 +1026,7 @@ mod tests {
             doctrine: DoctrineSource::NotServed,
             guidance: GuidanceSource::NotServed,
             judilibre: JudilibreSource::NotServed,
+            eu_law: EuLawSource::NotServed,
         };
         let c = coverage(PisteEnvironment::Sandbox, &everything, &Fond::ALL);
         assert_eq!(&ids(&c)[9..], ["FR-101", "FR-102", "FR-103", "FR-104", "FR-105"]);
@@ -1113,6 +1171,7 @@ mod tests {
             doctrine,
             guidance: GuidanceSource::NotServed,
             judilibre: JudilibreSource::NotServed,
+            eu_law: EuLawSource::NotServed,
         };
         let of = |doctrine| coverage(PisteEnvironment::Sandbox, &everything(doctrine), &Fond::ALL);
         let before = of(DoctrineSource::NotServed);
@@ -1393,11 +1452,11 @@ mod tests {
             (
                 "FR-009",
                 "",
-                "Not covered: EU law, CJEU and ECHR case law, financial court decisions (JUFI: \
-                 Cour des comptes, regional and territorial chambers of accounts, Cour d'appel \
-                 financière), doctrine other than the tax doctrine (BOFiP), circulars, \
-                 parliamentary documents.",
-                "Use EUR-Lex, HUDOC or the relevant official source."
+                "Not covered: financial court decisions (JUFI: Cour des comptes, regional and \
+                 territorial chambers of accounts, Cour d'appel financière), doctrine other than \
+                 the tax doctrine (BOFiP), circulars, parliamentary documents.",
+                "Use the relevant official source (Cour des comptes, Assemblée nationale, Sénat, \
+                 ministère)."
             )
         );
         // Dans le domaine, `coverage()` garde les textes du catalogue (avec et sans BOFiP) :
@@ -1410,5 +1469,84 @@ mod tests {
         );
         assert!(!gap_of(&without_bofip, "FR-009").missing.contains("JUFI"));
         assert!(!gap_of(&with_bofip, "FR-009").missing.contains("JUFI"));
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // Droit européen (jalon MEU, ADR-0043) : l'état de la source.
+    // ---------------------------------------------------------------------------------------
+
+    #[test]
+    fn eu_law_gap_follows_the_source_state_and_never_changes_status() {
+        assert_eq!(EuLawSource::default(), EuLawSource::NotServed);
+        assert_eq!(EU_LAW_FAMILY, "EU_LAW");
+        let set: HashSet<EuLawSource> =
+            [EuLawSource::NotServed, EuLawSource::Active, EuLawSource::Off].into_iter().collect();
+        assert_eq!(set.len(), 3);
+
+        let active = coverage(
+            PisteEnvironment::Production,
+            &ConfigFacts { eu_law: EuLawSource::Active, ..HEALTHY },
+            &Fond::ALL,
+        );
+        assert_eq!(
+            table(&active)[9],
+            (
+                "FR-112",
+                "EU_LAW",
+                "EU law search (CELLAR SPARQL) matches titles and metadata with accent-sensitive \
+                 words, not full text; some ECHR rulings on HUDOC exist in English only (served \
+                 with explicit fallback_from=fr), and HUDOC free reuse is for private, \
+                 informational or educational use only.",
+                "Pass a CELEX, EU/ECHR ECLI or HUDOC id directly to fr_get_eu; check \
+                 fallback_from and source_url on each record."
+            )
+        );
+        let off = coverage(
+            PisteEnvironment::Production,
+            &ConfigFacts { eu_law: EuLawSource::Off, ..HEALTHY },
+            &Fond::ALL,
+        );
+        assert_eq!(
+            table(&off)[9],
+            (
+                "FR-113",
+                "EU_LAW",
+                "The EU law source (EUR-Lex, CJEU, ECHR) is turned off (LF_EU_LAW, or offline \
+                 mode): fr_search_eu and fr_get_eu fail with config_error.",
+                "The operator can set LF_EU_LAW=on; search words are then sent to \
+                 publications.europa.eu and hudoc.echr.coe.int (no PISTE account needed)."
+            )
+        );
+
+        let all = coverage(
+            PisteEnvironment::Production,
+            &ConfigFacts {
+                doctrine: DoctrineSource::Active,
+                guidance: GuidanceSource::Active,
+                judilibre: JudilibreSource::Active,
+                eu_law: EuLawSource::Active,
+                ..HEALTHY
+            },
+            &Fond::ALL,
+        );
+        assert_eq!(&ids(&all)[9..], ["FR-106", "FR-108", "FR-110", "FR-112"]);
+
+        for env in [PisteEnvironment::Sandbox, PisteEnvironment::Production] {
+            for facts in all_facts() {
+                let before = coverage(env, &facts, &Fond::ALL);
+                for (eu_law, id) in [(EuLawSource::Active, "FR-112"), (EuLawSource::Off, "FR-113")]
+                {
+                    let with = coverage(env, &ConfigFacts { eu_law, ..facts }, &Fond::ALL);
+                    assert_eq!(with.status(), before.status());
+                    assert_eq!(with.families(), before.families());
+                    assert_eq!(with.as_of_note(), before.as_of_note());
+                    let mut wanted = table(&before);
+                    let last = table(&with).last().copied().unwrap();
+                    assert_eq!((last.0, last.1), (id, EU_LAW_FAMILY));
+                    wanted.push(last);
+                    assert_eq!(table(&with), wanted);
+                }
+            }
+        }
     }
 }

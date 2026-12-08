@@ -8,10 +8,12 @@
 //! `tracing`), d'où sa place hors de `messages`.
 //!
 //! [`doctrine_failure`] fait de même pour une [`DoctrineError`] du port de doctrine (BOFiP),
-//! [`guidance_failure`] pour une [`GuidanceError`] du port de Service-Public, et
-//! [`case_law_failure`] pour une [`CaseLawError`] du port Judilibre.
+//! [`guidance_failure`] pour une [`GuidanceError`] du port de Service-Public, [`case_law_failure`]
+//! pour une [`CaseLawError`] du port Judilibre, et [`eu_law_failure`] pour une [`EuLawError`] du
+//! port droit européen (CELLAR / HUDOC).
 
 use lf_domain::{
+    eu::EuDocId,
     guidance::{Audience, SheetId},
     judilibre::JudilibreId,
 };
@@ -19,7 +21,7 @@ use lf_domain::{
 use crate::{
     error::AppError,
     messages,
-    ports::{CaseLawError, CorpusError, DoctrineError, GuidanceError, PortalCode},
+    ports::{CaseLawError, CorpusError, DoctrineError, EuLawError, GuidanceError, PortalCode},
     tools::ToolName,
 };
 
@@ -178,6 +180,34 @@ fn case_law_variant_and_detail(error: &CaseLawError) -> (&'static str, Option<&s
         CaseLawError::Config { kind: _, detail } => ("Config", Some(detail)),
         CaseLawError::Decode { detail } => ("Decode", Some(detail)),
         CaseLawError::TooLarge { detail } => ("TooLarge", Some(detail)),
+    }
+}
+
+/// Traduit l'erreur du port de droit européen (CELLAR / HUDOC) en `AppError` pour `tool`, après
+/// l'avoir journalisée sans jamais journaliser l'identifiant ou les mots demandés.
+#[must_use]
+pub fn eu_law_failure(tool: ToolName, missing: Option<&EuDocId>, error: &EuLawError) -> AppError {
+    let (variant, detail) = eu_law_variant_and_detail(error);
+    let tool_name = tool.as_str();
+    if matches!(error, EuLawError::NotFound | EuLawError::Disabled) {
+        tracing::info!(tool = tool_name, variant, detail, "eu law call failed");
+    } else {
+        tracing::warn!(tool = tool_name, variant, detail, "eu law call failed");
+    }
+    messages::eu_law_error(missing, error)
+}
+
+/// Nom de la variante et texte de journal de l'erreur du port de droit européen.
+fn eu_law_variant_and_detail(error: &EuLawError) -> (&'static str, Option<&str>) {
+    match error {
+        EuLawError::Disabled => ("Disabled", None),
+        EuLawError::NotFound => ("NotFound", None),
+        EuLawError::RateLimited { retry_after: _ } => ("RateLimited", None),
+        EuLawError::InvalidRequest { status: _ } => ("InvalidRequest", None),
+        EuLawError::Upstream { status: _, retryable: _, detail } => ("Upstream", Some(detail)),
+        EuLawError::Timeout => ("Timeout", None),
+        EuLawError::Decode { detail } => ("Decode", Some(detail)),
+        EuLawError::TooLarge { detail } => ("TooLarge", Some(detail)),
     }
 }
 
@@ -569,5 +599,60 @@ mod tests {
             capture.event_fields(),
             vec![(Level::WARN, case_law_fields("fr_search_judilibre", "Timeout", None))]
         );
+    }
+
+    fn eu_law_fields(
+        tool: &str,
+        variant: &str,
+        detail: Option<&str>,
+    ) -> BTreeMap<&'static str, String> {
+        let mut fields = fields(tool, variant, detail);
+        fields.insert("message", "eu law call failed".to_owned());
+        fields
+    }
+
+    #[test]
+    fn eu_law_failure_logs_detail_without_argument_and_returns_model_message() {
+        let id = EuDocId::parse("32016R0679").unwrap();
+        let rows = [
+            (EuLawError::Disabled, Level::INFO, "Disabled", None),
+            (EuLawError::NotFound, Level::INFO, "NotFound", None),
+            (EuLawError::RateLimited { retry_after: None }, Level::WARN, "RateLimited", None),
+            (EuLawError::InvalidRequest { status: 400 }, Level::WARN, "InvalidRequest", None),
+            (
+                EuLawError::Upstream {
+                    status: Some(503),
+                    retryable: true,
+                    detail: "HTTP 503 on cellar".to_owned(),
+                },
+                Level::WARN,
+                "Upstream",
+                Some("HTTP 503 on cellar"),
+            ),
+            (EuLawError::Timeout, Level::WARN, "Timeout", None),
+            (
+                EuLawError::Decode { detail: "bad sparql json".to_owned() },
+                Level::WARN,
+                "Decode",
+                Some("bad sparql json"),
+            ),
+            (
+                EuLawError::TooLarge { detail: "body over 8 MiB".to_owned() },
+                Level::WARN,
+                "TooLarge",
+                Some("body over 8 MiB"),
+            ),
+        ];
+        for (error, level, variant, detail) in rows {
+            let (capture, _guard) = Capture::install();
+            let got = eu_law_failure(ToolName::FR_GET_EU, Some(&id), &error);
+            assert_eq!(got, messages::eu_law_error(Some(&id), &error));
+            assert_eq!(
+                capture.event_fields(),
+                vec![(level, eu_law_fields("fr_get_eu", variant, detail))],
+                "{variant}"
+            );
+            assert!(!capture.all_values().iter().any(|v| v.contains("32016R0679")), "{variant}");
+        }
     }
 }

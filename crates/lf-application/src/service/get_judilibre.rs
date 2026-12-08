@@ -11,15 +11,24 @@ use crate::{
     error::AppError,
     input::{GetJudilibreInput, ToolCall},
     output::get_judilibre::GetJudilibreOutput,
-    ports::{AuditLog, Clock, JudicialOpenData, LegalCorpus, PublicGuidance, TaxDoctrine},
+    ports::{
+        AuditLog, Clock, EuropeanLaw, JudicialOpenData, LegalCorpus, PublicGuidance, TaxDoctrine,
+    },
     tools::ToolName,
     usecase::get_judilibre::GetJudilibreUseCase,
 };
 
 use super::LegalService;
 
-impl<C: LegalCorpus, A: AuditLog, K: Clock, D: TaxDoctrine, G: PublicGuidance, J: JudicialOpenData>
-    LegalService<C, A, K, D, G, J>
+impl<
+    C: LegalCorpus,
+    A: AuditLog,
+    K: Clock,
+    D: TaxDoctrine,
+    G: PublicGuidance,
+    J: JudicialOpenData,
+    E: EuropeanLaw,
+> LegalService<C, A, K, D, G, J, E>
 {
     /// `fr_get_judilibre` : lecture d'une décision de Judilibre, entière ou par partie (05
     /// §5.19). Métrique d'audit : les caractères renvoyés.

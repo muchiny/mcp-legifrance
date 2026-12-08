@@ -1,11 +1,12 @@
-//! Le serveur MCP : `LegifranceServer` assemble les 20 routeurs d'outils et délègue les
+//! Le serveur MCP : `LegifranceServer` assemble les 22 routeurs d'outils et délègue les
 //! resources, les prompts et les complétions (05 §3, §8).
 //!
-//! Le serveur est générique sur les six ports de la façade (`C`, `A`, `K`, `D`, la source de
-//! doctrine fiscale, `G`, celle des fiches de Service-Public, et `J`, celle de Judilibre, toutes
-//! trois coupées par défaut), comme `LegalService`. Les macros rmcp n'ajoutent aucune borne :
-//! `LegalCorpus`, `AuditLog`, `Clock`, `TaxDoctrine`, `PublicGuidance` et `JudicialOpenData`
-//! portent déjà `Send + Sync + 'static`, ce qu'exige `ToolRouter<Self>` (spike 0A, V-15).
+//! Le serveur est générique sur les sept ports de la façade (`C`, `A`, `K`, `D`, la source de
+//! doctrine fiscale, `G`, celle des fiches de Service-Public, `J`, celle de Judilibre, et `E`,
+//! celle du droit européen CELLAR/HUDOC, toutes quatre coupées par défaut), comme `LegalService`.
+//! Les macros rmcp n'ajoutent aucune borne : `LegalCorpus`, `AuditLog`, `Clock`, `TaxDoctrine`,
+//! `PublicGuidance`, `JudicialOpenData` et `EuropeanLaw` portent déjà `Send + Sync + 'static`, ce
+//! qu'exige `ToolRouter<Self>` (spike 0A, V-15).
 //!
 //! # Protocole
 //!
@@ -42,8 +43,8 @@ use std::{
 use lf_application::{
     output::complete::CompleteOutput,
     ports::{
-        AuditLog, Clock, JudicialOpenData, LegalCorpus, NoCaseLaw, NoDoctrine, NoGuidance,
-        PublicGuidance, TaxDoctrine,
+        AuditLog, Clock, EuropeanLaw, JudicialOpenData, LegalCorpus, NoCaseLaw, NoDoctrine,
+        NoEuropeanLaw, NoGuidance, PublicGuidance, TaxDoctrine,
     },
     service::LegalService,
 };
@@ -69,7 +70,7 @@ use crate::{
 };
 
 /// Nombre d'outils du catalogue (05 §3) : un routeur par fichier de `tools/`.
-const ROUTERS: usize = 20;
+const ROUTERS: usize = 22;
 
 /// Nom du serveur dans `serverInfo` (05 §2.2).
 const SERVER_NAME: &str = "mcp-legifrance";
@@ -100,9 +101,10 @@ pub struct LegifranceServer<
     D: TaxDoctrine = NoDoctrine,
     G: PublicGuidance = NoGuidance,
     J: JudicialOpenData = NoCaseLaw,
+    E: EuropeanLaw = NoEuropeanLaw,
 > {
     /// La façade des cas d'usage, lue par les outils (`tools/*.rs`).
-    pub(crate) service: Arc<LegalService<C, A, K, D, G, J>>,
+    pub(crate) service: Arc<LegalService<C, A, K, D, G, J, E>>,
     /// Identité, capacités et instructions, calculées une fois : rmcp appelle `get_info` à chaque
     /// `initialize`, `server/discover` et `subscriptions/listen`.
     info: ServerConfig,
@@ -110,13 +112,20 @@ pub struct LegifranceServer<
     tool_router: ToolRouter<Self>,
 }
 
-impl<C: LegalCorpus, A: AuditLog, K: Clock, D: TaxDoctrine, G: PublicGuidance, J: JudicialOpenData>
-    LegifranceServer<C, A, K, D, G, J>
+impl<
+    C: LegalCorpus,
+    A: AuditLog,
+    K: Clock,
+    D: TaxDoctrine,
+    G: PublicGuidance,
+    J: JudicialOpenData,
+    E: EuropeanLaw,
+> LegifranceServer<C, A, K, D, G, J, E>
 {
-    /// Serveur dont le routeur additionne les vingt routeurs d'outils de `tools/`, annonçant la
-    /// surface [`SURFACE`].
+    /// Serveur dont le routeur additionne les vingt-deux routeurs d'outils de `tools/`, annonçant
+    /// la surface [`SURFACE`].
     #[must_use]
-    pub fn new(service: Arc<LegalService<C, A, K, D, G, J>>) -> Self {
+    pub fn new(service: Arc<LegalService<C, A, K, D, G, J, E>>) -> Self {
         Self::with_surface(service, SURFACE)
     }
 
@@ -126,7 +135,7 @@ impl<C: LegalCorpus, A: AuditLog, K: Clock, D: TaxDoctrine, G: PublicGuidance, J
         reason = "`+` fusionne deux `ToolRouter` (opérateur du SDK), ce n'est pas de l'arithmétique d'entiers"
     )]
     pub(crate) fn with_surface(
-        service: Arc<LegalService<C, A, K, D, G, J>>,
+        service: Arc<LegalService<C, A, K, D, G, J, E>>,
         surface: Surface,
     ) -> Self {
         let tool_router =
@@ -134,7 +143,7 @@ impl<C: LegalCorpus, A: AuditLog, K: Clock, D: TaxDoctrine, G: PublicGuidance, J
         Self { service, info: server_config(surface), tool_router }
     }
 
-    /// Les routeurs des 20 outils, dans l'ordre du catalogue (05 §3). La longueur du tableau est
+    /// Les routeurs des 22 outils, dans l'ordre du catalogue (05 §3). La longueur du tableau est
     /// vérifiée à la compilation : retirer ou oublier un routeur ne compile pas.
     fn routers() -> [ToolRouter<Self>; ROUTERS] {
         [
@@ -158,6 +167,8 @@ impl<C: LegalCorpus, A: AuditLog, K: Clock, D: TaxDoctrine, G: PublicGuidance, J
             Self::search_judilibre_router(),
             Self::get_judilibre_router(),
             Self::compute_deadline_router(),
+            Self::search_eu_router(),
+            Self::get_eu_router(),
         ]
     }
 
@@ -172,8 +183,15 @@ impl<C: LegalCorpus, A: AuditLog, K: Clock, D: TaxDoctrine, G: PublicGuidance, J
 /// Clone manuel, car `derive` exigerait `C: Clone`, `A: Clone`, `K: Clone`, `D: Clone`, `G: Clone` et `J: Clone`
 /// alors que la façade est partagée par `Arc`. Il sert la fabrique sans état du transport HTTP (M8), appelée à
 /// chaque requête : on clone un prototype dont le routeur est construit une fois (02 §3.6, 05 §10.1).
-impl<C: LegalCorpus, A: AuditLog, K: Clock, D: TaxDoctrine, G: PublicGuidance, J: JudicialOpenData>
-    Clone for LegifranceServer<C, A, K, D, G, J>
+impl<
+    C: LegalCorpus,
+    A: AuditLog,
+    K: Clock,
+    D: TaxDoctrine,
+    G: PublicGuidance,
+    J: JudicialOpenData,
+    E: EuropeanLaw,
+> Clone for LegifranceServer<C, A, K, D, G, J, E>
 {
     fn clone(&self) -> Self {
         Self {
@@ -293,8 +311,15 @@ impl<F: Future> Future for CatchUnwind<F> {
     reason = "méthodes async générées par #[tool_handler] et délégations sans .await"
 )]
 #[tool_handler(router = self.tool_router)]
-impl<C: LegalCorpus, A: AuditLog, K: Clock, D: TaxDoctrine, G: PublicGuidance, J: JudicialOpenData>
-    ServerHandler for LegifranceServer<C, A, K, D, G, J>
+impl<
+    C: LegalCorpus,
+    A: AuditLog,
+    K: Clock,
+    D: TaxDoctrine,
+    G: PublicGuidance,
+    J: JudicialOpenData,
+    E: EuropeanLaw,
+> ServerHandler for LegifranceServer<C, A, K, D, G, J, E>
 {
     fn get_info(&self) -> ServerConfig {
         self.info.clone()
@@ -847,7 +872,8 @@ mod tests {
         };
 
         use crate::testing::{
-            SharedAudit, SharedCaseLaw, SharedCorpus, SharedDoctrine, SharedGuidance,
+            SharedAudit, SharedCaseLaw, SharedCorpus, SharedDoctrine, SharedEuropeanLaw,
+            SharedGuidance,
         };
 
         const ARTICLE_URI: &str = "legifrance://article/LEGIARTI000006419288";
@@ -874,7 +900,8 @@ mod tests {
             )
             .with_doctrine(SharedDoctrine(Arc::clone(&fixture.doctrine)))
             .with_guidance(SharedGuidance(Arc::clone(&fixture.guidance)))
-            .with_case_law(SharedCaseLaw(Arc::clone(&fixture.case_law)));
+            .with_case_law(SharedCaseLaw(Arc::clone(&fixture.case_law)))
+            .with_eu_law(SharedEuropeanLaw(Arc::clone(&fixture.eu_law)));
             LegifranceServer::with_surface(Arc::new(service), Surface::V03)
         }
 

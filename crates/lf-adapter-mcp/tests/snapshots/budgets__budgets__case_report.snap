@@ -421,5 +421,25 @@ expression: report
     "outcome": "rendered",
     "tool": "fr_compute_deadline",
     "under_estimation_target": true
+  },
+  {
+    "case": "eu_search_50_hits_with_1000_char_titles",
+    "kept": {
+      "hits": 50,
+      "titles_shortened": 27
+    },
+    "outcome": "rendered",
+    "tool": "fr_search_eu",
+    "under_estimation_target": true
+  },
+  {
+    "case": "eu_get_40000_char_escape_rich_window",
+    "kept": {
+      "text_length": 58498,
+      "window_chars": 19998
+    },
+    "outcome": "rendered",
+    "tool": "fr_get_eu",
+    "under_estimation_target": true
   }
 ]

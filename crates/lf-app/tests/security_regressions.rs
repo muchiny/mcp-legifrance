@@ -814,11 +814,21 @@ mod security {
                     || name == "entreprendre.service-public.gouv.fr"
                     || name == "lecomarquage.service-public.gouv.fr"
                     || name == "www.courdecassation.fr"
+                    || name == "publications.europa.eu"
+                    || name == "eur-lex.europa.eu"
+                    || name == "hudoc.echr.coe.int"
                     || rest.starts_with("github.com/muchiny/mcp-legifrance")
             }
             "http" => matches!(name, "127.0.0.1" | "localhost" | "[::1]"),
             _ => false,
         }
+    }
+
+    /// Identifiants RDF/SPARQL (jamais déréférencés sur le réseau) autorisés uniquement dans le
+    /// crate pur `lf-domain/src/eu/` (zéro dépendance réseau, garanti par `make arch`).
+    fn is_eu_domain_rdf_namespace(file: &Path, url: &str) -> bool {
+        let in_eu_domain = file.to_string_lossy().replace('\\', "/").contains("lf-domain/src/eu/");
+        in_eu_domain && matches!(url, "http://publications.europa.eu" | "http://www.w3.org")
     }
 
     /// Les fichiers `src/**/*.rs` de chaque crate.
@@ -885,10 +895,15 @@ mod security {
                   let x = \"https://courdecassation.fr/decision/x\";\n\
                   let y = \"http://www.courdecassation.fr/\";\n\
                   let w2 = \"https://www.courdecassation.fr.example.org/\";\n\
+                  let e1 = \"https://publications.europa.eu/webapi/rdf/sparql\";\n\
+                  let e2 = \"https://eur-lex.europa.eu/legal-content/FR/TXT/?uri=CELEX:32016R0679\";\n\
+                  let e3 = \"https://hudoc.echr.coe.int/app/query/results\";\n\
+                  let e4 = \"http://publications.europa.eu/webapi/rdf/sparql\";\n\
+                  let e5 = \"http://hudoc.echr.coe.int/app/query/results\";\n\
                   #[cfg(test)]\nmod tests { let z = \"https://tests.example.org\"; }\n";
 
     /// Verdict attendu de chaque URL de [`URL_SAMPLE`] : `(ligne, permise)`.
-    const URL_VERDICTS: [(usize, bool); 26] = [
+    const URL_VERDICTS: [(usize, bool); 31] = [
         (1, true),
         (3, false),
         (4, false),
@@ -915,6 +930,11 @@ mod security {
         (25, false),
         (26, false),
         (27, false),
+        (28, true),
+        (29, true),
+        (30, true),
+        (31, false),
+        (32, false),
     ];
 
     /// Régression : D-04. Aucune URL littérale du code de production (`crates/*/src`, hors modules
@@ -970,7 +990,7 @@ mod security {
             let text = fs::read_to_string(file).expect("a UTF-8 source file");
             for (line, url) in url_hosts(production_part(&text)) {
                 scanned_urls += 1;
-                if !allowlisted(&url) {
+                if !allowlisted(&url) && !is_eu_domain_rdf_namespace(file, &url) {
                     offenders.push(format!(
                         "{}:{line}: {url}",
                         file.strip_prefix(&crates).unwrap_or(file).display()

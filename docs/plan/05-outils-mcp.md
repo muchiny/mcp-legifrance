@@ -537,7 +537,13 @@ Comptage : `len()` Python sur le texte exact, sans saut de ligne final, refait l
 - ligne 8 livrée (macro `deadlines!`) : `` 8. Deadlines: `fr_compute_deadline` computes legal deadlines offline (`mode`, `territory`, holidays); read the law first for duration and start, never guess. `` ;
 - la variante v0.3 mesure **3 977 caractères** (3 985 octets), soit **23 caractères de marge** sous 4 000 ; `instructions_cite_only_known_parameters_and_fields` ajoute `mode` et `territory` sur la seule v0.3.
 
-Tests : `instructions_fit_budget`, `instructions_cite_exactly_the_tools_of_their_surface` (8, 10 puis 20 outils cités), `cargo xtask instructions-size`.
+**Outils de droit européen (ADR-0043, AM-111 ; jalon MEU, 22 outils).** L'ajout de la ligne 9 (`fr_search_eu` et `fr_get_eu`) se fait sans relever le plafond de **4 000** caractères :
+
+- les lignes 5 à 8 de « Workflow » de la seule v0.3 sont resserrées sans perte de sens ni de règle de sécurité ; `v0.1` (3 100 car.), `v0.2` (3 301 car.), `head!()`, `read_by_prefix!()` et `tail!()` restent identiques à l'octet ;
+- ligne 9 livrée (macro `eu_law!`) : `` 9. EU/ECHR: `fr_search_eu` -> `fr_get_eu` read EUR-Lex, CJEU (CELLAR) and ECHR (HUDOC), no PISTE account. `` ;
+- la variante v0.3 mesure **3 865 caractères** (3 873 octets), soit **135 caractères de marge** sous 4 000 (V-293 levée).
+
+Tests : `instructions_fit_budget`, `instructions_cite_exactly_the_tools_of_their_surface` (8, 10, 20 puis 22 outils cités), `cargo xtask instructions-size`.
 
 ### 4.3 Règles de maintenance
 
@@ -1718,6 +1724,34 @@ Calcul calendaire déterministe pur et hors ligne d'un délai légal français (
 
 ---
 
+### 5.21 `fr_search_eu` (livré au jalon MEU : ADR-0043, AM-111, Q70)
+
+Recherche unifiée dans le droit de l'Union européenne (`EUR-Lex`), la jurisprudence de la `CJUE` (via CELLAR, `https://publications.europa.eu`) et la jurisprudence de la `CEDH` (via HUDOC, `https://hudoc.echr.coe.int`), sans compte ni appel PISTE (`openWorldHint: true`, coupable par `LF_EU_LAW=off` ou `LF_DILA_DIR`). Description : 628 caractères (5 phrases).
+
+**Entrée** (`SearchEuParams`, `additionalProperties: false`, 1 champ requis) :
+- `query` (requis, 2..=300 car.) : mots-clés nettoyés des opérateurs/guillemets en NFC avec conservation des accents (CELLAR `bif:contains` est sensible aux accents) ;
+- `source?` (`enum`, défaut `all`) : `all`, `eurlex`, `cjue`, `cedh` ;
+- `language?` (`enum`, défaut `fr`) : `fr`, `en` ;
+- `date_from?`, `date_to?` (`format: "date"`, `YYYY-MM-DD`, `date_from <= date_to`) ;
+- `page?` (`1..=500`, défaut `1`), `page_size?` (`1..=50`, défaut `10`), contrainte `page × page_size <= 500`.
+
+**Sortie** (`EuSearchView`) : `total`, `page`, `has_more`, `hits[{id, source, title, date?, ecli?, language, citation, source_url}]` (jamais le corps du texte ; raccourcissement des titres à 160 caractères sous le plafond dur de 45 000 caractères), `attribution`, `eu_law_note`, `note?`. Métrique d'audit : `hits.len()`.
+
+### 5.22 `fr_get_eu` (livré au jalon MEU : ADR-0043, AM-111, Q70)
+
+Lecture intégrale ou progressive d'un acte EUR-Lex, d'un arrêt CJUE (XHTML direct sur UUID CELLAR en HTTPS sans redirection, `CellarItemPath` anti-SSRF) ou d'une décision CEDH (corps HTML HUDOC), sans compte ni appel PISTE (`openWorldHint: true`). Description : 717 caractères (4 phrases).
+
+**Entrée** (`GetEuParams`, `additionalProperties: false`, 1 champ requis) :
+- `id` (requis) : numéro CELEX (avec ou sans préfixe `CELEX:`, ex. `32016R0679`, `12012E063`, `02006L0112-20250414`), ECLI UE ou CEDH (`ECLI:EU:C:…`, `ECLI:CE:ECHR:…`) ou identifiant HUDOC (`HUDOC:<itemid>`) ;
+- `language?` (`enum`, défaut `fr`) : `fr`, `en` (sur HUDOC, repli explicite sur l'autre langue officielle renseigné dans `fallback_from` si la langue demandée manque) ;
+- `detail?` (`summary` par défaut, `full`), `offset?`, `max_chars?` (`200..=40 000`), `focus?`, `passages?` (`1..=10`).
+
+**Sortie** (`EuDocView`) : `id`, `source`, `title`, `date?`, `ecli?`, `language`, `fallback_from?`, `authority?` (`eu_primary_law`, `eu_legislation`, `eu_case_law`, `echr_case_law`, omis si ambigu), `citation`, `source_url`, `text_length`, `text?`, `summary?`, `summary_source?`, `summary_truncated?`, `next_offset?`, `passages?`, `attribution` (Décision 2011/833/UE ou `© ECHR-CEDH`), `eu_law_note`, `note?`. Métrique d'audit : `text_length`.
+
+**Couverture (`fr_coverage`, v0.3 seulement).** Ajoute la famille `EU_LAW`, reformule `FR-009` (retire l'exclusion globale UE/CJUE/CEDH en conservant `JUFI`) et ajoute `FR-112` (source active : recherche CELLAR sur titres/métadonnées, certaines décisions CEDH en anglais seul) ou `FR-113` (source coupée). Les surfaces v0.1 et v0.2 restent identiques à l'octet.
+
+---
+
 ## 6. Rendu et budgets
 
 ### 6.1 Sémantique de `offset`, `max_chars`, `next_offset`, `text_length`
@@ -1825,6 +1859,8 @@ L'écart de l'estimation à la mesure tient aux schémas de sortie et aux `$defs
 
 **Mesure du jalon MT (2026-12-04, vingt outils).** L'ajout de `fr_compute_deadline` (`openWorldHint: false`) porte `tools/list` à **62 843 octets** (+3 240 octets). Plafond recalculé par la règle d'AM-63 : 62 843 plus 3 % (64 728,29), arrondi à la centaine supérieure, soit **64 800** (1 957 octets de marge), porté dans `TOOLS_LIST_BUDGETS` (`xtask/src/lock_descriptors/checks.rs`) et `descriptor_size_budget` (`crates/lf-adapter-mcp/tests/budgets.rs`). `instructions` passe à **3 977 / 4 000 caractères** (§4.2). Les 19 outils existants gardent leurs empreintes `sha256` intactes (G6). Un cas maximal (`compute_deadline_max_working_days` : 3 650 jours ouvrables en Alsace-Moselle, 143 jours fériés) s'ajoute à `every_tool_response_under_hard_cap` (`budgets.rs`) et reste sous la cible d'estimation.
 
+**Mesure du jalon MEU (2026-12-08, vingt-deux outils, après MBH à 63 445 octets).** L'ajout de `fr_search_eu` (628 car.) et `fr_get_eu` (717 car.) porte `tools/list` à **70 159 octets** (+6 714 octets sur MBH). Plafond recalculé par la règle d'AM-63 : 70 159 plus 3 % (72 263,77), arrondi à la centaine supérieure, soit **72 300** (2 141 octets de marge), porté dans `TOOLS_LIST_BUDGETS` (`xtask/src/lock_descriptors/checks.rs`) et `descriptor_size_budget` (`crates/lf-adapter-mcp/tests/budgets.rs`). `instructions` passe à **3 865 / 4 000 caractères** (§4.2, marge 135 car.). Deux cas extrêmes (`eu_search_50_hits_with_1000_char_titles` et `eu_get_40000_char_escape_rich_window`) s'ajoutent à `every_tool_response_under_hard_cap` (`budgets.rs`). `lock-descriptors --compare v1.9.0` (cumul MBH + MEU) relève 5 `[addition]`, 11 `[fix]`, 0 `[breaking]`.
+
 Révision 2 : descriptions recomptées exactement (sens des dates absentes, défauts et suites demandés par 00 §6, 00 §4), puis le 2026-10-16 (défaut de `fond` dans `fr_search`, de `passages` dans `fr_get_text` : 27 caractères, sans effet sur les arrondis des lignes `tools/list`) ; les deux lignes `tools/list` sont l'estimation initiale augmentée de ces écarts et des champs ajoutés (`attribution`, `consulted_on`, `nor`, `title`, puis `idcc`, `total_articles` en v0.2), sans `$schema` (§2.5).
 
 Lecture :
@@ -1840,7 +1876,7 @@ Leviers de réduction, par ordre d'efficacité, à appliquer si la mesure de M4 
 4. descriptions des paramètres de lecture communs raccourcies (elles sont répétées 3 fois) ;
 5. en dernier recours, phrases de description fusionnées, en restant à 3 phrases au moins (00 §6).
 
-Budgets CI (test `descriptor_size_budget`, recalibrés sur la mesure réelle : voir « Mesure réelle ») : `tools/list` ≤ 20 000 octets en v0.1, 24 000 en v0.2, **32 900 en v0.3, relevé à 36 500 en 1.1.0** (34 500 posé par Q27 = A, puis remplacé par la règle d'AM-63 sur la mesure finale de 35 424 octets, AM-73 ; 29 000 à l'origine), **puis à 43 200 au jalon MB** (41 878 octets à quinze outils, AM-93), **puis à 51 300 au jalon MS** (49 792 octets à dix-sept outils, ADR-0033), **puis à 59 000 au jalon MJ** (57 244 octets à dix-neuf outils, ADR-0035), **puis à 61 400 au jalon MA** (59 603 octets après ML et MA, ADR-0039, V-275), **puis à 64 800 au jalon MT** (62 843 octets à vingt outils, ADR-0040, AM-108) ; `instructions` ≤ 4 000 caractères depuis le jalon MS (3 700 depuis le jalon MB, 3 500 jusqu'à la 1.2.0) ; chaque description ≤ 1 000 caractères (bien sous 4 096).
+Budgets CI (test `descriptor_size_budget`, recalibrés sur la mesure réelle : voir « Mesure réelle ») : `tools/list` ≤ 20 000 octets en v0.1, 24 000 en v0.2, **32 900 en v0.3, relevé à 36 500 en 1.1.0** (34 500 posé par Q27 = A, puis remplacé par la règle d'AM-63 sur la mesure finale de 35 424 octets, AM-73 ; 29 000 à l'origine), **puis à 43 200 au jalon MB** (41 878 octets à quinze outils, AM-93), **puis à 51 300 au jalon MS** (49 792 octets à dix-sept outils, ADR-0033), **puis à 59 000 au jalon MJ** (57 244 octets à dix-neuf outils, ADR-0035), **puis à 61 400 au jalon MA** (59 603 octets après ML et MA, ADR-0039, V-275), **puis à 64 800 au jalon MT** (62 843 octets à vingt outils, ADR-0040, AM-108), **puis à 72 300 au jalon MEU** (70 159 octets à vingt-deux outils, ADR-0043, AM-111, V-293) ; `instructions` ≤ 4 000 caractères depuis le jalon MS (3 700 depuis le jalon MB, 3 500 jusqu'à la 1.2.0) ; chaque description ≤ 1 000 caractères (bien sous 4 096).
 
 ---
 

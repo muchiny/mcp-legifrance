@@ -321,13 +321,14 @@ mod bofip {
             let view = &coverage["result"]["structuredContent"];
             // La source du BOFiP ne change jamais le statut : il reste celui de PISTE.
             assert_eq!(view["status"], "ok", "{vars:?}: {coverage}");
-            // Les familles du BOFiP, de Service-Public puis de Judilibre ferment la liste
-            // (05 §5.8).
+            // Les familles du BOFiP, de Service-Public, de Judilibre puis du droit européen
+            // ferment la liste (05 §5.8).
             let families = view["families"].as_array().expect("families");
-            let tools: Vec<&Value> = families.iter().rev().take(3).map(|f| &f["tools"]).collect();
+            let tools: Vec<&Value> = families.iter().rev().take(4).map(|f| &f["tools"]).collect();
             assert_eq!(
                 tools,
                 [
+                    &json!(["fr_search_eu", "fr_get_eu"]),
                     &json!(["fr_search_judilibre", "fr_get_judilibre"]),
                     &json!(["fr_search_service_public", "fr_get_service_public"]),
                     &json!(["fr_search_bofip", "fr_get_bofip"]),
@@ -618,7 +619,7 @@ mod service_public {
             assert_eq!(view["status"], "ok", "{vars:?}: {coverage}");
             let families = view["families"].as_array().expect("families");
             assert_eq!(
-                families.iter().rev().nth(1).expect("a family")["tools"],
+                families.iter().rev().nth(2).expect("a family")["tools"],
                 json!(["fr_search_service_public", "fr_get_service_public"]),
                 "{vars:?}: {coverage}"
             );
@@ -1033,7 +1034,7 @@ mod judilibre {
             assert_eq!(view["status"], "ok", "{vars:?}: {coverage}");
             let families = view["families"].as_array().expect("families");
             assert_eq!(
-                families.last().expect("a family")["tools"],
+                families.iter().rev().nth(1).expect("a family")["tools"],
                 json!(["fr_search_judilibre", "fr_get_judilibre"]),
                 "{vars:?}: {coverage}"
             );
@@ -1125,6 +1126,170 @@ mod judilibre {
         assert_eq!(finished.code(), Some(0), "stderr:\n{}", finished.stderr);
         assert_eq!(trap.contacts(), [OAUTH_TUNNEL]);
         assert!(!finished.stderr.contains(SENTINEL), "{}", finished.stderr);
+    }
+}
+
+/// Source droit européen (`LF_EU_LAW`, jalon MEU, ADR-0043) : coupure, échec fermé, mode hors ligne
+/// et zéro trafic vers le proxy témoin.
+#[cfg(test)]
+mod eu_law {
+    use std::path::Path;
+
+    use serde_json::{Value, json};
+
+    use crate::common::{Launch, Trap, audit_lines, call, first_text, is_tool_error};
+
+    const SENTINEL: &str = "zzsentinelle-eu-zz";
+
+    const DISABLED: &str = "[config_error] the EU law source (EUR-Lex, CJEU, ECHR) is turned off \
+        (LF_EU_LAW is off or invalid, or the server runs offline with LF_DILA_DIR): fr_search_eu \
+        and fr_get_eu are unavailable. The operator can turn it on with LF_EU_LAW=on; search \
+        words are then sent to publications.europa.eu and hudoc.echr.coe.int (no PISTE account \
+        needed).";
+
+    fn launch(audit: &Path, trap: &Trap) -> Launch {
+        Launch::new(audit).credentials().proxy(trap).env("LF_TOOL_DEADLINE_S", "2")
+    }
+
+    fn eu_gaps(view: &Value) -> Vec<&Value> {
+        view["gaps"]
+            .as_array()
+            .expect("gaps")
+            .iter()
+            .filter(|gap| gap["fond"] == "EU_LAW")
+            .map(|gap| &gap["id"])
+            .collect()
+    }
+
+    #[tokio::test]
+    async fn offline_and_off_send_nothing_through_proxy_witness() {
+        for (what, var) in [
+            ("LF_EU_LAW=off", ("LF_EU_LAW", "off")),
+            ("LF_EU_LAW=OFF", ("LF_EU_LAW", "OFF")),
+            ("invalid LF_EU_LAW", ("LF_EU_LAW", "false")),
+            ("offline LF_DILA_DIR", ("LF_DILA_DIR", "relative/index")),
+        ] {
+            let audit = tempfile::tempdir().expect("a temporary directory");
+            let trap = Trap::bind();
+            let mut session = launch(audit.path(), &trap).env(var.0, var.1).spawn();
+            session.handshake().await;
+            let search = session
+                .request(&call(2, "fr_search_eu", &json!({"query": format!("{SENTINEL} rgpd")})))
+                .await;
+            let get = session.request(&call(3, "fr_get_eu", &json!({"id": "32016R0679"}))).await;
+            let cov = session.request(&call(4, "fr_coverage", &json!({}))).await;
+
+            assert!(is_tool_error(&search), "{what}: {search}");
+            assert_eq!(first_text(&search), DISABLED, "{what}");
+            assert!(is_tool_error(&get), "{what}: {get}");
+            assert_eq!(first_text(&get), DISABLED, "{what}");
+            assert_eq!(eu_gaps(&cov["result"]["structuredContent"]), [&json!("FR-113")], "{what}");
+
+            let finished = session.finish().await;
+            assert_eq!(finished.code(), Some(0), "{what}: stderr:\n{}", finished.stderr);
+            assert_eq!(trap.contacts(), Vec::<String>::new(), "{what}");
+            assert!(!finished.stderr.contains(SENTINEL), "{what}");
+
+            let lines = audit_lines(audit.path());
+            assert_eq!(lines.len(), 3, "{what}");
+            assert_eq!(lines[0]["tool"], "fr_search_eu");
+            assert_eq!(lines[0]["error_code"], "config_error");
+            assert_eq!(lines[1]["tool"], "fr_get_eu");
+            assert_eq!(lines[1]["error_code"], "config_error");
+        }
+    }
+
+    #[tokio::test]
+    async fn check_config_and_coverage_send_nothing_and_invalid_value_fails_closed() {
+        let audit = tempfile::tempdir().expect("a temporary directory");
+        let trap = Trap::bind();
+        let report = launch(audit.path(), &trap)
+            .env("LF_EU_LAW", SENTINEL)
+            .args(&["check-config"])
+            .run_to_end()
+            .await;
+        assert_eq!(report.code, Some(2));
+        assert!(
+            report
+                .stdout
+                .contains("LF_EU_LAW must be on or off: the European law source is turned off")
+        );
+        assert!(!report.stdout.contains(SENTINEL));
+        assert_eq!(trap.contacts(), Vec::<String>::new());
+
+        let ok = launch(audit.path(), &trap).args(&["check-config"]).run_to_end().await;
+        assert_eq!(ok.code, Some(0));
+        assert!(!ok.stdout.contains("LF_EU_LAW"));
+        assert_eq!(trap.contacts(), Vec::<String>::new());
+    }
+
+    /// Sans identifiants PISTE, `fr_search_eu` contacte `publications.europa.eu` /
+    /// `hudoc.echr.coe.int` via `HTTPS_PROXY`, sans jamais contacter PISTE ni journaliser la
+    /// requête. Avec `LF_DILA_DIR` + `LF_EU_LAW=on`, la source est rétablie alors que Légifrance
+    /// reste en erreur de configuration.
+    #[tokio::test]
+    async fn active_source_works_without_piste_credentials_and_follows_proxy() {
+        let audit = tempfile::tempdir().expect("a temporary directory");
+        let trap = Trap::bind();
+        // Aucun identifiant PISTE.
+        let mut session =
+            Launch::new(audit.path()).proxy(&trap).env("LF_TOOL_DEADLINE_S", "2").spawn();
+        session.handshake().await;
+
+        let cellar = session
+            .request(&call(
+                2,
+                "fr_search_eu",
+                &json!({"query": format!("{SENTINEL} rgpd"), "source": "eurlex"}),
+            ))
+            .await;
+        assert!(is_tool_error(&cellar), "{cellar}");
+        assert_ne!(first_text(&cellar), DISABLED, "{cellar}");
+
+        let hudoc = session
+            .request(&call(
+                3,
+                "fr_search_eu",
+                &json!({"query": format!("{SENTINEL} impôt"), "source": "cedh"}),
+            ))
+            .await;
+        assert!(is_tool_error(&hudoc), "{hudoc}");
+        assert_ne!(first_text(&hudoc), DISABLED, "{hudoc}");
+
+        let finished = session.finish().await;
+        assert_eq!(finished.code(), Some(0), "stderr:\n{}", finished.stderr);
+        assert_eq!(
+            trap.contacts(),
+            [
+                "CONNECT publications.europa.eu:443 HTTP/1.1",
+                "CONNECT hudoc.echr.coe.int:443 HTTP/1.1",
+            ],
+            "stderr:\n{}",
+            finished.stderr
+        );
+        assert!(!finished.stderr.contains(SENTINEL), "stderr:\n{}", finished.stderr);
+
+        // Mode hors ligne avec `LF_EU_LAW=on` explicite : Légifrance échoue en `[config_error]`,
+        // `fr_search_eu` est rétabli et suit le proxy.
+        let trap_offline = Trap::bind();
+        let mut offline_session = launch(audit.path(), &trap_offline)
+            .env("LF_DILA_DIR", "relative/index")
+            .env("LF_EU_LAW", "on")
+            .spawn();
+        offline_session.handshake().await;
+        let lf = offline_session.request(&call(4, "fr_search", &json!({"query": "bail"}))).await;
+        assert!(
+            first_text(&lf).starts_with("[config_error] LF_DILA_DIR must be an absolute"),
+            "{lf}"
+        );
+        let eu = offline_session
+            .request(&call(5, "fr_search_eu", &json!({"query": "rgpd", "source": "eurlex"})))
+            .await;
+        assert!(is_tool_error(&eu), "{eu}");
+        assert_ne!(first_text(&eu), DISABLED, "{eu}");
+        let offline_done = offline_session.finish().await;
+        assert_eq!(offline_done.code(), Some(0), "stderr:\n{}", offline_done.stderr);
+        assert_eq!(trap_offline.contacts(), ["CONNECT publications.europa.eu:443 HTTP/1.1"]);
     }
 }
 

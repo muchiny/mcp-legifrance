@@ -3,9 +3,9 @@
 //! Source unique des noms : l'audit les inscrit (`AuditRecord::tool`) et l'adapter MCP les
 //! enregistre. [`ToolName::ALL`] sert au test de dérive entre les deux.
 //!
-//! `ALL` compte les vingt outils enregistrés (v0.1 à v0.3, puis les deux du BOFiP, jalon MB,
-//! les deux de Service-Public, jalon MS, les deux de Judilibre, jalon MJ, et le calcul de délais,
-//! jalon MT). La lecture d'une resource est auditée sous
+//! `ALL` compte les vingt-deux outils enregistrés (v0.1 à v0.3, puis les deux du BOFiP, jalon MB,
+//! les deux de Service-Public, jalon MS, les deux de Judilibre, jalon MJ, le calcul de délais,
+//! jalon MT, et les deux du droit européen, jalon MEU). La lecture d'une resource est auditée sous
 //! `resource:<gabarit>` (`RESOURCE_*`, 05 §8.2) : ces noms ne sont pas des outils et ne figurent
 //! jamais dans `ALL`.
 
@@ -57,6 +57,10 @@ impl ToolName {
     pub const FR_GET_JUDILIBRE: Self = Self("fr_get_judilibre");
     /// `fr_compute_deadline` (MT) : calcul calendaire pur d'un délai légal français.
     pub const FR_COMPUTE_DEADLINE: Self = Self("fr_compute_deadline");
+    /// `fr_search_eu` (MEU) : recherche dans le droit européen (EUR-Lex, CJUE, CEDH).
+    pub const FR_SEARCH_EU: Self = Self("fr_search_eu");
+    /// `fr_get_eu` (MEU) : lecture d'un acte EUR-Lex, arrêt CJUE ou décision CEDH.
+    pub const FR_GET_EU: Self = Self("fr_get_eu");
 
     /// Lecture de la resource `legifrance://article/{article_id}` (M7), nom d'audit
     /// `resource:article`.
@@ -71,11 +75,12 @@ impl ToolName {
     /// Lecture de `legifrance://coverage` (M7), nom d'audit `resource:coverage`.
     pub const RESOURCE_COVERAGE: Self = Self("resource:coverage");
 
-    /// Les vingt outils enregistrés, dans l'ordre du catalogue (05 §3) : les huit de la v0.1,
+    /// Les vingt-deux outils enregistrés, dans l'ordre du catalogue (05 §3) : les huit de la v0.1,
     /// puis ceux de M6 et de M7, puis les deux du BOFiP (MB), les deux de Service-Public (MS),
-    /// les deux de Judilibre (MJ) et le calcul de délais (MT). Les nouveaux noms s'ajoutent à la
-    /// fin : `ALL[..8]` désigne les outils de la v0.1 et `ALL[..13]` ceux de la v0.3 d'origine.
-    pub const ALL: [Self; 20] = [
+    /// les deux de Judilibre (MJ), le calcul de délais (MT) et les deux du droit européen (MEU).
+    /// Les nouveaux noms s'ajoutent à la fin : `ALL[..8]` désigne les outils de la v0.1 et
+    /// `ALL[..13]` ceux de la v0.3 d'origine.
+    pub const ALL: [Self; 22] = [
         Self::FR_SEARCH,
         Self::FR_GET_ACT,
         Self::FR_GET_TEXT,
@@ -96,6 +101,8 @@ impl ToolName {
         Self::FR_SEARCH_JUDILIBRE,
         Self::FR_GET_JUDILIBRE,
         Self::FR_COMPUTE_DEADLINE,
+        Self::FR_SEARCH_EU,
+        Self::FR_GET_EU,
     ];
 
     /// Le nom tel qu'il apparaît dans `tools/list` et dans le journal d'audit.
@@ -137,6 +144,8 @@ mod tests {
                 "fr_search_judilibre",
                 "fr_get_judilibre",
                 "fr_compute_deadline",
+                "fr_search_eu",
+                "fr_get_eu",
             ]
         );
         assert!(names.iter().all(|name| name.starts_with("fr_")));
@@ -175,6 +184,8 @@ mod tests {
                 ToolName::FR_SEARCH_JUDILIBRE,
                 ToolName::FR_GET_JUDILIBRE,
                 ToolName::FR_COMPUTE_DEADLINE,
+                ToolName::FR_SEARCH_EU,
+                ToolName::FR_GET_EU,
             ]
         );
         assert_eq!(ToolName::ALL[12], ToolName::FR_SEARCH_ALL);
@@ -204,6 +215,8 @@ mod tests {
             ToolName::FR_SEARCH_JUDILIBRE,
             ToolName::FR_GET_JUDILIBRE,
             ToolName::FR_COMPUTE_DEADLINE,
+            ToolName::FR_SEARCH_EU,
+            ToolName::FR_GET_EU,
         ];
         assert_eq!(ToolName::ALL, constants);
         assert_eq!(ToolName::ALL.into_iter().collect::<HashSet<_>>().len(), constants.len());

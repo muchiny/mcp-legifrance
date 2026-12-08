@@ -7,7 +7,7 @@
 
 use std::future::Future;
 
-use crate::ports::JudicialOpenData;
+use crate::ports::{EuropeanLaw, JudicialOpenData};
 use crate::{
     audited::CallMeta,
     error::AppError,
@@ -20,8 +20,15 @@ use crate::{
 
 use super::LegalService;
 
-impl<C: LegalCorpus, A: AuditLog, K: Clock, D: TaxDoctrine, G: PublicGuidance, J: JudicialOpenData>
-    LegalService<C, A, K, D, G, J>
+impl<
+    C: LegalCorpus,
+    A: AuditLog,
+    K: Clock,
+    D: TaxDoctrine,
+    G: PublicGuidance,
+    J: JudicialOpenData,
+    E: EuropeanLaw,
+> LegalService<C, A, K, D, G, J, E>
 {
     /// `fr_coverage` : ce que le serveur couvre, son environnement et l'état de sa configuration,
     /// sans appel au port (05 §5.8). Métrique d'audit : le nombre de lacunes.

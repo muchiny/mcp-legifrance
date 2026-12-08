@@ -51,7 +51,7 @@ But : répondre à une question d'impôt en lisant la loi fiscale à la date du 
 - Le BOFiP se lit sans identifiants PISTE ; la loi et le contrôle de l'étape 4, non. Si la loi est inaccessible, dire que la doctrine n'est pas recoupée.
 - `[config_error]` sur un outil du BOFiP : source coupée par l'administrateur ou mode hors ligne. Le dire, ne pas réessayer, ne pas répondre de mémoire.
 - Les références BOI-… (éventuellement datées -AAAAMMJJ) passent par `fr_resolve` et `fr_verify_citations` (sans appel PISTE) ; les lire en détail avec `fr_get_bofip`. Les actualités ACTU-… se lisent directement avec `fr_get_bofip`.
-- Le BOFiP ne lie pas le juge. Le droit de l'Union et la hiérarchie des normes peuvent écarter ou éclairer une règle fiscale : le serveur ne les couvre pas.
+- Le BOFiP ne lie pas le juge. En fiscalité européenne (TVA, directives, liberté de circulation des capitaux, prélèvements sociaux, droit de propriété CEDH), croiser la loi et le BOFiP avec le droit de l'Union et la jurisprudence CJUE/CEDH via `fr_search_eu` et `fr_get_eu` (sans compte PISTE) ; le serveur n'évalue pas la primauté ni la transposition dans un cas particulier.
 
 ## Règles communes
 
@@ -61,5 +61,5 @@ But : répondre à une question d'impôt en lisant la loi fiscale à la date du 
 - `fr_verify_citations` : `verified` veut dire que la référence existe, pas qu'elle dit ce qu'on lui prête.
 - Le serveur rend des textes ; il ne dit pas si une disposition s'applique au cas. Le raisonnement sur le cas est celui du modèle : le présenter comme tel. Ce n'est pas un avis juridique, et seules les éditions du Journal officiel font foi.
 - Un résultat vide ne prouve pas que le droit se tait : `fr_coverage` dit ce que le serveur ne couvre pas (`gaps`).
-- `[rate_limited]` : attendre le délai donné, réessayer une seule fois, puis le dire. Le quota est celui de la source interrogée : le compte PISTE de l'utilisateur pour Légifrance et Judilibre, le portail de la DGFiP pour le BOFiP, le serveur de la DILA pour Service-Public.
+- `[rate_limited]` : attendre le délai donné, réessayer une seule fois, puis le dire. Le quota est celui de la source interrogée : le compte PISTE de l'utilisateur pour Légifrance et Judilibre, le portail de la DGFiP pour le BOFiP, le serveur de la DILA pour Service-Public, CELLAR et HUDOC pour le droit européen.
 - Citer chaque source avec sa `citation`, son adresse quand l'outil en donne une, et la date de consultation : `consulted_on` de `fr_coverage` (appel sans argument ni réseau, à faire une fois par session si ce n'est pas déjà fait). Reprendre la mention `attribution` quand l'outil la donne ; pour Légifrance : « Source : Légifrance / DILA — Licence Ouverte 2.0 ».

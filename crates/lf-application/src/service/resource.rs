@@ -13,7 +13,7 @@
 use std::future::Future;
 
 use super::LegalService;
-use crate::ports::JudicialOpenData;
+use crate::ports::{EuropeanLaw, JudicialOpenData};
 use crate::{
     audited::CallMeta,
     error::AppError,
@@ -24,8 +24,15 @@ use crate::{
     usecase::resource::{ResourceRef, ResourceUseCase},
 };
 
-impl<C: LegalCorpus, A: AuditLog, K: Clock, D: TaxDoctrine, G: PublicGuidance, J: JudicialOpenData>
-    LegalService<C, A, K, D, G, J>
+impl<
+    C: LegalCorpus,
+    A: AuditLog,
+    K: Clock,
+    D: TaxDoctrine,
+    G: PublicGuidance,
+    J: JudicialOpenData,
+    E: EuropeanLaw,
+> LegalService<C, A, K, D, G, J, E>
 {
     /// Lit la resource `legifrance://...` désignée par `call`. `cancel` se résout quand le client
     /// annule.

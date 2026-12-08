@@ -1,11 +1,11 @@
-//! Les 20 outils, un fichier par outil : chacun porte son bloc `#[tool_router]`, que
-//! [`LegifranceServer::new`](crate::LegifranceServer::new) additionne aux dix-neuf autres.
+//! Les 22 outils, un fichier par outil : chacun porte son bloc `#[tool_router]`, que
+//! [`LegifranceServer::new`](crate::LegifranceServer::new) additionne aux vingt-et-un autres.
 //!
 //! # Motif `#[tool]` retenu par le spike 0A (`spikes/rmcp-stdio/README.md`, V-28 et V-29 OK)
 //!
 //! ```text
 //! #[tool_router(router = search_router, vis = "pub(crate)")]
-//! impl<C: LegalCorpus, A: AuditLog, K: Clock, D: TaxDoctrine, G: PublicGuidance, J: JudicialOpenData> LegifranceServer<C, A, K, D, G, J> {
+//! impl<C: LegalCorpus, A: AuditLog, K: Clock, D: TaxDoctrine, G: PublicGuidance, J: JudicialOpenData, E: EuropeanLaw> LegifranceServer<C, A, K, D, G, J, E> {
 //!     #[tool(
 //!         name = "fr_search",
 //!         title = "Search Légifrance",
@@ -52,6 +52,7 @@ mod get_company_agreement;
 mod get_convention;
 mod get_decision;
 mod get_deliberation;
+mod get_eu;
 mod get_judilibre;
 mod get_related;
 mod get_service_public;
@@ -60,6 +61,7 @@ mod resolve;
 mod search;
 mod search_all;
 mod search_bofip;
+mod search_eu;
 mod search_judilibre;
 mod search_service_public;
 mod verify_citations;

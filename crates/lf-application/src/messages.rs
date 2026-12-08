@@ -11,6 +11,7 @@ use lf_domain::{
     DomainError,
     date::{CivilDate, VersionDate},
     doctrine::{BoiId, PublicationId},
+    eu::EuDocId,
     fond::Fond,
     guidance::{Audience, SheetId},
     judilibre::JudilibreId,
@@ -24,6 +25,7 @@ use crate::{
         case_law::CaseLawError,
         corpus::{AuthOrigin, ConfigKind, CorpusError},
         doctrine::{DoctrineError, PortalCode},
+        eu_law::EuLawError,
         guidance::GuidanceError,
     },
     tools::ToolName,
@@ -105,6 +107,19 @@ const JUDILIBRE_DECODE_MESSAGE: &str = "unexpected response from Judilibre; repo
 
 /// Message d'une réponse de Judilibre au-delà de la borne de corps.
 const JUDILIBRE_TOO_LARGE_MESSAGE: &str = "the Judilibre answer is too large; report it.";
+
+/// Message d'une source droit européen coupée (ADR-0043).
+pub const EU_LAW_DISABLED_MESSAGE: &str = "the EU law source (EUR-Lex, CJEU, ECHR) is turned off \
+     (LF_EU_LAW is off or invalid, or the server runs offline with LF_DILA_DIR): fr_search_eu and \
+     fr_get_eu are unavailable. The operator can turn it on with LF_EU_LAW=on; search words are \
+     then sent to publications.europa.eu and hudoc.echr.coe.int (no PISTE account needed).";
+
+/// Message d'une réponse CELLAR/HUDOC illisible ou non conforme.
+const EU_LAW_DECODE_MESSAGE: &str = "unexpected response from EU law sources; report it.";
+
+/// Message d'une réponse CELLAR/HUDOC au-delà de la borne (1 Mio recherche, 8 Mio lecture).
+const EU_LAW_TOO_LARGE_MESSAGE: &str =
+    "the European law document or search response is too large; read it at source_url.";
 
 /// Coupe `message` à `max_chars` caractères (points de code), sans jamais scinder un caractère
 /// multi-octets. Pas de points de suspension : la coupe est une borne de sûreté, pas un résumé.
@@ -612,6 +627,71 @@ fn case_law_upstream(status: Option<u16>, retryable: bool) -> AppError {
     }
 }
 
+/// Traduit une erreur du port de droit européen (CELLAR / HUDOC) en `AppError` (ADR-0043).
+///
+/// Aucun `detail` du port n'est recopié vers le modèle, et aucun message ne cite les mots de la
+/// recherche.
+#[must_use]
+pub fn eu_law_error(missing: Option<&EuDocId>, error: &EuLawError) -> AppError {
+    match error {
+        EuLawError::Disabled => AppError::config(EU_LAW_DISABLED_MESSAGE),
+        EuLawError::NotFound => missing.map_or_else(
+            || eu_law_decode(EU_LAW_DECODE_MESSAGE),
+            |id| {
+                AppError::not_found(format!(
+                    "No European document found for {id}. Check the id, try language=\"en\", or \
+                     search with fr_search_eu."
+                ))
+            },
+        ),
+        EuLawError::RateLimited { retry_after } => eu_law_rate_limited(*retry_after),
+        EuLawError::InvalidRequest { status } => AppError::Upstream {
+            message: format!("EU law source rejected the request (HTTP {status}); report it."),
+            cause: UpstreamCause::Status(*status),
+        },
+        EuLawError::Upstream { status, retryable, detail: _ } => {
+            eu_law_upstream(*status, *retryable)
+        }
+        EuLawError::Timeout => AppError::Upstream {
+            message: format!("EU law sources did not answer in time{}", retry_suffix(true)),
+            cause: UpstreamCause::Timeout,
+        },
+        EuLawError::Decode { detail: _ } => eu_law_decode(EU_LAW_DECODE_MESSAGE),
+        EuLawError::TooLarge { detail: _ } => eu_law_decode(EU_LAW_TOO_LARGE_MESSAGE),
+    }
+}
+
+/// Réponse européenne inexploitable : non réessayable.
+fn eu_law_decode(message: &str) -> AppError {
+    AppError::Upstream { message: message.to_owned(), cause: UpstreamCause::Decode }
+}
+
+/// Refus 429 ou repos d'un hôte européen.
+fn eu_law_rate_limited(retry_after: Option<Duration>) -> AppError {
+    let message = match retry_after {
+        Some(delay) if !delay.is_zero() => {
+            format!("EU law source quota reached; retry in {} s.", ceil_secs(delay))
+        }
+        Some(_) | None => "EU law source quota reached; retry later.".to_owned(),
+    };
+    AppError::RateLimited { message, retry_after }
+}
+
+/// Panne d'un hôte européen (CELLAR ou HUDOC).
+fn eu_law_upstream(status: Option<u16>, retryable: bool) -> AppError {
+    let suffix = retry_suffix(retryable);
+    match status {
+        Some(status) => AppError::Upstream {
+            message: format!("EU law source HTTP {status}{}{suffix}", status_reason(status)),
+            cause: UpstreamCause::Status(status),
+        },
+        None => AppError::Upstream {
+            message: format!("could not reach EU law sources (connection failed){suffix}"),
+            cause: UpstreamCause::Network,
+        },
+    }
+}
+
 /// Longueur maximale, en caractères, d'une valeur de l'utilisateur recopiée dans un message
 /// (E-27, 03 §2.7) : au-delà, la valeur est coupée et suivie de `…`.
 const SHOWN_MAX_CHARS: usize = 64;
@@ -767,6 +847,13 @@ pub fn domain_arg(tool: ToolName, arg: Option<&'static str>, error: &DomainError
         DomainError::FiscalYearEndExtensionNotApplicable => {
             invalid_argument(FISCAL_YEAR_END_EXTENSION_MESSAGE)
         }
+        DomainError::InvalidEuId { input, .. } => invalid_eu_id(id, input),
+        DomainError::InvalidEuSource { input, .. } => {
+            not_one_of("source", input, &["all", "eurlex", "cjue", "cedh"])
+        }
+        DomainError::InvalidEuLanguage { input, .. } => {
+            not_one_of("language", input, &["fr", "en"])
+        }
         DomainError::HitKindMismatch { .. }
         | DomainError::TocTooDeep { .. }
         | DomainError::TextTooLarge { .. }
@@ -804,6 +891,15 @@ fn invalid_judilibre_id(id: &str, input: &str) -> AppError {
     invalid_argument(format!(
         "{id}='{}' is not a Judilibre id (24 hexadecimal characters, e.g. \
          5fca624b7eeb384a40cafb85); find one with fr_search_judilibre.",
+        shown(input)
+    ))
+}
+
+/// Identifiant qui n'a pas la forme d'un identifiant européen (CELEX, ECLI UE/CEDH, HUDOC).
+fn invalid_eu_id(id: &str, input: &str) -> AppError {
+    invalid_argument(format!(
+        "{id}='{}' is not a European document id (CELEX like 32016R0679, EU/ECHR ECLI like \
+         ECLI:EU:C:2020:559, or HUDOC:001-145240); find one with fr_search_eu.",
         shown(input)
     ))
 }
@@ -876,6 +972,7 @@ fn narrow_hint(tool: ToolName) -> &'static str {
         ToolName::FR_SEARCH_JUDILIBRE => {
             "narrow the query with match, courts, part or date_from/date_to."
         }
+        ToolName::FR_SEARCH_EU => "narrow the query with more words, source or date_from/date_to.",
         _ => "narrow the query with match or date_from/date_to.",
     }
 }
@@ -1337,6 +1434,9 @@ mod tests {
             ToolName::FR_GET_JUDILIBRE,
             // Calcul des délais : outil local pur, aucune erreur de corpus.
             ToolName::FR_COMPUTE_DEADLINE,
+            // Droit européen : leurs erreurs viennent de `EuLawError` (`eu_law_error`).
+            ToolName::FR_SEARCH_EU,
+            ToolName::FR_GET_EU,
         ];
         for tool in ToolName::ALL {
             assert!(
@@ -2912,6 +3012,117 @@ mod tests {
                 UpstreamCause::Decode,
                 "unexpected response from Judilibre; report it."
             )
+        );
+    }
+
+    #[test]
+    fn eu_law_errors_and_domain_errors_map_without_leaking_details() {
+        let id = EuDocId::parse("32016R0679").unwrap();
+        let rows = [
+            (
+                EuLawError::Disabled,
+                ErrorCode::ConfigError,
+                None,
+                EU_LAW_DISABLED_MESSAGE.to_owned(),
+            ),
+            (
+                EuLawError::NotFound,
+                ErrorCode::NotFound,
+                None,
+                "No European document found for CELEX:32016R0679. Check the id, try \
+                 language=\"en\", or search with fr_search_eu."
+                    .to_owned(),
+            ),
+            (
+                EuLawError::RateLimited { retry_after: Some(Duration::from_millis(1_100)) },
+                ErrorCode::RateLimited,
+                None,
+                "EU law source quota reached; retry in 2 s.".to_owned(),
+            ),
+            (
+                EuLawError::RateLimited { retry_after: Some(Duration::ZERO) },
+                ErrorCode::RateLimited,
+                None,
+                "EU law source quota reached; retry later.".to_owned(),
+            ),
+            (
+                EuLawError::RateLimited { retry_after: None },
+                ErrorCode::RateLimited,
+                None,
+                "EU law source quota reached; retry later.".to_owned(),
+            ),
+            (
+                EuLawError::InvalidRequest { status: 400 },
+                ErrorCode::UpstreamError,
+                Some(UpstreamCause::Status(400)),
+                "EU law source rejected the request (HTTP 400); report it.".to_owned(),
+            ),
+            (
+                EuLawError::Upstream {
+                    status: Some(503),
+                    retryable: true,
+                    detail: "secret".into(),
+                },
+                ErrorCode::UpstreamError,
+                Some(UpstreamCause::Status(503)),
+                "EU law source HTTP 503 (service unavailable); retry once, then report it."
+                    .to_owned(),
+            ),
+            (
+                EuLawError::Upstream { status: None, retryable: false, detail: "secret".into() },
+                ErrorCode::UpstreamError,
+                Some(UpstreamCause::Network),
+                "could not reach EU law sources (connection failed); report it.".to_owned(),
+            ),
+            (
+                EuLawError::Timeout,
+                ErrorCode::UpstreamError,
+                Some(UpstreamCause::Timeout),
+                "EU law sources did not answer in time; retry once, then report it.".to_owned(),
+            ),
+            (
+                EuLawError::Decode { detail: "secret".into() },
+                ErrorCode::UpstreamError,
+                Some(UpstreamCause::Decode),
+                EU_LAW_DECODE_MESSAGE.to_owned(),
+            ),
+            (
+                EuLawError::TooLarge { detail: "secret".into() },
+                ErrorCode::UpstreamError,
+                Some(UpstreamCause::Decode),
+                EU_LAW_TOO_LARGE_MESSAGE.to_owned(),
+            ),
+        ];
+        for (error, code, cause, message) in rows {
+            let app = eu_law_error(Some(&id), &error);
+            assert_eq!(view(&app), (Some(code), cause, message.as_str()), "{error:?}");
+            assert!(!app.message().contains("secret"));
+        }
+        assert_eq!(
+            eu_law_error(None, &EuLawError::NotFound),
+            expected_upstream(UpstreamCause::Decode, EU_LAW_DECODE_MESSAGE)
+        );
+    }
+
+    #[test]
+    fn eu_domain_errors_map_clearly() {
+        let bad_id = EuDocId::parse("BAD").unwrap_err();
+        assert!(domain(ToolName::FR_GET_EU, &bad_id).message().contains("fr_search_eu"));
+        let bad_src = lf_domain::eu::EuSourceFilter::parse("bad").unwrap_err();
+        assert_eq!(
+            domain(ToolName::FR_SEARCH_EU, &bad_src).message(),
+            "source='bad' must be one of ['all', 'eurlex', 'cjue', 'cedh']."
+        );
+        let bad_lang = lf_domain::eu::EuLanguage::parse("de").unwrap_err();
+        assert_eq!(
+            domain(ToolName::FR_SEARCH_EU, &bad_lang).message(),
+            "language='de' must be one of ['fr', 'en']."
+        );
+        let beyond = DomainError::PageBeyondReach { page: 11, page_size: 50, max: 500 };
+        assert!(
+            domain(ToolName::FR_SEARCH_EU, &beyond)
+                .message()
+                .contains("source or date_from/date_to")
         );
     }
 }

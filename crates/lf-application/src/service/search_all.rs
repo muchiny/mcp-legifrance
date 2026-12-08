@@ -11,7 +11,7 @@
 
 use std::future::Future;
 
-use crate::ports::JudicialOpenData;
+use crate::ports::{EuropeanLaw, JudicialOpenData};
 use crate::{
     audited::CallMeta,
     error::AppError,
@@ -24,8 +24,15 @@ use crate::{
 
 use super::LegalService;
 
-impl<C: LegalCorpus, A: AuditLog, K: Clock, D: TaxDoctrine, G: PublicGuidance, J: JudicialOpenData>
-    LegalService<C, A, K, D, G, J>
+impl<
+    C: LegalCorpus,
+    A: AuditLog,
+    K: Clock,
+    D: TaxDoctrine,
+    G: PublicGuidance,
+    J: JudicialOpenData,
+    E: EuropeanLaw,
+> LegalService<C, A, K, D, G, J, E>
 {
     /// `fr_search_all` : recherche dans plusieurs fonds à la fois (05 §5.13), auditée sous
     /// `fr_search_all` (métrique : somme des résultats rendus).

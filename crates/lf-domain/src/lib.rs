@@ -2,7 +2,8 @@
 //!
 //! Aucune I/O, aucun async : identifiants typés, fonds, dates civiles, ECLI,
 //! URL Légifrance, contrat de citation, entités, utilitaires texte, valeurs du BOFiP
-//! (doctrine fiscale) et de Service-Public (fiches pratiques).
+//! (doctrine fiscale), de Service-Public (fiches pratiques), de Judilibre et du droit
+//! européen (EUR-Lex, CJUE, CEDH).
 
 pub mod authority;
 pub mod citation;
@@ -14,6 +15,7 @@ pub mod doctrine;
 pub mod ecli;
 pub mod entity;
 pub mod error;
+pub mod eu;
 pub mod fond;
 pub mod guidance;
 pub mod id;

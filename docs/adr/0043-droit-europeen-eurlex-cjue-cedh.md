@@ -1,6 +1,6 @@
 # ADR-0043 — Droit européen (`EUR-Lex`, `CJUE`, `CEDH`) : port `EuropeanLaw`, crate `lf-adapter-eu` et deux outils unifiés
 
-- **Statut** : **Proposé** (accepté à la fusion de cette PR de documents ; applique la décision 7 d'[ADR-0004](0004-piste-puis-dila.md)). Décisions du propriétaire du 2026-12-07 : Q67 (cadencement en 3 jalons `MJO` → `MBH` → `MEU`) et Q70 (deux outils unifiés `fr_search_eu` et `fr_get_eu` couvrant `eurlex`, `cjue` et `cedh`).
+- **Statut** : **Accepté** (accepté à la fusion de la PR de documents #149 ; applique la décision 7 d'[ADR-0004](0004-piste-puis-dila.md) ; vérifications bloquantes **V-290** à **V-293** levées le 2026-12-08 ; choix V-294 arrêté sur l'enrichissement de 3 skills existantes sans 8ᵉ skill). Décisions du propriétaire du 2026-12-07 : Q67 (cadencement en 3 jalons `MJO` → `MBH` → `MEU`) et Q70 (deux outils unifiés `fr_search_eu` et `fr_get_eu` couvrant `eurlex`, `cjue` et `cedh`).
 - **Date** : 2026-12-07
 - **Jalons concernés** : MEU (Droit européen EUR-Lex, CJUE et CEDH, 07 §2.23), après `MBH` et après la levée de **V-290**, **V-291**, **V-292** et **V-293**. Deux nouveaux outils MCP (05 §9.5) : version mineure visée **1.12.0**.
 - **Questions liées** : Q67 (plan en 3 jalons), Q70 (2 outils unifiés `fr_search_eu` + `fr_get_eu` avec `source`), décidées le 2026-12-07.
@@ -51,11 +51,11 @@
 - La recherche SPARQL CELLAR porte sur les titres/métadonnées (pas de plein texte intégral sur tout EUR-Lex), ce que la note et `FR-112` annoncent honnêtement.
 
 ### À surveiller
-- **NON VÉRIFIÉ** [V-290 · eurlex-cellar-sparql-recherche-quotas] : requêtes SPARQL exactes (recherche FR, filtres type/date, pagination, temps de réponse, quotas et décision 2011/833/UE) (bloquant).
-- **NON VÉRIFIÉ** [V-291 · eurlex-cellar-xhtml-https-taille] : lecture HTTPS directe sur UUID CELLAR (règlement, directive consolidée, arrêt CJUE), compatibilité `LongText::from_html` et plafond 8 Mio (bloquant).
-- **NON VÉRIFIÉ** [V-292 · hudoc-api-et-corps-html-cgu] : contrat JSON HUDOC (échappement, filtres FR/EN, articles CEDH), lecture HTML `GET /app/conversion/docx/html/body`, repli EN et conditions de réutilisation HUDOC (bloquant).
-- **NON VÉRIFIÉ** [V-293 · eu-instructions-budget-et-tools-list] : compression `INSTRUCTIONS_V03` ≤ 4 000 car. avec 22 outils, `TOOLS_LIST_BUDGETS` AM-63 et `--compare` = Ajout (bloquant).
-- **NON VÉRIFIÉ** [V-294 · eu-citations-ecli-etranger-et-skill] : articulation avec `ForeignEcli` et choix enrichissement des skills existantes vs 8ᵉ skill `droit-europeen` (non bloquant avant PR 1, tranché avant release).
+- **VÉRIFIÉ (2026-12-08)** [V-290 · eurlex-cellar-sparql-recherche-quotas] : requêtes SPARQL Virtuoso `bif:contains` (accents conservés en NFC, `^^xsd:string` et filtre `work_date_document` / `work_has_resource-type`), pagination `LIMIT`/`OFFSET`, Décision 2011/833/UE lue verbatim dans `cellar-2011-833.xhtml` (`© European Union, https://eur-lex.europa.eu/`).
+- **VÉRIFIÉ (2026-12-08)** [V-291 · eurlex-cellar-xhtml-https-taille] : lecture HTTPS directe `HTTP 200` (0 redirection) sur `/resource/cellar/<uuid>…` (`cellar-tfue63.xhtml` 2,4 Kio, `cellar-2011-833.xhtml` 51 Kio, `cellar-deruyter.xhtml` 58 Kio, RGPD `32016R0679` 877 Kio, directive TVA consolidée `02006L0112-20250414`), extraction propre par `LongText::from_html` sans nouvelle crate sous le plafond 8 Mio.
+- **VÉRIFIÉ (2026-12-08)** [V-292 · hudoc-api-et-corps-html-cgu] : contrat JSON HUDOC (`/app/query/results`, `sort=kpdate Descending`, filtres `FRE`/`ENG`, plage `kpdate`), corps HTML `GET /app/conversion/docx/html/body?library=ECHR&id=<itemid>` (repli explicite `fallback_from` si la langue demandée manque), conditions HUDOC vérifiées verbatim (`© ECHR-CEDH`, reproduction gratuite privée/information/éducation uniquement ; usage commercial soumis à autorisation écrite).
+- **VÉRIFIÉ (2026-12-08)** [V-293 · eu-instructions-budget-et-tools-list] : `INSTRUCTIONS_V03` = **3 865 / 4 000 caractères** (`3 873` o, marge 135 car., 22 outils, `v0.1`/`v0.2` intacts à l'octet, 0 règle de sécurité retirée), `tools/list` = **70 159 octets**, plafond AM-63 relevé à **72 300 octets**, `lock-descriptors --compare v1.9.0` = 5 `[addition]`, 11 `[fix]`, 0 `[breaking]`.
+- **En cours (recette non bloquante)** [V-294 · eu-citations-ecli-etranger-et-skill] : choix arrêté sur l'enrichissement de 3 skills existantes (`verifier-une-regle-de-droit`, `doctrine-fiscale`, `lire-la-jurisprudence`) + `## Règles communes` harmonisé sur les 7 skills (frontmatter `description` inchangé, pas de 8ᵉ skill) ; essai de déclenchement sur le poste du propriétaire en T-MEU-21 ; articulation `ForeignEcli` reportée hors MEU.
 
 ### Tests qui la gardent
 - `lf-domain` : types `EuDocId` (CELEX, ECLI UE/CEDH, HUDOC), constructeurs de requêtes sûrs, `SourceAuthority` UE/CEDH, `FR-009`/`FR-112`/`FR-113`, 100 % régions et 0 mutant survivant.

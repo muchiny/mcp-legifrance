@@ -281,7 +281,9 @@ fn indent(depth: u16) -> String {
 #[cfg(test)]
 mod tests {
     use lf_domain::{
-        coverage::{ConfigFacts, DoctrineSource, GuidanceSource, JudilibreSource, coverage},
+        coverage::{
+            ConfigFacts, DoctrineSource, EuLawSource, GuidanceSource, JudilibreSource, coverage,
+        },
         date::{CivilDate, VersionDate},
         ecli::Ecli,
         entity::{Act, ArticleText, Decision, TextBody},
@@ -677,6 +679,7 @@ mod tests {
             doctrine: DoctrineSource::NotServed,
             guidance: GuidanceSource::NotServed,
             judilibre: JudilibreSource::NotServed,
+            eu_law: EuLawSource::NotServed,
         };
         let coverage_output = CoverageOutput {
             coverage: coverage(PisteEnvironment::Sandbox, &facts, &Fond::ALL),

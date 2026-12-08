@@ -7,7 +7,7 @@
 use std::future::Future;
 
 use super::LegalService;
-use crate::ports::JudicialOpenData;
+use crate::ports::{EuropeanLaw, JudicialOpenData};
 use crate::{
     audited::CallMeta,
     error::AppError,
@@ -18,8 +18,15 @@ use crate::{
     usecase::get_related::GetRelatedUseCase,
 };
 
-impl<C: LegalCorpus, A: AuditLog, K: Clock, D: TaxDoctrine, G: PublicGuidance, J: JudicialOpenData>
-    LegalService<C, A, K, D, G, J>
+impl<
+    C: LegalCorpus,
+    A: AuditLog,
+    K: Clock,
+    D: TaxDoctrine,
+    G: PublicGuidance,
+    J: JudicialOpenData,
+    E: EuropeanLaw,
+> LegalService<C, A, K, D, G, J, E>
 {
     /// `fr_get_related` : les liens d'un article ou d'une décision, cent au plus (05 §5.11),
     /// audité sous `fr_get_related` (métrique : nombre de liens renvoyés). `cancel` se résout quand

@@ -301,6 +301,7 @@ mod tests {
                     doctrine: lf_domain::coverage::DoctrineSource::Active,
                     guidance: lf_domain::coverage::GuidanceSource::NotServed,
                     judilibre: lf_domain::coverage::JudilibreSource::NotServed,
+                    eu_law: lf_domain::coverage::EuLawSource::NotServed,
                 },
                 &lf_domain::fond::Fond::ALL,
             ),

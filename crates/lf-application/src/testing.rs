@@ -31,6 +31,7 @@ use lf_domain::{
         Act, ArticleText, ArticleVersion, CodeListing, CompanyAgreement, Convention, Decision,
         Deliberation, RelatedLinks, SearchHit, SearchPage,
     },
+    eu::{EuDoc, EuDocId, EuLanguage, EuSearchPage, EuSearchQuery},
     guidance::{Audience, GuidanceQuery, SheetId},
     id::{AccoTextId, ArticleId, CnilTextId, DecisionId, KaliTextId, LegiTextId},
     judilibre::{CaseLawDoc, CaseLawPage, CaseLawQuery, JudilibreId},
@@ -41,8 +42,8 @@ use crate::{
     deadline::Deadline,
     ports::{
         ArticleAt, AuditError, AuditErrorKind, AuditLog, AuditRecord, CaseLawError, Clock,
-        ConfigKind, CorpusError, DoctrineError, GuidanceError, GuidanceFound, GuidanceRead,
-        JudicialOpenData, LegalCorpus, PublicGuidance, TaxDoctrine,
+        ConfigKind, CorpusError, DoctrineError, EuLawError, EuropeanLaw, GuidanceError,
+        GuidanceFound, GuidanceRead, JudicialOpenData, LegalCorpus, PublicGuidance, TaxDoctrine,
     },
 };
 
@@ -664,6 +665,92 @@ impl JudicialOpenData for FakeCaseLaw {
     }
 }
 
+/// Appel reçu par [`FakeEuropeanLaw`], avec une copie de ses arguments.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum EuLawRequest {
+    /// `EuropeanLaw::search`.
+    Search(EuSearchQuery),
+    /// `EuropeanLaw::get`.
+    Get {
+        /// Identifiant demandé.
+        id: EuDocId,
+        /// Langue demandée.
+        language: EuLanguage,
+    },
+}
+
+type EuLawResponses<T> = Mutex<VecDeque<Result<T, EuLawError>>>;
+
+/// Fausse source de droit européen (CELLAR + HUDOC) pour les tests : chaque méthode a sa file
+/// de réponses programmées et note l'appel dans `seen_requests()`.
+#[derive(Default)]
+pub struct FakeEuropeanLaw {
+    search: EuLawResponses<EuSearchPage>,
+    get: EuLawResponses<EuDoc>,
+    requests: Mutex<Vec<EuLawRequest>>,
+}
+
+impl FakeEuropeanLaw {
+    /// Fausse source sans réponse programmée.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Programme la prochaine réponse de `search`.
+    pub fn push_search(&self, response: Result<EuSearchPage, EuLawError>) {
+        lock(&self.search).push_back(response);
+    }
+
+    /// Programme la prochaine réponse de `get`.
+    pub fn push_get(&self, response: Result<EuDoc, EuLawError>) {
+        lock(&self.get).push_back(response);
+    }
+
+    /// Nombre total d'appels reçus.
+    #[must_use]
+    pub fn calls(&self) -> usize {
+        lock(&self.requests).len()
+    }
+
+    /// Appels reçus dans l'ordre.
+    #[must_use]
+    pub fn seen_requests(&self) -> Vec<EuLawRequest> {
+        lock(&self.requests).clone()
+    }
+
+    fn serve<T>(
+        &self,
+        request: EuLawRequest,
+        responses: &EuLawResponses<T>,
+        method: &str,
+    ) -> Result<T, EuLawError> {
+        lock(&self.requests).push(request);
+        lock(responses).pop_front().unwrap_or_else(|| {
+            Err(EuLawError::Decode {
+                detail: format!("FakeEuropeanLaw: no response programmed for {method}"),
+            })
+        })
+    }
+}
+
+impl EuropeanLaw for FakeEuropeanLaw {
+    fn search(
+        &self,
+        query: &EuSearchQuery,
+    ) -> impl Future<Output = Result<EuSearchPage, EuLawError>> + Send {
+        ready(self.serve(EuLawRequest::Search(query.clone()), &self.search, "search"))
+    }
+
+    fn get(
+        &self,
+        id: &EuDocId,
+        language: EuLanguage,
+    ) -> impl Future<Output = Result<EuDoc, EuLawError>> + Send {
+        ready(self.serve(EuLawRequest::Get { id: id.clone(), language }, &self.get, "get"))
+    }
+}
+
 /// Horloge figée : reçoit ses deux valeurs, pour que `lf-application` n'ait pas besoin de
 /// `chrono-tz` (R2, 02 §5.3).
 #[derive(Debug, Clone, Copy)]
@@ -1218,6 +1305,109 @@ pub(crate) mod fixtures {
         /// Réponse de lecture : `doc`, avec l'archive datée de son public.
         pub(crate) fn read(doc: GuidanceDoc) -> GuidanceRead {
             GuidanceRead { file: file(doc.audience), doc }
+        }
+    }
+
+    /// Valeurs de droit européen (EUR-Lex, CJUE, CEDH) pour les tests du crate.
+    pub(crate) mod eu {
+        use std::num::NonZeroU32;
+
+        use lf_domain::{
+            date::CivilDate,
+            eu::{
+                CelexId, EuDoc, EuDocId, EuEcli, EuLanguage, EuResourceKind, EuSearchHit,
+                EuSearchPage, EuSearchQuery, EuSource, EuSourceFilter, EuSourceUrl, EuTerms,
+                eu_citation,
+            },
+            text::LongText,
+        };
+
+        /// Identifiant CELEX de test (RGPD).
+        pub(crate) fn celex_id() -> EuDocId {
+            EuDocId::parse("32016R0679").unwrap()
+        }
+
+        /// Requête européenne par défaut.
+        pub(crate) fn query() -> EuSearchQuery {
+            EuSearchQuery {
+                terms: EuTerms::parse("RGPD").unwrap(),
+                source: EuSourceFilter::All,
+                language: EuLanguage::Fr,
+                date_from: None,
+                date_to: None,
+                page: NonZeroU32::MIN,
+                page_size: NonZeroU32::new(10).unwrap(),
+            }
+        }
+
+        /// Résultat EUR-Lex (RGPD) de titre `title`.
+        pub(crate) fn hit(title: &str) -> EuSearchHit {
+            let celex = CelexId::parse("32016R0679").unwrap();
+            let id = EuDocId::Celex(celex.clone());
+            let date = CivilDate::new(2016, 4, 27);
+            EuSearchHit {
+                citation: eu_citation(EuSource::EurLex, &id, title, date, None, Some(&celex)),
+                source_url: EuSourceUrl::for_celex(&celex, EuLanguage::Fr),
+                id,
+                source: EuSource::EurLex,
+                kind: EuResourceKind::Regulation,
+                title: title.to_owned(),
+                date,
+                ecli: None,
+                language: EuLanguage::Fr,
+            }
+        }
+
+        /// Résultat CJUE (Schrems II) de titre `title`.
+        pub(crate) fn cjue_hit(title: &str) -> EuSearchHit {
+            let ecli = EuEcli::parse("ECLI:EU:C:2020:559").unwrap();
+            let celex = CelexId::parse("62018CJ0311").unwrap();
+            let id = EuDocId::Ecli(ecli.clone());
+            let date = CivilDate::new(2020, 7, 16);
+            EuSearchHit {
+                citation: eu_citation(EuSource::Cjue, &id, title, date, Some(&ecli), Some(&celex)),
+                source_url: EuSourceUrl::for_cjue_ecli(&ecli, EuLanguage::Fr),
+                id,
+                source: EuSource::Cjue,
+                kind: EuResourceKind::CjueJudgment,
+                title: title.to_owned(),
+                date,
+                ecli: Some(ecli),
+                language: EuLanguage::Fr,
+            }
+        }
+
+        /// Page de recherche européenne.
+        pub(crate) fn page(
+            hits: Vec<EuSearchHit>,
+            has_more: bool,
+            total: Option<u64>,
+        ) -> EuSearchPage {
+            EuSearchPage { hits, has_more, total, note: None }
+        }
+
+        /// Document EUR-Lex complet (RGPD) de corps `body`.
+        pub(crate) fn doc(body: &str) -> EuDoc {
+            let celex = CelexId::parse("32016R0679").unwrap();
+            let id = EuDocId::Celex(celex.clone());
+            let date = CivilDate::new(2016, 4, 27);
+            let title = "Règlement (UE) 2016/679 (RGPD)".to_owned();
+            EuDoc {
+                citation: eu_citation(EuSource::EurLex, &id, &title, date, None, Some(&celex)),
+                source_url: EuSourceUrl::for_celex(&celex, EuLanguage::Fr),
+                id,
+                source: EuSource::EurLex,
+                kind: EuResourceKind::Regulation,
+                title,
+                date,
+                ecli: None,
+                celex: Some(celex),
+                language: EuLanguage::Fr,
+                fallback_from: None,
+                respondent: None,
+                articles: Vec::new(),
+                text: LongText::from_plain(body).unwrap(),
+            }
         }
     }
 }
@@ -1845,5 +2035,18 @@ mod tests {
         assert_eq!(case_law.get(&judilibre::id(judilibre::CC_ID)).await, Err(empty("get")));
         // Un appel qui trouve une file vide est quand même noté.
         assert_eq!(case_law.calls(), 2);
+    }
+
+    #[tokio::test]
+    async fn fake_european_law_serves_queues_and_reports_empty_queue() {
+        use fixtures::eu;
+
+        let port = FakeEuropeanLaw::new();
+        let empty = |method: &str| EuLawError::Decode {
+            detail: format!("FakeEuropeanLaw: no response programmed for {method}"),
+        };
+        assert_eq!(port.search(&eu::query()).await, Err(empty("search")));
+        assert_eq!(port.get(&eu::celex_id(), EuLanguage::Fr).await, Err(empty("get")));
+        assert_eq!(port.calls(), 2);
     }
 }

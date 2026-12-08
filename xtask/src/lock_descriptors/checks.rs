@@ -26,7 +26,7 @@ const COMMON_HINTS: [(&str, bool); 3] =
     [("readOnlyHint", true), ("destructiveHint", false), ("idempotentHint", true)];
 
 /// Outils purement locaux (zéro appel réseau, zéro entité externe) : `openWorldHint: false`
-/// (ADR-0040). Les 19 autres outils gardent `openWorldHint: true` (parité P-002 et G6).
+/// (ADR-0040). Les 21 autres outils gardent `openWorldHint: true` (parité P-002 et G6).
 const CLOSED_WORLD_TOOLS: [&str; 1] = ["fr_compute_deadline"];
 
 /// Budgets de `tools/list` en octets (05 §6.6) : jalon v0.1, v0.2, v0.3. Valeurs initiales pour
@@ -44,8 +44,11 @@ const CLOSED_WORLD_TOOLS: [&str; 1] = ["fr_compute_deadline"];
 /// `ETAT_GLOSSARY_SHORT` sur `fr_get_convention`, après ML (58 792 octets) : 59 603 octets mesurés
 /// (61 391,09 avec 3 %), soit 61 400. Le jalon MT (ADR-0040, AM-108) ajoute `fr_compute_deadline`
 /// (20ᵉ outil, `openWorldHint: false`) : 62 843 octets mesurés (64 728,29 avec 3 %), soit 64 800.
+/// Le jalon MBH (ADR-0042) monte la mesure à 63 445 octets sans relever le plafond. Le jalon MEU
+/// (ADR-0043) ajoute `fr_search_eu` et `fr_get_eu` (21ᵉ et 22ᵉ outils) : 70 159 octets mesurés
+/// (72 263,77 avec 3 %), soit 72 300.
 /// Le test `descriptor_size_budget` de `lf-adapter-mcp` porte la même valeur.
-const TOOLS_LIST_BUDGETS: [usize; 3] = [20_000, 24_000, 64_800];
+const TOOLS_LIST_BUDGETS: [usize; 3] = [20_000, 24_000, 72_300];
 
 /// Outils qui n'existent qu'à partir de v0.2 (M6) et de v0.3 (M7) : ils fixent le budget.
 const V02_TOOLS: [&str; 2] = ["fr_verify_citations", "fr_resolve"];
@@ -853,7 +856,7 @@ mod tests {
             run(&v01, VERSION).errors,
             ["tools/list is 20001 bytes, over the 20000 bytes budget (05 §6.6)"]
         );
-        for (extra, budget) in [("fr_resolve", 24_000), ("fr_search_all", 64_800)] {
+        for (extra, budget) in [("fr_resolve", 24_000), ("fr_search_all", 72_300)] {
             let mut bigger = surface();
             bigger.tools.insert(extra.to_owned(), tool(extra));
             padded(&mut bigger, budget);

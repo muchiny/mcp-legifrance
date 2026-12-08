@@ -39,6 +39,7 @@ use std::{
 };
 
 use lf_adapter_bofip::BofipConfig;
+use lf_adapter_eu::EuLawConfig;
 use lf_adapter_piste::{
     ConfigProblem, ConfigWarning, PisteConfig, PisteCredentials, PisteEndpoints, PisteTuning,
     RateQuota,
@@ -47,7 +48,7 @@ use lf_adapter_service_public::ServicePublicConfig;
 use lf_application::{
     audited::AuditMode,
     ports::PisteEnvironment,
-    service::{ConfigurationState, DoctrineSource, GuidanceSource, JudilibreSource},
+    service::{ConfigurationState, DoctrineSource, EuLawSource, GuidanceSource, JudilibreSource},
 };
 use secrecy::SecretString;
 use tracing_subscriber::EnvFilter;
@@ -90,6 +91,8 @@ const BOFIP: &str = "LF_BOFIP";
 const SERVICE_PUBLIC: &str = "LF_SERVICE_PUBLIC";
 /// `LF_JUDILIBRE` : source des décisions de justice (Judilibre, jalon MJ), `on` ou `off`.
 const JUDILIBRE: &str = "LF_JUDILIBRE";
+/// `LF_EU_LAW` : source du droit européen (CELLAR / HUDOC, jalon MEU), `on` ou `off`.
+const EU_LAW: &str = "LF_EU_LAW";
 
 /// Équivalent hérité de `LF_PISTE_CLIENT_ID`.
 const LEGACY_CLIENT_ID: &str = "FR_ELI_CLIENT_ID";
@@ -115,7 +118,7 @@ const IGNORED_LEGACY: [&str; 5] = [
 /// Variables dont la valeur est lue : la liste fermée de 00 §1, `LF_DILA_DIR` (M9, à ajouter à 00 §1
 /// et à 02 §8.2), `LF_BOFIP` (jalon MB), `LF_SERVICE_PUBLIC` (jalon MS), `LF_JUDILIBRE` (jalon MJ)
 /// et les `FR_ELI_*` de compatibilité.
-const READ_VARIABLES: [&str; 23] = [
+const READ_VARIABLES: [&str; 24] = [
     PISTE_ENV,
     CLIENT_ID,
     CLIENT_SECRET,
@@ -134,6 +137,7 @@ const READ_VARIABLES: [&str; 23] = [
     BOFIP,
     SERVICE_PUBLIC,
     JUDILIBRE,
+    EU_LAW,
     LEGACY_CLIENT_ID,
     LEGACY_CLIENT_SECRET,
     LEGACY_OAUTH_URL,
@@ -429,6 +433,33 @@ impl CaseLawSource {
     }
 }
 
+/// Source du droit européen (CELLAR / HUDOC, ADR-0043) : 100 % open data sans compte PISTE.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum EuLawSourceConfig {
+    /// CELLAR (`publications.europa.eu`) et HUDOC (`hudoc.echr.coe.int`), HTTPS fixé.
+    On(EuLawConfig),
+    /// Source coupée (`LF_EU_LAW=off`, valeur invalide ou mode hors ligne).
+    Off(SourceOff),
+}
+
+impl EuLawSourceConfig {
+    /// Nom de la source dans le journal de démarrage.
+    pub(crate) fn label(&self) -> &'static str {
+        match self {
+            Self::On(_) => "cellar+hudoc",
+            Self::Off(reason) => reason.shown(),
+        }
+    }
+
+    /// L'état que `fr_coverage` rend : source active (FR-112) ou coupée (FR-113).
+    pub(crate) fn coverage(&self) -> EuLawSource {
+        match self {
+            Self::On(_) => EuLawSource::Active,
+            Self::Off(_) => EuLawSource::Off,
+        }
+    }
+}
+
 /// Réglages de l'audit (00 §1).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct AuditSettings {
@@ -460,6 +491,8 @@ pub(crate) struct AppConfig {
     pub(crate) service_public: ServicePublicSource,
     /// Source des décisions de justice : Judilibre, ou rien (`LF_JUDILIBRE`, jalon MJ).
     pub(crate) judilibre: CaseLawSource,
+    /// Source du droit européen : CELLAR + HUDOC, ou rien (`LF_EU_LAW`, jalon MEU).
+    pub(crate) eu_law: EuLawSourceConfig,
 }
 
 /// Avertissement ou problème relevé en lisant la configuration (jamais de secret ni de valeur lue).
@@ -512,6 +545,8 @@ pub(crate) enum Notice {
     InvalidServicePublic,
     /// `LF_JUDILIBRE` n'est ni `on` ni `off` : la source de Judilibre est coupée (échec fermé).
     InvalidJudilibre,
+    /// `LF_EU_LAW` n'est ni `on` ni `off` : la source de droit européen est coupée (échec fermé).
+    InvalidEuLaw,
     /// Identifiants PISTE absents : mode dégradé.
     CredentialsMissing,
 }
@@ -528,6 +563,7 @@ impl Notice {
                 | Self::InvalidBofip
                 | Self::InvalidServicePublic
                 | Self::InvalidJudilibre
+                | Self::InvalidEuLaw
                 | Self::CredentialsMissing
         )
     }
@@ -578,6 +614,9 @@ impl fmt::Display for Notice {
             }
             Self::InvalidJudilibre => {
                 write!(f, "{JUDILIBRE} must be on or off: the Judilibre source is turned off")
+            }
+            Self::InvalidEuLaw => {
+                write!(f, "{EU_LAW} must be on or off: the European law source is turned off")
             }
             Self::CredentialsMissing => {
                 write!(f, "PISTE credentials missing: set {CLIENT_ID} and {CLIENT_SECRET}")
@@ -1137,6 +1176,7 @@ pub(crate) fn load(env: &impl EnvSource) -> Loaded {
     let service_public_off = reader.switch(SERVICE_PUBLIC, Notice::InvalidServicePublic, offline);
     let judilibre_off = reader.switch(JUDILIBRE, Notice::InvalidJudilibre, offline);
     let judilibre = judilibre_off.map_or(CaseLawSource::On, CaseLawSource::Off);
+    let eu_law_off = reader.switch(EU_LAW, Notice::InvalidEuLaw, offline);
 
     // Les variables héritées jamais lues ne sont que signalées.
     for variable in IGNORED_LEGACY {
@@ -1157,6 +1197,17 @@ pub(crate) fn load(env: &impl EnvSource) -> Loaded {
     let service_public = service_public_off.map_or_else(
         || ServicePublicSource::On(ServicePublicConfig::new(USER_AGENT.to_owned(), tool_deadline)),
         ServicePublicSource::Off,
+    );
+    // Le client droit européen reprend le `User-Agent`, le délai par requête et l'échéance.
+    let eu_law = eu_law_off.map_or_else(
+        || {
+            EuLawSourceConfig::On(EuLawConfig::new(
+                USER_AGENT.to_owned(),
+                request_timeout,
+                tool_deadline,
+            ))
+        },
+        EuLawSourceConfig::Off,
     );
     let tuning = PisteTuning {
         request_timeout,
@@ -1188,11 +1239,14 @@ pub(crate) fn load(env: &impl EnvSource) -> Loaded {
             guidance: service_public.coverage(),
             // Le serveur sert les deux outils de Judilibre : la source est active ou coupée.
             judilibre: judilibre.coverage(),
+            // Le serveur sert les deux outils droit européen : la source est active ou coupée.
+            eu_law: eu_law.coverage(),
         },
         source,
         bofip,
         service_public,
         judilibre,
+        eu_law,
     };
     Loaded { config, notices: reader.notices, lines: reader.lines }
 }
@@ -1348,11 +1402,20 @@ mod tests {
                 doctrine: DoctrineSource::Active,
                 guidance: GuidanceSource::Active,
                 judilibre: JudilibreSource::Active,
+                eu_law: EuLawSource::Active,
             }
         );
         assert_eq!(config.bofip, default_bofip());
         assert_eq!(config.service_public, default_service_public());
         assert_eq!(config.judilibre, CaseLawSource::On);
+        assert_eq!(
+            config.eu_law,
+            EuLawSourceConfig::On(EuLawConfig::new(
+                USER_AGENT.to_owned(),
+                Duration::from_secs(40),
+                Duration::from_secs(60),
+            ))
+        );
     }
 
     #[test]
@@ -2414,9 +2477,9 @@ mod tests {
             assert_eq!(offline.config.judilibre, CaseLawSource::Off(SourceOff::Offline), "{dir}");
             assert_eq!(offline.config.configuration.judilibre, JudilibreSource::Off, "{dir}");
             assert!(!offline.notices.contains(&Notice::InvalidJudilibre), "{dir}");
-            // La dernière ligne : après celles du BOFiP et de Service-Public.
+            // La ligne Judilibre est présente (avant celle du droit européen).
             assert_eq!(
-                offline.lines.last(),
+                offline.lines.iter().find(|line| line.name == JUDILIBRE),
                 Some(&judilibre_line(Source::Default, "off (LF_DILA_DIR is set)", LineState::Ok)),
                 "{dir}"
             );
@@ -2448,6 +2511,69 @@ mod tests {
         assert_eq!(off(SourceOff::Offline), "off (LF_DILA_DIR is set)");
     }
 
+    // --- Droit européen : LF_EU_LAW (jalon MEU) --------------------------------------------------
+
+    fn eu_law_line(source: Source, value: &str, state: LineState) -> SettingLine {
+        SettingLine { name: EU_LAW, source, value: value.to_owned(), state }
+    }
+
+    fn default_eu_law() -> EuLawSourceConfig {
+        EuLawSourceConfig::On(EuLawConfig::new(
+            USER_AGENT.to_owned(),
+            Duration::from_secs(40),
+            Duration::from_secs(60),
+        ))
+    }
+
+    #[test]
+    fn lf_eu_law_defaults_switches_fails_closed_and_follows_offline() {
+        for pairs in [&[][..], &[(EU_LAW, "  ")]] {
+            let loaded = with_credentials(pairs);
+            assert_eq!(loaded.config.eu_law, default_eu_law());
+            assert_eq!(loaded.config.configuration.eu_law, EuLawSource::Active);
+            assert_eq!(loaded.lines.len(), 14);
+        }
+        let bare = loaded(&[]);
+        assert_eq!(bare.config.eu_law, default_eu_law());
+        assert_eq!(bare.config.configuration.eu_law, EuLawSource::Active);
+
+        for (raw, expected, state, shown) in [
+            ("on", default_eu_law(), EuLawSource::Active, "on"),
+            (" OFF ", EuLawSourceConfig::Off(SourceOff::Requested), EuLawSource::Off, "off"),
+        ] {
+            let loaded = with_credentials(&[(EU_LAW, raw)]);
+            assert_eq!(loaded.config.eu_law, expected, "{raw}");
+            assert_eq!(loaded.config.configuration.eu_law, state, "{raw}");
+            assert_eq!(
+                loaded.lines.last(),
+                Some(&eu_law_line(Source::Variable(EU_LAW), shown, LineState::Ok)),
+                "{raw}"
+            );
+        }
+
+        let invalid = with_credentials(&[(EU_LAW, "zzsentinellezz")]);
+        assert_eq!(invalid.config.eu_law, EuLawSourceConfig::Off(SourceOff::Invalid));
+        assert_eq!(invalid.config.configuration.eu_law, EuLawSource::Off);
+        assert_eq!(invalid.notices, [Notice::InvalidEuLaw]);
+        assert!(!invalid.is_valid());
+        assert_eq!(
+            Notice::InvalidEuLaw.to_string(),
+            "LF_EU_LAW must be on or off: the European law source is turned off"
+        );
+        assert!(!logs_of(&invalid).contains("zzsentinellezz"));
+
+        let offline = loaded(&[(DILA_DIR, "relative/index")]);
+        assert_eq!(offline.config.eu_law, EuLawSourceConfig::Off(SourceOff::Offline));
+        assert_eq!(
+            offline.lines.last(),
+            Some(&eu_law_line(Source::Default, "off (LF_DILA_DIR is set)", LineState::Ok))
+        );
+        let forced = loaded(&[(DILA_DIR, "relative/index"), (EU_LAW, "on")]);
+        assert_eq!(forced.config.eu_law, default_eu_law());
+        assert_eq!(default_eu_law().label(), "cellar+hudoc");
+        assert_eq!(EuLawSourceConfig::Off(SourceOff::Requested).label(), "off");
+    }
+
     // --- Source locale DILA (M9) ----------------------------------------------------------------
 
     #[test]
@@ -2476,9 +2602,9 @@ mod tests {
         // L'index local est un instantané ; PISTE, même avec des identifiants, n'en est pas un.
         assert!(local.config.configuration.local_snapshot);
         // La ligne de `check-config` vient après les quatorze autres, et seulement si définie ;
-        // celles de `LF_BOFIP`, `LF_SERVICE_PUBLIC` et `LF_JUDILIBRE` la suivent, les trois
-        // sources étant coupées d'office en mode hors ligne.
-        assert_eq!(local.lines.len(), 18);
+        // celles de `LF_BOFIP`, `LF_SERVICE_PUBLIC`, `LF_JUDILIBRE` et `LF_EU_LAW` la suivent, les
+        // quatre sources étant coupées d'office en mode hors ligne.
+        assert_eq!(local.lines.len(), 19);
         let shown = &local.lines[14];
         assert_eq!(shown.name, DILA_DIR);
         assert_eq!(shown.source, Source::Variable(DILA_DIR));
@@ -2735,6 +2861,10 @@ mod tests {
             (BURST, LEAK.to_owned()),
             (CONCURRENCY, LEAK.to_owned()),
             (MOJIBAKE_REPAIR, LEAK.to_owned()),
+            (BOFIP, LEAK.to_owned()),
+            (SERVICE_PUBLIC, LEAK.to_owned()),
+            (JUDILIBRE, LEAK.to_owned()),
+            (EU_LAW, LEAK.to_owned()),
             ("PISTE_CLIENT_SECRET", LEAK.to_owned()),
             ("FR_ELI_CACHE_DIR", LEAK.to_owned()),
         ];
@@ -2776,6 +2906,8 @@ mod tests {
             Notice::DilaDir(DilaDirProblem::NotAbsolute),
             Notice::InvalidBofip,
             Notice::InvalidServicePublic,
+            Notice::InvalidJudilibre,
+            Notice::InvalidEuLaw,
             Notice::Problem(ConfigProblem::invalid_env("x")),
         ];
         for notice in problems {
@@ -2929,6 +3061,7 @@ mod tests {
             "LF_BOFIP",
             "LF_SERVICE_PUBLIC",
             "LF_JUDILIBRE",
+            "LF_EU_LAW",
         ];
         let legacy = [
             "FR_ELI_CLIENT_ID",

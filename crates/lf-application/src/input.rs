@@ -354,6 +354,36 @@ pub struct CompleteInput {
     pub value: Option<String>,
 }
 
+/// Arguments de `fr_search_eu` (jalon MEU, ADR-0043).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct SearchEuInput {
+    /// Mots recherchés (accents conservés).
+    pub query: Option<String>,
+    /// Source cible (`all`, `eurlex`, `cjue`, `cedh`).
+    pub source: Option<String>,
+    /// Langue préférée (`fr` par défaut, `en`).
+    pub language: Option<String>,
+    /// Date minimale (`AAAA-MM-JJ`).
+    pub date_from: Option<String>,
+    /// Date maximale (`AAAA-MM-JJ`).
+    pub date_to: Option<String>,
+    /// Page demandée (à partir de 1).
+    pub page: Option<i64>,
+    /// Résultats par page (`1..=50`, défaut 10).
+    pub page_size: Option<i64>,
+}
+
+/// Arguments de `fr_get_eu` (jalon MEU, ADR-0043).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct GetEuInput {
+    /// Identifiant CELEX, ECLI (UE ou CEDH) ou HUDOC.
+    pub id: Option<String>,
+    /// Langue préférée (`fr` par défaut, `en`).
+    pub language: Option<String>,
+    /// Paramètres de lecture progressive.
+    pub reading: ReadingInput,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -435,6 +465,8 @@ mod tests {
         assert_eq!(format!("{CoverageInput:?}"), "CoverageInput");
         assert_eq!(SearchAllInput::default().fonds, None);
         assert_eq!(ComputeDeadlineInput::default().start_date, None);
+        assert_eq!(SearchEuInput::default().query, None);
+        assert_eq!(GetEuInput::default().id, None);
         assert_eq!(CompleteInput::default(), CompleteInput { argument: None, value: None });
         // Clone et égalité : un test de cas d'usage compare ce qu'il a passé à ce qu'il a reçu.
         let input = ResolveInput { citation: Some("art. 9".to_owned()), date: None };

@@ -10,9 +10,9 @@
   },
   "eras_identical": true,
   "instructions": {
-    "chars": 3977,
-    "sha256": "9904a001cad893552b7c701b64d96a2270fcd4b5129ba38d67aa162539df7feb",
-    "text": "French law from Légifrance through the official PISTE API (read-only): consolidated laws and decrees (LODA), codes (CODE), Cour de cassation and courts of appeal (JURI), Conseil constitutionnel (CONSTIT), Conseil d'État and administrative courts (CETAT), CNIL deliberations (CNIL), collective labour agreements (KALI) and company agreements (ACCO). Use them for any question on French law or case law.\n\n## Workflow\n1. Find: `fr_search` searches one fond (`page`, `has_more`); `fr_search_all` samples several fonds; `fr_resolve` maps a citation (article, law, ECLI, case number) to Legifrance ids.\n2. Read by id prefix: LEGITEXT -> `fr_get_act` (metadata and table of contents); LEGIARTI or KALIARTI -> `fr_get_text`; JURITEXT, CONSTEXT or CETATEXT -> `fr_get_decision`; CNILTEXT -> `fr_get_deliberation`; KALITEXT -> `fr_get_convention`; ACCOTEXT -> `fr_get_company_agreement` (metadata only: the full text is a .docx on Légifrance).\n3. Check: `fr_verify_citations` checks draft citations against official records; `fr_get_related` lists an article or decision's citing/cited links; `fr_diff_article` compares two article versions.\n4. Limits: `fr_coverage` lists gaps and whether the PISTE sandbox is active.\n5. Tax doctrine: `fr_search_bofip` -> `fr_get_bofip` read BOFiP: tax administration's reading in force today, not the law.\n6. Guidance: `fr_search_service_public` -> `fr_get_service_public` read Service-Public (DILA): plain-language guidance, not the law; `legal_references` lists its texts.\n7. Rulings: `fr_search_judilibre` -> `fr_get_judilibre` read Judilibre (Cour de cassation open data, appeal/lower courts); never to assess a judge.\n8. Deadlines: `fr_compute_deadline` computes legal deadlines offline (`mode`, `territory`, holidays); read the law first for duration and start, never guess.\n\n## Long texts\n`fr_get_text`, `fr_get_decision` and `fr_get_deliberation` return a short summary by default. A summary is never the whole text: pass `detail=\"full\"` before quoting a threshold, amount or rate; while `next_offset` is present, call again with `offset` set to it. To reach the relevant part directly, pass `focus` with a few words: you get the best passages and their `offset`.\n\n## Hard rules\n- Cite every source with its `citation` and `source_url`; for case law add the `ecli` when present.\n- Never invent an id, an ECLI, an ELI or a citation: take each one from tool output. Many CAA and TA decisions have no ECLI.\n- ELI: none from the API for legislation. `source_url` is the stable Légifrance page, not an ELI; an `eli` field appears only when the API provides one.\n- Attribution: Source : Légifrance / DILA — Licence Ouverte 2.0. When you reuse the data, give this source and the consultation date (`consulted_on` in `fr_coverage`).\n- Versions default to today's date in Paris; to get the law in force on another day, pass `date` to `fr_get_act` (`version_date` in `fr_search`) as YYYY-MM-DD, then read the article ids of that version with `fr_get_text`. Texts are verbatim (table cells are joined with \" | \"): this server does not decide whether a provision applies to a case.\n- `etat`: VIGUEUR, VIGUEUR_ETEN, VIGUEUR_NON_ETEN, ABROGE_DIFF in force; VIGUEUR_DIFF not yet; MODIFIE, ABROGE, PERIME no longer; DENONCE may still apply (list: `etat` field).\n- An empty result does not mean the law is silent: call `fr_coverage` and tell the user what is missing.\n\n## Errors\nA failed call returns isError with a text that starts with a code:\n- `[invalid_arg]` an argument is missing or malformed: fix it as the message says.\n- `[not_found]` nothing exists for that id: search again.\n- `[rate_limited]` PISTE quota reached: wait the delay given, then retry.\n- `[upstream_error]` Légifrance/PISTE failure: retry if the message asks, else report it.\n- `[config_error]` credentials or settings are missing or rejected: ask the user to fix the configuration.\n- `[audit_error]` the local audit log could not be written, so the result was withheld: tell the user."
+    "chars": 3865,
+    "sha256": "5e78da55500435595f192f7f432617e8865cbd2699294fe83c7551f8875446bf",
+    "text": "French law from Légifrance through the official PISTE API (read-only): consolidated laws and decrees (LODA), codes (CODE), Cour de cassation and courts of appeal (JURI), Conseil constitutionnel (CONSTIT), Conseil d'État and administrative courts (CETAT), CNIL deliberations (CNIL), collective labour agreements (KALI) and company agreements (ACCO). Use them for any question on French law or case law.\n\n## Workflow\n1. Find: `fr_search` searches one fond (`page`, `has_more`); `fr_search_all` samples fonds; `fr_resolve` turns a citation into official ids.\n2. Read by id prefix: LEGITEXT -> `fr_get_act` (metadata and table of contents); LEGIARTI or KALIARTI -> `fr_get_text`; JURITEXT, CONSTEXT or CETATEXT -> `fr_get_decision`; CNILTEXT -> `fr_get_deliberation`; KALITEXT -> `fr_get_convention`; ACCOTEXT -> `fr_get_company_agreement` (metadata only: the full text is a .docx on Légifrance).\n3. Check: `fr_verify_citations` checks citations; `fr_get_related` lists citing/cited links; `fr_diff_article` diffs two article versions.\n4. Limits: `fr_coverage` lists gaps and sandbox status.\n5. BOFiP: `fr_search_bofip` -> `fr_get_bofip` read tax doctrine (current or `version_date`), not the law.\n6. Guidance: `fr_search_service_public` -> `fr_get_service_public` read Service-Public (DILA), not the law; `legal_references` lists texts.\n7. Judilibre: `fr_search_judilibre` -> `fr_get_judilibre` read Cour de cassation/appeal/lower court rulings; never to assess a judge.\n8. Deadlines: `fr_compute_deadline` computes deadlines offline (`mode`, `territory`); read law for duration/start first.\n9. EU/ECHR: `fr_search_eu` -> `fr_get_eu` read EUR-Lex, CJEU (CELLAR) and ECHR (HUDOC), no PISTE account.\n\n## Long texts\n`fr_get_text`, `fr_get_decision` and `fr_get_deliberation` return a short summary by default. A summary is never the whole text: pass `detail=\"full\"` before quoting a threshold, amount or rate; while `next_offset` is present, call again with `offset` set to it. To reach the relevant part directly, pass `focus` with a few words: you get the best passages and their `offset`.\n\n## Hard rules\n- Cite every source with its `citation` and `source_url`; for case law add the `ecli` when present.\n- Never invent an id, an ECLI, an ELI or a citation: take each one from tool output. Many CAA and TA decisions have no ECLI.\n- ELI: none from the API for legislation. `source_url` is the stable Légifrance page, not an ELI; an `eli` field appears only when the API provides one.\n- Attribution: Source : Légifrance / DILA — Licence Ouverte 2.0. When you reuse the data, give this source and the consultation date (`consulted_on` in `fr_coverage`).\n- Versions default to today's date in Paris; to get the law in force on another day, pass `date` to `fr_get_act` (`version_date` in `fr_search`) as YYYY-MM-DD, then read the article ids of that version with `fr_get_text`. Texts are verbatim (table cells are joined with \" | \"): this server does not decide whether a provision applies to a case.\n- `etat`: VIGUEUR, VIGUEUR_ETEN, VIGUEUR_NON_ETEN, ABROGE_DIFF in force; VIGUEUR_DIFF not yet; MODIFIE, ABROGE, PERIME no longer; DENONCE may still apply (list: `etat` field).\n- An empty result does not mean the law is silent: call `fr_coverage` and tell the user what is missing.\n\n## Errors\nA failed call returns isError with a text that starts with a code:\n- `[invalid_arg]` an argument is missing or malformed: fix it as the message says.\n- `[not_found]` nothing exists for that id: search again.\n- `[rate_limited]` PISTE quota reached: wait the delay given, then retry.\n- `[upstream_error]` Légifrance/PISTE failure: retry if the message asks, else report it.\n- `[config_error]` credentials or settings are missing or rejected: ask the user to fix the configuration.\n- `[audit_error]` the local audit log could not be written, so the result was withheld: tell the user."
   },
   "lock_format": 1,
   "prompts": {
@@ -109,8 +109,8 @@
   },
   "server_version": "1.9.0",
   "sizes": {
-    "instructions_chars": 3977,
-    "tools_list_bytes": 63445
+    "instructions_chars": 3865,
+    "tools_list_bytes": 70159
   },
   "skills": {
     "calculer-un-delai": {
@@ -118,101 +118,101 @@
         "description": "À charger pour calculer une date limite ou vérifier si un délai légal français est encore ouvert : « jusqu'à quand puis-je contester / faire recours / réclamer / me rétracter », « quel est le dernier jour utile », « le délai est-il dépassé ou prescrit », « mon délai tombe un samedi, dimanche ou jour férié », « délai franc administratif », « jours ouvrables ou ouvrés », « fin d'année fiscale ». Lit d'abord la durée et le point de départ dans le texte officiel, puis calcule l'échéance avec fr_compute_deadline. Ne pas charger pour savoir quel texte s'appliquait à une date passée ou ce qu'une réforme a changé (droit-a-une-date), pour expliquer une règle sans calcul d'échéance (verifier-une-regle-de-droit), pour une démarche générale (droits-et-demarches) ni pour contrôler les citations d'un document (verifier-des-citations).",
         "files": {
           "SKILL.md": {
-            "sha256": "06e1be03391daf103977f03d48a7114840d6bb22dfbf4b5ca5a489949892c704",
-            "size": 10164
+            "sha256": "33269e3cf8432b82d05cf92171e5d8f296a11cfab25cb2b6e9978b40a0e3ddb6",
+            "size": 10205
           }
         },
         "name": "calculer-un-delai",
         "uri": "skill://calculer-un-delai/SKILL.md"
       },
-      "sha256": "b31df434f04a6c10c6cc4efbd7b8e65f8e43c5f5b0030dac1c2b9a8048c3ebef"
+      "sha256": "46f2aacb7c7bcfea9cd7db9cff01f26292160c310ac81c2fdf2047d235486827"
     },
     "doctrine-fiscale": {
       "descriptor": {
         "description": "Répondre à une question d'impôt français en lisant la loi fiscale puis la position publiée de l'administration fiscale (BOFiP). À charger quand la réponse dépend de ce que l'administration admet ou précise, par exemple « que dit l'administration fiscale sur… », « y a-t-il une tolérance », « un exemple de calcul », « l'administration m'a répondu que… », « peut-on s'appuyer sur la doctrine » ou les garanties des articles L. 80 A et L. 80 B du livre des procédures fiscales, ainsi que pour toute question de pénalités, d'intérêts de retard ou de délais de reprise fiscaux. Ne pas charger pour lire un article de loi fiscale (taux, seuil, abattement) sans question de doctrine, pour un impôt étranger, pour une décision de justice, pour vérifier les références d'un document, ni pour une aide ou une démarche à accomplir.",
         "files": {
           "SKILL.md": {
-            "sha256": "fe541b6a2326466253795ac7944559aac86836fb49aac6d5535a6b1c2d4f2176",
-            "size": 10728
+            "sha256": "800f78b4e4c905a41cdeda54f7fcb14aad2c2bf4df21e9bdd7ff648a26a87ca7",
+            "size": 10994
           }
         },
         "name": "doctrine-fiscale",
         "uri": "skill://doctrine-fiscale/SKILL.md"
       },
-      "sha256": "02e396b2ae009f287ecc441954f62ff6ed6ac27a6d2106027076a5807cd23d48"
+      "sha256": "b2bb0de5830589b1a51ccff1c98e20c9f7d0d1e0c6d0eec0d880eafe9d0d439a"
     },
     "droit-a-une-date": {
       "descriptor": {
         "description": "À charger pour savoir quelle règle de droit français s'appliquait, ou s'appliquera, à une date précise : « quelle règle s'appliquait le… », « qu'est-ce qui a changé au 1er janvier », « depuis quand ce texte s'applique-t-il », « ce texte a-t-il été modifié ou abrogé depuis », « une réforme s'applique-t-elle à un fait passé » (décès, vente, acte, année de revenus), « qu'est-ce qui a changé dans cet article ». Lit la version d'un texte à la date du fait et compare deux versions. Ne pas charger pour une question sur le droit d'aujourd'hui seul (que dit la loi, est-ce légal, ce texte est-il en vigueur), pour contrôler les références d'un document, pour chercher des décisions de justice, pour la doctrine fiscale ni pour une aide ou une démarche.",
         "files": {
           "SKILL.md": {
-            "sha256": "4b52f9ed529f22c684e483527b6a8ccea6b27e01ef3da0216f2af9e0395bf61a",
-            "size": 11196
+            "sha256": "a2da2176d34e8eaf8bb1939283b9160cb95a7be5129d8b9c72507f20b0430c84",
+            "size": 11468
           }
         },
         "name": "droit-a-une-date",
         "uri": "skill://droit-a-une-date/SKILL.md"
       },
-      "sha256": "47db0354cb3eaadc90135f87503182891544d19864e6a9430eb010cd0d2996fa"
+      "sha256": "f11a91b3112d4db3568b79da3c576fd2fb47bd498f0e7bd5bd63d0d668550683"
     },
     "droits-et-demarches": {
       "descriptor": {
         "description": "Aider à trouver ses droits et démarches en France avec les fiches Service-Public, trouver quelles fiches expliquent un article de loi cité, puis vérifier le point précis dans la loi. À charger pour « ai-je droit à une aide, un congé, une allocation », « peut-on cumuler cette aide avec… », « quelle démarche, quelles pièces, quel formulaire », « comment déclarer, demander, contester une décision administrative », « comment créer ou fermer mon activité », ou « quelle fiche explique cet article de loi », en matière de logement, de travail, de famille, de papiers ou d'entreprise. La fiche est un guide, le texte cité prime. À ne pas charger pour une question de droit général sans démarche ni aide (que dit la loi, est-ce légal, quel délai, quelle sanction), pour une règle à une date passée, pour vérifier un contrat ou un courrier, pour la jurisprudence ou un risque devant un tribunal, pour un droit hors de France, ni pour la position de l'administration fiscale.",
         "files": {
           "SKILL.md": {
-            "sha256": "101eebaf763d02f079f27dddd9f07e4fa96ba4115d41ebd742bcf1766c21b74e",
-            "size": 10280
+            "sha256": "ba8f698a09eb7129d9c7d77619c4752de27b756668fecccc06cdf90f08c29d44",
+            "size": 10321
           }
         },
         "name": "droits-et-demarches",
         "uri": "skill://droits-et-demarches/SKILL.md"
       },
-      "sha256": "08d18f01583bf84757fbff7755210ef849f756b2227e0ca7442586ae81b8e166"
+      "sha256": "ebc12afbc80e9f88ca3d1af30909e3367bd19404096b7ba7d28e7c5d04814986"
     },
     "lire-la-jurisprudence": {
       "descriptor": {
         "description": "Chercher, lire et citer des décisions de justice françaises avec le serveur MCP legifrance. À charger quand l'utilisateur veut savoir comment les juges ont tranché ou tranchent une question - « y a-t-il une jurisprudence sur… », « que disent les tribunaux », « les juges ont-ils déjà tranché », « quelle indemnité les juges accordent-ils en pratique » - ou veut lire ou analyser un arrêt, un jugement ou une délibération de la CNIL (Cour de cassation, cours d'appel, tribunaux, prud'hommes, Conseil d'État, Conseil constitutionnel, CNIL, numéro de pourvoi, ECLI). Lit d'abord le texte qui prévoit la sanction ou le délai d'action, puis les décisions. Ne pas charger pour une question sur ce que dit la loi ou ce que l'on risque selon la loi (sanction, amende, délai), pour une règle à une date passée, pour vérifier les citations d'un document, pour l'impôt, ni pour une démarche ou un recours administratif à accomplir. Ne sert jamais à évaluer un juge ou un greffier.",
         "files": {
           "SKILL.md": {
-            "sha256": "86ddd3d5fffe1adee7bbf426d7c9cad8fff2331eeabca6fbd1a0d98efaabfeb3",
-            "size": 11697
+            "sha256": "46bf33bcc010b769733bedbf5fc7f0ef7c4b520bb9d3a5d0e48a9049e3adbb49",
+            "size": 12741
           }
         },
         "name": "lire-la-jurisprudence",
         "uri": "skill://lire-la-jurisprudence/SKILL.md"
       },
-      "sha256": "f23df14020e6e6891c5476c285d78900351fc27b3b9b28dfd8d98410d30fb89e"
+      "sha256": "57652de82f1b67e1d8ac9adf08dbce1e9e8b822a94e13338c6583ebb4387ca71"
     },
     "verifier-des-citations": {
       "descriptor": {
         "description": "Contrôler les références juridiques françaises déjà écrites dans un document ou une réponse (contrat, courrier, brouillon, réponse à relire). À charger pour « vérifie les articles cités dans ce contrat, ce courrier, ce brouillon, cette réponse », « ces articles existent-ils », « le bailleur, l'employeur, l'assureur, l'avocat ou l'administration cite tel article, est-ce exact », « cette convention collective dit-elle bien cela ». Extrait les références (articles, lois, décisions, BOI), vérifie qu'elles existent et qu'elles sont en vigueur, puis lit chaque texte pour voir s'il dit ce qu'on lui prête. Ne contrôle pas la validité d'une clause. Ne pas charger quand aucune référence n'est écrite ou qu'il faut juger le fond (« que dit la loi sur », « est-ce légal », « cette clause est-elle valable », « quel délai »), ni pour une décision de justice à analyser, ni pour une aide ou une démarche.",
         "files": {
           "SKILL.md": {
-            "sha256": "b0a5d829135ee5108967454214e5c9157d06df6275f29f0f1d4664aeeffb9ca7",
-            "size": 10242
+            "sha256": "d43698728ab245decb35abdf76c04a0d6398e7018a52fe115d18145d6a3be13c",
+            "size": 10283
           }
         },
         "name": "verifier-des-citations",
         "uri": "skill://verifier-des-citations/SKILL.md"
       },
-      "sha256": "6957eff091e9d38b21e68901235c5062816eb903f5c3f760115106e866e85fed"
+      "sha256": "ad245ff6e41412e2f4488c7649b79f50c4800ffaffc83cc7ec38f50078357241"
     },
     "verifier-une-regle-de-droit": {
       "descriptor": {
         "description": "Lire le texte en vigueur d'une loi ou d'un code avant d'affirmer une règle de droit français, avec les outils du serveur legifrance. À charger quand la réponse repose sur un montant, un seuil, une sanction, une amende, un délai, une condition, une exception ou un cumul - « que dit la loi sur… », « est-ce légal », « quel délai », « quelle sanction », « que risque-t-on » (sanction prévue par la loi), « peut-on cumuler » - ou pour contrôler l'affirmation d'un professionnel, d'un site ou d'un article de presse qui ne cite aucun article précis. À ne pas charger pour le droit à une date passée ou un changement de loi, pour vérifier des références déjà écrites (contrat, courrier, article cité par un tiers), pour la jurisprudence, pour une aide, un congé, une allocation ou une démarche à accomplir, ni pour les pénalités, les intérêts de retard et les délais de reprise en matière d'impôt.",
         "files": {
           "SKILL.md": {
-            "sha256": "20e7a71ca7a3c19aa06bb09a686b5f7ccb9467dd55b96408a61e2694903973d9",
-            "size": 12198
+            "sha256": "ff0b6e82d3f075c044da73036f23106555d96886e9be3c0d0341f4f15e8d70be",
+            "size": 13004
           }
         },
         "name": "verifier-une-regle-de-droit",
         "uri": "skill://verifier-une-regle-de-droit/SKILL.md"
       },
-      "sha256": "4401d73ee3b9f737bcaa2e7263903460f40256155f3185e662524639553b97ab"
+      "sha256": "0c9c314af1cc41af31649bc3e65944066b4e20227d97e58f7a1dc3095fe318ec"
     }
   },
-  "surface_sha256": "f837729550aaed8da2d0611993efff204f37a9dd6dbfc56053f0bdfa93c48ea2",
+  "surface_sha256": "00d9521b7a9f156a47f8a99fe905436838b70debfe1ce0eb6086d95b5256f7cb",
   "tools": {
     "fr_compute_deadline": {
       "descriptor": {
@@ -1591,6 +1591,206 @@
         "title": "Read a CNIL deliberation"
       },
       "sha256": "cd755072233bb68fff7480046c4d805963ce4eb33ed2224ea83176106f26784c"
+    },
+    "fr_get_eu": {
+      "descriptor": {
+        "annotations": {
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": true,
+          "readOnlyHint": true,
+          "title": "Read an EU or ECHR document"
+        },
+        "description": "Read one European Union act, CJEU decision (via CELLAR) or ECHR judgment/decision (via HUDOC) by its canonical id: a CELEX number (for example 32016R0679 or 12012E063), a CJEU or ECHR ECLI (for example ECLI:EU:C:2020:559), or a HUDOC item id (for example HUDOC:001-145240), from fr_search_eu or direct knowledge. Returns verbatim text with progressive disclosure like fr_get_text (`detail`, `offset`, `max_chars`, `focus`), official `source_url`, citation and legal `authority`. Pass `language` (fr or en); for HUDOC, if the requested language is absent, the other official language is returned with `fallback_from`. No PISTE account is required; this tool does not assess primacy or direct effect in a specific case.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "detail": {
+              "description": "\"summary\" (default): metadata and a short summary. \"full\": the text from offset, up to max_chars.",
+              "enum": [
+                "summary",
+                "full"
+              ],
+              "type": "string"
+            },
+            "focus": {
+              "description": "A few words: return the best matching passages instead of the summary or window.",
+              "maxLength": 500,
+              "minLength": 1,
+              "type": "string"
+            },
+            "id": {
+              "description": "A European document id: CELEX (for example 32016R0679, 12012E063, or CELEX:32016R0679), ECLI (for example ECLI:EU:C:2020:559 or ECLI:CE:ECHR:2014:0701JUD004383511), or HUDOC item id (for example HUDOC:001-145240).",
+              "type": "string"
+            },
+            "language": {
+              "default": "fr",
+              "description": "Document language: fr (default) or en. For HUDOC, if the requested language is absent, the other official language is returned with fallback_from.",
+              "enum": [
+                "fr",
+                "en"
+              ],
+              "type": "string"
+            },
+            "max_chars": {
+              "default": 4000,
+              "description": "Maximum characters of text returned (500 to 40000).",
+              "maximum": 40000,
+              "minimum": 500,
+              "type": "integer"
+            },
+            "offset": {
+              "default": 0,
+              "description": "Start position in characters for detail=\"full\"; pass the next_offset of the previous call.",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "passages": {
+              "default": 3,
+              "description": "Number of passages returned with focus.",
+              "maximum": 10,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "type": "object"
+        },
+        "name": "fr_get_eu",
+        "outputSchema": {
+          "properties": {
+            "articles": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "attribution": {
+              "type": "string"
+            },
+            "authority": {
+              "enum": [
+                "eu_primary_law",
+                "eu_legislation",
+                "eu_case_law",
+                "echr_case_law"
+              ],
+              "type": "string"
+            },
+            "celex": {
+              "type": "string"
+            },
+            "citation": {
+              "type": "string"
+            },
+            "date": {
+              "type": "string"
+            },
+            "ecli": {
+              "type": "string"
+            },
+            "eu_law_note": {
+              "description": "Scope and reuse terms for CELLAR and HUDOC data.",
+              "type": "string"
+            },
+            "fallback_from": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string"
+            },
+            "language": {
+              "type": "string"
+            },
+            "next_offset": {
+              "description": "Pass as offset to read the next window.",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "note": {
+              "type": "string"
+            },
+            "passages": {
+              "items": {
+                "properties": {
+                  "offset": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "score": {
+                    "description": "BM25 relevance, only comparable between the passages of this answer.",
+                    "type": "number"
+                  },
+                  "text": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "offset",
+                  "text",
+                  "score"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "respondent": {
+              "type": "string"
+            },
+            "source": {
+              "type": "string"
+            },
+            "source_url": {
+              "type": "string"
+            },
+            "summary": {
+              "type": "string"
+            },
+            "summary_source": {
+              "enum": [
+                "official",
+                "dispositif",
+                "lead"
+              ],
+              "type": "string"
+            },
+            "summary_truncated": {
+              "description": "True when the summary itself is cut short or is only the opening of the text. Absent for an official summary or operative part that is given whole (it may still cover only part of the text).",
+              "type": "boolean"
+            },
+            "text": {
+              "type": "string"
+            },
+            "text_length": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "title": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "source",
+            "kind",
+            "title",
+            "language",
+            "citation",
+            "source_url",
+            "attribution",
+            "eu_law_note",
+            "text_length"
+          ],
+          "type": "object"
+        },
+        "title": "Read an EU or ECHR document"
+      },
+      "sha256": "6f99307f88fca83a25c4b2289a07ea3aea9fabf36b2d020a08ff07f5c6c259b7"
     },
     "fr_get_judilibre": {
       "descriptor": {
@@ -3035,6 +3235,165 @@
       },
       "sha256": "5866611fe5ebc09d370846fed74e53df63427900053e82aeca6756edcea15cda"
     },
+    "fr_search_eu": {
+      "descriptor": {
+        "annotations": {
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": true,
+          "readOnlyHint": true,
+          "title": "Search EU and ECHR law"
+        },
+        "description": "Search European Union law and CJEU case law via CELLAR (EUR-Lex) and European Court of Human Rights case law via HUDOC, with no PISTE account required. Filter by `source` (all, eurlex, cjue, cedh), `language` (fr or en), and optional `date_from`/`date_to` (YYYY-MM-DD). CELLAR searches titles and metadata with accent-sensitive words (for example données, not donnees), so use concise accented terms or switch to language=\"en\". Returns canonical ids (CELEX, ECLI, HUDOC) and official links to read in full with fr_get_eu, never the document body. ECHR HUDOC free reuse is restricted to private, informational or educational use.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "date_from": {
+              "description": "Earliest act or decision date YYYY-MM-DD.",
+              "format": "date",
+              "type": "string"
+            },
+            "date_to": {
+              "description": "Latest act or decision date YYYY-MM-DD.",
+              "format": "date",
+              "type": "string"
+            },
+            "language": {
+              "default": "fr",
+              "description": "Language of titles, links and texts: fr (default) or en.",
+              "enum": [
+                "fr",
+                "en"
+              ],
+              "type": "string"
+            },
+            "page": {
+              "default": 1,
+              "description": "Page number, from 1; page x page_size at most 500.",
+              "minimum": 1,
+              "type": "integer"
+            },
+            "page_size": {
+              "default": 10,
+              "description": "Hits per page (1..50).",
+              "maximum": 50,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "query": {
+              "description": "Concise keywords to search. Preserve French accents (for example données, not donnees): CELLAR title search is accent-sensitive.",
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "source": {
+              "default": "all",
+              "description": "European source: all (default, EUR-Lex + CJEU + ECHR), eurlex (EU treaties, regulations, directives), cjue (CJEU case law), or cedh (ECHR HUDOC).",
+              "enum": [
+                "all",
+                "eurlex",
+                "cjue",
+                "cedh"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "query"
+          ],
+          "type": "object"
+        },
+        "name": "fr_search_eu",
+        "outputSchema": {
+          "properties": {
+            "attribution": {
+              "type": "string"
+            },
+            "eu_law_note": {
+              "description": "Scope and reuse terms for CELLAR and HUDOC data.",
+              "type": "string"
+            },
+            "has_more": {
+              "description": "True if the next page exists and is reachable.",
+              "type": "boolean"
+            },
+            "hits": {
+              "items": {
+                "properties": {
+                  "citation": {
+                    "type": "string"
+                  },
+                  "date": {
+                    "type": "string"
+                  },
+                  "ecli": {
+                    "type": "string"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string"
+                  },
+                  "language": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "string"
+                  },
+                  "source_url": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "source",
+                  "kind",
+                  "title",
+                  "language",
+                  "citation",
+                  "source_url"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "language": {
+              "type": "string"
+            },
+            "note": {
+              "type": "string"
+            },
+            "page": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "source": {
+              "type": "string"
+            },
+            "total": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "page",
+            "has_more",
+            "source",
+            "language",
+            "hits",
+            "attribution",
+            "eu_law_note"
+          ],
+          "type": "object"
+        },
+        "title": "Search EU and ECHR law"
+      },
+      "sha256": "18b1106a394e815e827d67d8380ad0c31b5d6e68871f2764225a2f4796418008"
+    },
     "fr_search_judilibre": {
       "descriptor": {
         "annotations": {
@@ -3572,5 +3931,5 @@
       "sha256": "14978bcb98bf0841c2f42c7954f752605fa7fb2e4fdcfc7fc6456bd95b208768"
     }
   },
-  "toolset_sha256": "b0684d8ebd97c078fff8f9eb4a09966680d42bef23c9cc23f06dcb9b75c65038"
+  "toolset_sha256": "26319b5bdfe00839450c6a55341c8da400a3383042dcdaa3fa8047e366e4f02d"
 }

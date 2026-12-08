@@ -22,7 +22,7 @@
     "jurisprudence"
   ],
   "license": "Apache-2.0",
-  "long_description": "Search and read French legislation, codes and case law from Légifrance through the official PISTE API, with stable citations and source URLs. Also searches and reads the tax doctrine in force (BOFiP) from the DGFiP open data portal, and the Service-Public.gouv.fr practical sheets from the day's open archive of the DILA, without an account, and the court decisions of Judilibre (Cour de cassation open data) through the same PISTE application. Requires your own free PISTE application credentials. Not affiliated with or endorsed by DILA, DGFiP or the Cour de cassation.",
+  "long_description": "Search and read French legislation, codes and case law from Légifrance through the official PISTE API, with stable citations and source URLs. Also searches and reads the tax doctrine (BOFiP) from the DGFiP open data portal, the Service-Public.gouv.fr practical sheets from the day's open archive of the DILA, and European Union law, CJEU case law (CELLAR / EUR-Lex) and ECHR case law (HUDOC), all without an account, plus Judilibre court decisions through the same PISTE application. Requires your own free PISTE application credentials for Légifrance and Judilibre. Not affiliated with or endorsed by DILA, DGFiP, the Cour de cassation, the Publications Office of the EU or the ECHR.",
   "manifest_version": "0.3",
   "name": "mcp-legifrance",
   "privacy_policies": [
@@ -42,6 +42,7 @@
       "command": "${__dirname}/server/launcher",
       "env": {
         "LF_BOFIP": "${user_config.bofip}",
+        "LF_EU_LAW": "${user_config.eu_law}",
         "LF_JUDILIBRE": "${user_config.judilibre}",
         "LF_PISTE_CLIENT_ID": "${user_config.piste_client_id}",
         "LF_PISTE_CLIENT_SECRET": "${user_config.piste_client_secret}",
@@ -95,6 +96,10 @@
       "name": "fr_get_deliberation"
     },
     {
+      "description": "Read one European Union act, CJEU decision (via CELLAR) or ECHR judgment/decision (via HUDOC) by its canonical id: a CELEX number (for example 32016R0679 or 12012E063), a CJEU or ECHR ECLI (for example ECLI:EU:C:2020:559), or a HUDOC item id (for example HUDOC:001-145240), from fr_search_eu or direct knowledge. Returns verbatim text with progressive disclosure like fr_get_text (`detail`, `offset`, `max_chars`, `focus`), official `source_url`, citation and legal `authority`. Pass `language` (fr or en); for HUDOC, if the requested language is absent, the other official language is returned with `fallback_from`. No PISTE account is required; this tool does not assess primacy or direct effect in a specific case.",
+      "name": "fr_get_eu"
+    },
+    {
       "description": "Read one decision from Judilibre (Cour de cassation open data) by its id from fr_search_judilibre. Returns the court, seat, chamber or formation and date, which must be cited with the decision, then its text as published, progressively like fr_get_text; `part` reads only one part, for example motivations (the reasons) or dispositif (the ruling). Also lists the texts applied (visa, to check with fr_resolve), related decisions with their ids, and the decision under appeal. Decisions are pseudonymised: never try to re-identify a party, and never use them to evaluate, compare or predict the practice of a judge or court clerk.",
       "name": "fr_get_judilibre"
     },
@@ -127,6 +132,10 @@
       "name": "fr_search_bofip"
     },
     {
+      "description": "Search European Union law and CJEU case law via CELLAR (EUR-Lex) and European Court of Human Rights case law via HUDOC, with no PISTE account required. Filter by `source` (all, eurlex, cjue, cedh), `language` (fr or en), and optional `date_from`/`date_to` (YYYY-MM-DD). CELLAR searches titles and metadata with accent-sensitive words (for example données, not donnees), so use concise accented terms or switch to language=\"en\". Returns canonical ids (CELEX, ECLI, HUDOC) and official links to read in full with fr_get_eu, never the document body. ECHR HUDOC free reuse is restricted to private, informational or educational use.",
+      "name": "fr_search_eu"
+    },
+    {
       "description": "Search Judilibre, the open data of French judicial court decisions published by the Cour de cassation: the Cour de cassation itself, but also courts of appeal, judicial and commercial courts and labour courts, most of which are not on Légifrance. `courts` defaults to all of them; `part` limits the search to one part of the decision, for example the reasons (motivations), which is slower. Returns ids to read with fr_get_judilibre, with court, seat, chamber and date, never the full text. Decisions are pseudonymised; French law forbids using them to evaluate, compare or predict the practice of a judge or court clerk.",
       "name": "fr_search_judilibre"
     },
@@ -146,6 +155,13 @@
       "description": "on (default) or off. The two tax doctrine tools read the open data portal of the French tax administration (data.economie.gouv.fr) and send it your search words. off turns that source off; any other value turns it off too.",
       "required": false,
       "title": "Tax doctrine source (BOFiP)",
+      "type": "string"
+    },
+    "eu_law": {
+      "default": "on",
+      "description": "on (default) or off. The two European law tools read EUR-Lex and CJEU case law from CELLAR (publications.europa.eu) and ECHR case law from HUDOC (hudoc.echr.coe.int) with no PISTE account, sending your search words. off turns that source off; any other value turns it off too.",
+      "required": false,
+      "title": "European law source (EUR-Lex / CJEU / ECHR)",
       "type": "string"
     },
     "judilibre": {

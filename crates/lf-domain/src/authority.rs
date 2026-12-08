@@ -9,6 +9,7 @@
 use crate::{
     doctrine::DoctrineKind,
     entity::{Act, ArticleText, Decision, ParentNature, fold_label},
+    eu::EuResourceKind,
     id::{ArticleId, DecisionId},
     judilibre::Court,
 };
@@ -38,6 +39,14 @@ pub enum SourceAuthority {
     TaxDoctrine,
     /// Information administrative grand public (Service-Public, non opposable).
     PublicGuidance,
+    /// Droit primaire de l'Union européenne (traités TUE, TFUE, Charte).
+    EuPrimaryLaw,
+    /// Droit dérivé de l'Union européenne (règlements, directives, décisions, versions consolidées).
+    EuLegislation,
+    /// Jurisprudence de la Cour de justice de l'Union européenne (CJUE / Tribunal).
+    EuCaseLaw,
+    /// Jurisprudence de la Cour européenne des droits de l'homme (CEDH).
+    EchrCaseLaw,
 }
 
 impl SourceAuthority {
@@ -56,6 +65,10 @@ impl SourceAuthority {
             Self::RegulatorDecision => "regulator_decision",
             Self::TaxDoctrine => "tax_doctrine",
             Self::PublicGuidance => "public_guidance",
+            Self::EuPrimaryLaw => "eu_primary_law",
+            Self::EuLegislation => "eu_legislation",
+            Self::EuCaseLaw => "eu_case_law",
+            Self::EchrCaseLaw => "echr_case_law",
         }
     }
 }
@@ -261,6 +274,13 @@ pub const fn for_bofip(kind: DoctrineKind) -> Option<SourceAuthority> {
     }
 }
 
+/// Autorité d'un document européen lu par `fr_get_eu` à partir de sa nature typée
+/// [`EuResourceKind`] (ADR-0039, ADR-0043) ; `None` sur `EuResourceKind::Other`.
+#[must_use]
+pub const fn for_eu(kind: EuResourceKind) -> Option<SourceAuthority> {
+    kind.authority()
+}
+
 /// Normalise un libellé de juridiction pour la liste blanche de [`for_decision`] : minuscules,
 /// accents retirés (précomposés et combinants), apostrophe typographique ramenée à `'`, blancs
 /// repliés en une passe sans allocation intermédiaire.
@@ -377,6 +397,10 @@ mod tests {
             (SourceAuthority::RegulatorDecision, "regulator_decision"),
             (SourceAuthority::TaxDoctrine, "tax_doctrine"),
             (SourceAuthority::PublicGuidance, "public_guidance"),
+            (SourceAuthority::EuPrimaryLaw, "eu_primary_law"),
+            (SourceAuthority::EuLegislation, "eu_legislation"),
+            (SourceAuthority::EuCaseLaw, "eu_case_law"),
+            (SourceAuthority::EchrCaseLaw, "echr_case_law"),
         ];
         for (authority, expected) in pairs {
             assert_eq!(authority.as_str(), expected);
@@ -674,5 +698,10 @@ mod tests {
         }
         assert_eq!(for_bofip(DoctrineKind::Doctrine), Some(SourceAuthority::TaxDoctrine));
         assert_eq!(for_bofip(DoctrineKind::News), None);
+        assert_eq!(for_eu(EuResourceKind::Treaty), Some(SourceAuthority::EuPrimaryLaw));
+        assert_eq!(for_eu(EuResourceKind::Regulation), Some(SourceAuthority::EuLegislation));
+        assert_eq!(for_eu(EuResourceKind::CjueJudgment), Some(SourceAuthority::EuCaseLaw));
+        assert_eq!(for_eu(EuResourceKind::EchrJudgment), Some(SourceAuthority::EchrCaseLaw));
+        assert_eq!(for_eu(EuResourceKind::Other), None);
     }
 }

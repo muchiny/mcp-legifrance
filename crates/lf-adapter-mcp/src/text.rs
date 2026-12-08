@@ -18,12 +18,13 @@ pub enum Surface {
     V02,
     /// v0.3 : plus la recherche multi-fonds, les prompts et les ressources (M7) ; depuis le jalon
     /// MB, plus les deux outils du BOFiP, depuis le jalon MS, les deux de Service-Public, depuis
-    /// le jalon MJ, les deux de Judilibre, et depuis le jalon MT, le calcul de délais (pas de
-    /// surface `V04` : celle-ci, seule servie, s'étend).
+    /// le jalon MJ, les deux de Judilibre, depuis le jalon MT, le calcul de délais, et depuis le
+    /// jalon MEU, les deux outils du droit européen (pas de surface `V04` : celle-ci, seule servie,
+    /// s'étend).
     V03,
 }
 
-/// Surface servie par ce binaire : la complète, qui annonce les vingt outils de
+/// Surface servie par ce binaire : la complète, qui annonce les vingt-deux outils de
 /// `ToolName::ALL`, les resources, les prompts et les complétions.
 pub const SURFACE: Surface = Surface::V03;
 
@@ -97,12 +98,11 @@ macro_rules! check_v02 {
     };
 }
 
-/// Contrôle et navigation en v0.3 (resserré au jalon MT, ADR-0040, sans perte de sens).
+/// Contrôle et navigation en v0.3 (resserré aux jalons MT et MEU, sans perte de sens).
 macro_rules! check_v03 {
     () => {
-        "3. Check: `fr_verify_citations` checks draft citations against official records; \
-         `fr_get_related` lists an article or decision's citing/cited links; `fr_diff_article` \
-         compares two article versions."
+        "3. Check: `fr_verify_citations` checks citations; `fr_get_related` lists citing/cited \
+         links; `fr_diff_article` diffs two article versions."
     };
 }
 
@@ -114,40 +114,37 @@ macro_rules! limits {
     };
 }
 
-/// Ligne « Limits » resserrée en v0.3 (jalon MT, ADR-0040).
+/// Ligne « Limits » resserrée en v0.3 (jalons MT et MEU).
 macro_rules! limits_v03 {
     () => {
-        "Limits: `fr_coverage` lists gaps and whether the PISTE sandbox is active."
+        "Limits: `fr_coverage` lists gaps and sandbox status."
     };
 }
 
-/// Ligne du BOFiP (jalon MB), en v0.3 seulement : les deux outils, ce qu'est la doctrine fiscale
-/// et sa limite. Aucune adresse : seuls les liens vers Légifrance sont admis. Resserrée aux jalons
-/// MJ et MT, sans changer de sens.
+/// Ligne du BOFiP (jalon MB, mis à jour MBH), en v0.3 seulement : les deux outils, ce qu'est la
+/// doctrine fiscale et sa limite. Aucune adresse : seuls les liens vers Légifrance sont admis.
 macro_rules! tax_doctrine {
     () => {
-        "Tax doctrine: `fr_search_bofip` -> `fr_get_bofip` read BOFiP: tax administration's \
-         reading in force today, not the law."
+        "BOFiP: `fr_search_bofip` -> `fr_get_bofip` read tax doctrine (current or `version_date`), \
+         not the law."
     };
 }
 
 /// Ligne 6 de « Workflow » à la v0.3, depuis le jalon MS (ADR-0033, 05 §4.2) : les deux outils de
-/// Service-Public, sans adresse (seuls les liens vers Légifrance sont admis dans ce texte) ;
-/// resserrée aux jalons MJ et MT, sans changer de sens.
+/// Service-Public, sans adresse.
 macro_rules! public_guidance {
     () => {
         "Guidance: `fr_search_service_public` -> `fr_get_service_public` read Service-Public \
-         (DILA): plain-language guidance, not the law; `legal_references` lists its texts."
+         (DILA), not the law; `legal_references` lists texts."
     };
 }
 
 /// Ligne 7 de « Workflow » à la v0.3, depuis le jalon MJ (ADR-0035, 05 §4.2) : les deux outils de
-/// Judilibre, ce que couvre la source et l'interdiction de profiler les magistrats (décision 7) ;
-/// resserrée au jalon MT sans changer de sens.
+/// Judilibre, ce que couvre la source et l'interdiction de profiler les magistrats (décision 7).
 macro_rules! court_rulings {
     () => {
-        "Rulings: `fr_search_judilibre` -> `fr_get_judilibre` read Judilibre (Cour de cassation \
-         open data, appeal/lower courts); never to assess a judge."
+        "Judilibre: `fr_search_judilibre` -> `fr_get_judilibre` read Cour de cassation/appeal/lower \
+         court rulings; never to assess a judge."
     };
 }
 
@@ -155,8 +152,17 @@ macro_rules! court_rulings {
 /// sans durée légale codée en dur.
 macro_rules! deadlines {
     () => {
-        "Deadlines: `fr_compute_deadline` computes legal deadlines offline (`mode`, `territory`, \
-         holidays); read the law first for duration and start, never guess."
+        "Deadlines: `fr_compute_deadline` computes deadlines offline (`mode`, `territory`); read law \
+         for duration/start first."
+    };
+}
+
+/// Ligne 9 de « Workflow » à la v0.3, depuis le jalon MEU (ADR-0043) : droit européen (EUR-Lex,
+/// CJUE via CELLAR) et CEDH (HUDOC), 100 % open data sans compte PISTE.
+macro_rules! european_law {
+    () => {
+        "EU/ECHR: `fr_search_eu` -> `fr_get_eu` read EUR-Lex, CJEU (CELLAR) and ECHR (HUDOC), no \
+         PISTE account."
     };
 }
 
@@ -229,15 +235,13 @@ pub(crate) const INSTRUCTIONS_V02: &str = concat!(
     tail!()
 );
 
-/// Instructions de la surface v0.3 : 20 outils cités (05 §4.1 et §4.2, ADR-0040). Depuis le
-/// jalon MB, une ligne 5 nomme les deux outils du BOFiP, depuis le jalon MS, une ligne 6 ceux de
-/// Service-Public, depuis le jalon MJ, une ligne 7 ceux de Judilibre, et depuis le jalon MT, une
-/// ligne 8 le calcul de délais (compression ciblée des lignes Workflow à 3 977 / 4 000 caractères,
-/// Proposition A) ; les textes des v0.1 et v0.2 n'ont pas bougé.
+/// Instructions de la surface v0.3 : 22 outils cités (05 §4.1 et §4.2, ADR-0040, ADR-0043).
+/// Ligne 9 ajoutée au jalon MEU (droit européen EUR-Lex/CJUE/CEDH), avec compression ciblée des
+/// lignes Workflow sous 4 000 caractères (V-293) ; les textes des v0.1 et v0.2 n'ont pas bougé.
 pub(crate) const INSTRUCTIONS_V03: &str = concat!(
     head!(),
-    "1. Find: `fr_search` searches one fond (`page`, `has_more`); `fr_search_all` samples several \
-     fonds; `fr_resolve` maps a citation (article, law, ECLI, case number) to Legifrance ids.\n",
+    "1. Find: `fr_search` searches one fond (`page`, `has_more`); `fr_search_all` samples fonds; \
+     `fr_resolve` turns a citation into official ids.\n",
     read_by_prefix!(),
     check_v03!(),
     "\n4. ",
@@ -250,6 +254,8 @@ pub(crate) const INSTRUCTIONS_V03: &str = concat!(
     court_rulings!(),
     "\n8. ",
     deadlines!(),
+    "\n9. ",
+    european_law!(),
     "\n",
     tail!()
 );
@@ -278,11 +284,12 @@ mod tests {
             .map(ToolName::as_str);
         let mj = [ToolName::FR_SEARCH_JUDILIBRE, ToolName::FR_GET_JUDILIBRE].map(ToolName::as_str);
         let mt = [ToolName::FR_COMPUTE_DEADLINE].map(ToolName::as_str);
+        let meu = [ToolName::FR_SEARCH_EU, ToolName::FR_GET_EU].map(ToolName::as_str);
         match surface {
             Surface::V01 => v01.collect(),
             Surface::V02 => v01.chain(m6).collect(),
             Surface::V03 => {
-                v01.chain(m6).chain(m7).chain(mb).chain(ms).chain(mj).chain(mt).collect()
+                v01.chain(m6).chain(m7).chain(mb).chain(ms).chain(mj).chain(mt).chain(meu).collect()
             }
         }
     }
@@ -335,10 +342,10 @@ mod tests {
             let text = surface.instructions();
             (text.chars().count(), text.len())
         });
-        // Jalon MT (ADR-0040, V-269) : compression ciblée des lignes Workflow (Proposition A) et
-        // ajout de la ligne 8 (`fr_compute_deadline`) : 3 977 caractères / 3 985 octets, marge de
-        // 23 caractères sous 4 000 ; v0.1 et v0.2 identiques à l'octet (G1 bis).
-        assert_eq!(measured, [(3_100, 3_108), (3_301, 3_309), (3_977, 3_985)]);
+        // Jalon MEU (ADR-0043, V-293) : compression ciblée des lignes Workflow et ajout de la
+        // ligne 9 (`fr_search_eu` / `fr_get_eu`) : 3 865 caractères / 3 873 octets, marge de
+        // 135 caractères sous 4 000 ; v0.1 et v0.2 identiques à l'octet (G1 bis).
+        assert_eq!(measured, [(3_100, 3_108), (3_301, 3_309), (3_865, 3_873)]);
     }
 
     /// D-12 : glossaire de `etat`, résumé jamais complet, nuance de « verbatim » pour les tableaux.
@@ -394,7 +401,7 @@ mod tests {
             assert_eq!(cited, cited_tools(surface), "{surface:?}");
         }
         let counts = SURFACES.map(|surface| cited_tools(surface).len());
-        assert_eq!(counts, [8, 10, 20]);
+        assert_eq!(counts, [8, 10, 22]);
     }
 
     #[test]

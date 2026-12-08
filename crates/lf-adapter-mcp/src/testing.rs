@@ -34,14 +34,17 @@ use lf_application::{
     budget::ResponseBudget,
     ports::{
         ArticleAt, AuditError, AuditLog, AuditRecord, CaseLawError, CorpusError, DoctrineError,
-        GuidanceError, GuidanceFound, GuidanceRead, JudicialOpenData, LegalCorpus,
-        PisteEnvironment, PublicGuidance, TaxDoctrine,
+        EuLawError, EuropeanLaw, GuidanceError, GuidanceFound, GuidanceRead, JudicialOpenData,
+        LegalCorpus, PisteEnvironment, PublicGuidance, TaxDoctrine,
     },
     service::{
-        ConfigurationState, DoctrineSource, GuidanceSource, JudilibreSource, LegalService,
-        ServiceSettings,
+        ConfigurationState, DoctrineSource, EuLawSource, GuidanceSource, JudilibreSource,
+        LegalService, ServiceSettings,
     },
-    testing::{FakeCaseLaw, FakeCorpus, FakeDoctrine, FakeGuidance, FixedClock, MemoryAuditLog},
+    testing::{
+        FakeCaseLaw, FakeCorpus, FakeDoctrine, FakeEuropeanLaw, FakeGuidance, FixedClock,
+        MemoryAuditLog,
+    },
 };
 use lf_domain::{
     date::{CivilDate, VersionDate},
@@ -50,6 +53,7 @@ use lf_domain::{
         Act, ArticleText, ArticleVersion, CodeListing, CompanyAgreement, Convention, Decision,
         Deliberation, RelatedLinks, SearchHit, SearchPage,
     },
+    eu::{EuDoc, EuDocId, EuLanguage, EuSearchPage, EuSearchQuery},
     guidance::{Audience, GuidanceQuery, SheetId},
     id::{AccoTextId, ArticleId, CnilTextId, DecisionId, KaliTextId, LegiTextId},
     judilibre::{CaseLawDoc, CaseLawPage, CaseLawQuery, JudilibreId},
@@ -216,6 +220,19 @@ impl JudicialOpenData for SharedCaseLaw {
     }
 }
 
+/// Source de droit européen partagée : le service possède sa source, le test en garde une poignée.
+pub struct SharedEuropeanLaw(pub Arc<FakeEuropeanLaw>);
+
+impl EuropeanLaw for SharedEuropeanLaw {
+    async fn search(&self, query: &EuSearchQuery) -> Result<EuSearchPage, EuLawError> {
+        self.0.search(query).await
+    }
+
+    async fn get(&self, id: &EuDocId, language: EuLanguage) -> Result<EuDoc, EuLawError> {
+        self.0.get(id, language).await
+    }
+}
+
 /// Le serveur monté sur les doubles partagés d'une [`Fixture`].
 pub type FixtureServer = LegifranceServer<
     SharedCorpus,
@@ -224,6 +241,7 @@ pub type FixtureServer = LegifranceServer<
     SharedDoctrine,
     SharedGuidance,
     SharedCaseLaw,
+    SharedEuropeanLaw,
 >;
 
 /// Un serveur de test et les poignées sur ce qu'il contient.
@@ -242,6 +260,8 @@ pub struct Fixture {
     /// Faux Judilibre du service : programmer `push_search` et `push_get`, relire les appels.
     /// Sans réponse programmée, un appel rend une erreur lisible.
     pub case_law: Arc<FakeCaseLaw>,
+    /// Fausse source droit européen (CELLAR / HUDOC) : programmer `push_search` et `push_get`.
+    pub eu_law: Arc<FakeEuropeanLaw>,
     /// Journal d'audit en mémoire du service : relire les lignes (`records`).
     pub audit: Arc<MemoryAuditLog>,
     /// Réglages du service : audit strict, échéance de 60 s, bac à sable, identifiants configurés.
@@ -257,6 +277,7 @@ impl Default for Fixture {
             doctrine: Arc::new(FakeDoctrine::new()),
             guidance: Arc::new(FakeGuidance::new()),
             case_law: Arc::new(FakeCaseLaw::new()),
+            eu_law: Arc::new(FakeEuropeanLaw::new()),
             audit: Arc::new(MemoryAuditLog::new()),
             settings: ServiceSettings {
                 policy: AuditPolicy {
@@ -265,13 +286,14 @@ impl Default for Fixture {
                     env: PisteEnvironment::Sandbox,
                     server_version: env!("CARGO_PKG_VERSION"),
                 },
-                // Les sources de doctrine, de Service-Public et de Judilibre sont actives, comme
-                // dans le binaire par défaut.
+                // Les sources de doctrine, de Service-Public, de Judilibre et droit européen sont
+                // actives, comme dans le binaire par défaut.
                 configuration: ConfigurationState {
                     credentials_configured: true,
                     doctrine: DoctrineSource::Active,
                     guidance: GuidanceSource::Active,
                     judilibre: JudilibreSource::Active,
+                    eu_law: EuLawSource::Active,
                     ..ConfigurationState::default()
                 },
                 budget: ResponseBudget,
@@ -313,7 +335,8 @@ impl Fixture {
         )
         .with_doctrine(SharedDoctrine(Arc::clone(&self.doctrine)))
         .with_guidance(SharedGuidance(Arc::clone(&self.guidance)))
-        .with_case_law(SharedCaseLaw(Arc::clone(&self.case_law)));
+        .with_case_law(SharedCaseLaw(Arc::clone(&self.case_law)))
+        .with_eu_law(SharedEuropeanLaw(Arc::clone(&self.eu_law)));
         LegifranceServer::new(Arc::new(service))
     }
 

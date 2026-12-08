@@ -18,8 +18,8 @@ use lf_application::{
 use lf_domain::{
     contract::ELI_NOTE,
     coverage::{
-        CoverageFamily, CoverageGap, CoverageStatus, DOCTRINE_FAMILY, GUIDANCE_FAMILY,
-        JUDILIBRE_FAMILY, fr009_excluding_jufi, judilibre_fr005,
+        CoverageFamily, CoverageGap, CoverageStatus, DOCTRINE_FAMILY, EU_LAW_FAMILY,
+        GUIDANCE_FAMILY, JUDILIBRE_FAMILY, fr009_excluding_jufi, judilibre_fr005,
     },
     fond::Fond,
 };
@@ -240,19 +240,39 @@ fn judilibre_family() -> FamilyView {
     }
 }
 
-/// Nom de famille d'une lacune : un fond de Légifrance, ou la famille du BOFiP, de Service-Public
-/// ou de Judilibre ; `None` pour une lacune qui ne désigne aucune famille.
+/// Libellé de la famille du droit européen : CELLAR (Décision 2011/833/UE) et HUDOC (© ECHR-CEDH,
+/// réutilisation gratuite non commerciale uniquement) (ADR-0043).
+const EU_LAW_LABEL: &str = "European law: EUR-Lex and CJEU (CELLAR, Decision 2011/833/EU) and \
+     ECHR case law (HUDOC, © ECHR-CEDH, non-commercial free reuse only), no PISTE account";
+
+/// Famille du droit européen, rendue à la surface v0.3 seule, après `JUDILIBRE`, que la source
+/// soit active ou coupée (D-34) ; l'état se lit dans les lacunes (FR-112, FR-113).
+fn eu_law_family() -> FamilyView {
+    FamilyView {
+        fond: EU_LAW_FAMILY.to_owned(),
+        label: EU_LAW_LABEL.to_owned(),
+        tools: [ToolName::FR_SEARCH_EU, ToolName::FR_GET_EU]
+            .map(|tool| tool.as_str().to_owned())
+            .into(),
+    }
+}
+
+/// Nom de famille d'une lacune : un fond de Légifrance, ou la famille du BOFiP, de Service-Public,
+/// de Judilibre ou du droit européen ; `None` pour une lacune qui ne désigne aucune famille.
 fn gap_family(family: &str) -> Option<String> {
-    if [DOCTRINE_FAMILY, GUIDANCE_FAMILY, JUDILIBRE_FAMILY].contains(&family) {
+    if [DOCTRINE_FAMILY, GUIDANCE_FAMILY, JUDILIBRE_FAMILY, EU_LAW_FAMILY].contains(&family) {
         return Some(family.to_owned());
     }
     Fond::parse(family).ok().map(|fond| fond.name().to_owned())
 }
 
-/// Vrai si la lacune est rendue à `surface` : celles de Service-Public et de Judilibre ne le
-/// sont qu'à la v0.3 (05 §5.8, G1 bis), les autres toujours.
+/// Vrai si la lacune est rendue à `surface` : celles de Service-Public, de Judilibre et du droit
+/// européen ne le sont qu'à la v0.3 (05 §5.8, G1 bis), les autres toujours.
 fn gap_shown(gap: &CoverageGap, surface: Surface) -> bool {
-    surface == Surface::V03 || (gap.family != GUIDANCE_FAMILY && gap.family != JUDILIBRE_FAMILY)
+    surface == Surface::V03
+        || (gap.family != GUIDANCE_FAMILY
+            && gap.family != JUDILIBRE_FAMILY
+            && gap.family != EU_LAW_FAMILY)
 }
 
 /// Lacune rendue : `fond` n'est présent que si la lacune désigne une famille. À la v0.3, FR-005
@@ -304,6 +324,7 @@ impl CoverageView {
                 .chain((surface == Surface::V03).then(doctrine_family))
                 .chain((surface == Surface::V03).then(guidance_family))
                 .chain((surface == Surface::V03).then(judilibre_family))
+                .chain((surface == Surface::V03).then(eu_law_family))
                 .collect(),
             gaps: coverage
                 .known_gaps()
@@ -328,7 +349,8 @@ mod tests {
     use lf_application::output::coverage::CoverageConfiguration;
     use lf_domain::{
         coverage::{
-            ConfigFacts, Coverage, DoctrineSource, GuidanceSource, JudilibreSource, coverage,
+            ConfigFacts, Coverage, DoctrineSource, EuLawSource, GuidanceSource, JudilibreSource,
+            coverage,
         },
         date::CivilDate,
     };
@@ -355,6 +377,7 @@ mod tests {
             doctrine: DoctrineSource::Active,
             guidance: GuidanceSource::Active,
             judilibre: JudilibreSource::NotServed,
+            eu_law: EuLawSource::NotServed,
         };
         CoverageOutput {
             coverage: coverage(environment, &facts, &Fond::ALL),
@@ -431,6 +454,7 @@ mod tests {
             doctrine: DoctrineSource::Off,
             guidance: GuidanceSource::Off,
             judilibre: JudilibreSource::Off,
+            eu_law: EuLawSource::Off,
         };
         out.coverage = coverage(PisteEnvironment::Production, &facts, &[Fond::Loda, Fond::Code]);
         out.configuration.local_snapshot = true;
@@ -449,18 +473,18 @@ mod tests {
             .iter()
             .map(|gap| gap["id"].as_str().unwrap())
             .collect();
-        // La lacune de l'instantané, puis celles du BOFiP, de Service-Public et de Judilibre,
-        // coupés d'office par l'instantané.
-        assert_eq!(ids[ids.len() - 4..], ["FR-105", "FR-107", "FR-109", "FR-111"]);
+        // La lacune de l'instantané, puis celles du BOFiP, de Service-Public, de Judilibre et du
+        // droit européen, coupés d'office par l'instantané.
+        assert_eq!(ids[ids.len() - 5..], ["FR-105", "FR-107", "FR-109", "FR-111", "FR-113"]);
         let fonds: Vec<&str> = view["families"]
             .as_array()
             .unwrap()
             .iter()
             .map(|family| family["fond"].as_str().unwrap())
             .collect();
-        // Les familles du BOFiP, de Service-Public et de Judilibre suivent leurs outils,
-        // enregistrés même quand la source est coupée (ce que fait un instantané local).
-        assert_eq!(fonds, ["LODA", "CODE", "BOFIP", "SERVICE_PUBLIC", "JUDILIBRE"]);
+        // Les familles du BOFiP, de Service-Public, de Judilibre et du droit européen suivent leurs
+        // outils, enregistrés même quand la source est coupée (ce que fait un instantané local).
+        assert_eq!(fonds, ["LODA", "CODE", "BOFIP", "SERVICE_PUBLIC", "JUDILIBRE", "EU_LAW"]);
         // Le schéma de sortie n'a pas changé : le drapeau n'est pas un champ de la vue.
         assert!(view["configuration"].get("local_snapshot").is_none());
     }
@@ -554,9 +578,9 @@ mod tests {
             .iter()
             .map(|f| f["fond"].as_str().unwrap())
             .collect();
-        // Les familles du BOFiP, de Service-Public et de Judilibre ne viennent pas du domaine : la
-        // vue les ajoute à la surface v0.3.
-        assert_eq!(fonds, ["KALI", "BOFIP", "SERVICE_PUBLIC", "JUDILIBRE"]);
+        // Les familles du BOFiP, de Service-Public, de Judilibre et du droit européen ne viennent
+        // pas du domaine : la vue les ajoute à la surface v0.3.
+        assert_eq!(fonds, ["KALI", "BOFIP", "SERVICE_PUBLIC", "JUDILIBRE", "EU_LAW"]);
     }
 
     #[test]
@@ -629,11 +653,13 @@ mod tests {
         assert_eq!(gap_family("BOFIP"), Some("BOFIP".to_owned()));
         assert_eq!(gap_family("SERVICE_PUBLIC"), Some("SERVICE_PUBLIC".to_owned()));
         assert_eq!(gap_family("JUDILIBRE"), Some("JUDILIBRE".to_owned()));
+        assert_eq!(gap_family("EU_LAW"), Some("EU_LAW".to_owned()));
         assert_eq!(gap_family("JURI"), Some("JURI".to_owned()));
         assert_eq!(gap_family(""), None);
         assert_eq!(gap_family("bofip"), None);
         assert_eq!(gap_family("service_public"), None);
         assert_eq!(gap_family("judilibre"), None);
+        assert_eq!(gap_family("eu_law"), None);
     }
 
     /// Sortie du bac à sable dont les deux sources sont dans l'état `doctrine` et `guidance`.
@@ -656,6 +682,7 @@ mod tests {
             doctrine,
             guidance,
             judilibre,
+            eu_law: EuLawSource::NotServed,
         };
         out.coverage = coverage(PisteEnvironment::Sandbox, &facts, &Fond::ALL);
         out
@@ -680,13 +707,13 @@ mod tests {
         });
         let view = sandbox_view(Surface::V03);
         let families = view["families"].as_array().unwrap();
-        assert_eq!(families.len(), 11);
+        assert_eq!(families.len(), 12);
         assert_eq!(families[8], family);
 
         let off = sources(DoctrineSource::Off, GuidanceSource::Active);
         let view = serde_json::to_value(CoverageView::new(off, Surface::V03)).unwrap();
         let families = view["families"].as_array().unwrap();
-        assert_eq!(families.len(), 11);
+        assert_eq!(families.len(), 12);
         assert_eq!(families[8], family);
         let ids: Vec<&str> = view["gaps"]
             .as_array()
@@ -719,7 +746,7 @@ mod tests {
             let out = sources(DoctrineSource::Active, guidance);
             let view = serde_json::to_value(CoverageView::new(out, Surface::V03)).unwrap();
             let families = view["families"].as_array().unwrap();
-            assert_eq!(families.len(), 11, "{guidance:?}");
+            assert_eq!(families.len(), 12, "{guidance:?}");
             assert_eq!(families[9], family, "{guidance:?}");
         }
     }
@@ -744,8 +771,61 @@ mod tests {
             }
             let view = serde_json::to_value(CoverageView::new(out(), Surface::V03)).unwrap();
             let families = view["families"].as_array().unwrap();
-            assert_eq!(families.len(), 11, "{judilibre:?}");
+            assert_eq!(families.len(), 12, "{judilibre:?}");
             assert_eq!(families[10], family, "{judilibre:?}");
+        }
+    }
+
+    #[test]
+    fn eu_law_family_and_gaps_only_at_v03() {
+        let family = json!({
+            "fond": "EU_LAW",
+            "label": EU_LAW_LABEL,
+            "tools": ["fr_search_eu", "fr_get_eu"]
+        });
+        for (eu_law, expected) in [
+            (EuLawSource::Active, Some("FR-112")),
+            (EuLawSource::Off, Some("FR-113")),
+            (EuLawSource::NotServed, None),
+        ] {
+            let make = || {
+                let mut out = output(PisteEnvironment::Sandbox, true, false, &[]);
+                let facts = ConfigFacts {
+                    credentials_configured: true,
+                    custom_host: false,
+                    has_problems: false,
+                    local_snapshot: false,
+                    doctrine: DoctrineSource::Active,
+                    guidance: GuidanceSource::Active,
+                    judilibre: JudilibreSource::NotServed,
+                    eu_law,
+                };
+                out.coverage = coverage(PisteEnvironment::Sandbox, &facts, &Fond::ALL);
+                out
+            };
+            for surface in [Surface::V01, Surface::V02] {
+                let view = serde_json::to_value(CoverageView::new(make(), surface)).unwrap();
+                let families = view["families"].as_array().unwrap();
+                assert!(families.iter().all(|f| f["fond"] != "EU_LAW"), "{surface:?}");
+                let gaps = view["gaps"].as_array().unwrap();
+                assert!(
+                    gaps.iter().all(|g| g.get("fond") != Some(&json!("EU_LAW"))),
+                    "{surface:?}"
+                );
+            }
+            let view = serde_json::to_value(CoverageView::new(make(), Surface::V03)).unwrap();
+            let families = view["families"].as_array().unwrap();
+            assert_eq!(families.len(), 12, "{eu_law:?}");
+            assert_eq!(families[11], family, "{eu_law:?}");
+            let found: Vec<&str> = view["gaps"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|g| g.get("fond") == Some(&json!("EU_LAW")))
+                .map(|g| g["id"].as_str().unwrap())
+                .collect();
+            let wanted: Vec<&str> = expected.into_iter().collect();
+            assert_eq!(found, wanted, "{eu_law:?}");
         }
     }
 
@@ -830,8 +910,8 @@ mod tests {
         });
         let served = json!({
             "id": "FR-009",
-            "missing": "Not covered: EU law, CJEU and ECHR case law, financial court decisions (JUFI: Cour des comptes, regional and territorial chambers of accounts, Cour d'appel financière), doctrine other than the tax doctrine (BOFiP), circulars, parliamentary documents.",
-            "fallback": "Use EUR-Lex, HUDOC or the relevant official source."
+            "missing": "Not covered: financial court decisions (JUFI: Cour des comptes, regional and territorial chambers of accounts, Cour d'appel financière), doctrine other than the tax doctrine (BOFiP), circulars, parliamentary documents.",
+            "fallback": "Use the relevant official source (Cour des comptes, Assemblée nationale, Sénat, ministère)."
         });
         for (doctrine, legacy) in [
             (DoctrineSource::Active, &with_bofip),
@@ -994,6 +1074,8 @@ mod tests {
             ToolName::FR_SEARCH_JUDILIBRE,
             ToolName::FR_GET_JUDILIBRE,
             ToolName::FR_COMPUTE_DEADLINE,
+            ToolName::FR_SEARCH_EU,
+            ToolName::FR_GET_EU,
         ]
         .map(ToolName::as_str);
         let mut tools: BTreeSet<&str> = v01.into_iter().collect();
