@@ -34,7 +34,7 @@ use super::{
 };
 use crate::{
     messages,
-    ports::{CorpusError, LegalCorpus},
+    ports::{CorpusError, LegalCorpus, TaxDoctrine},
 };
 
 /// Longueur maximale, en caractères, de l'extrait d'origine rendu pour une citation.
@@ -104,8 +104,8 @@ fn key_of(item: &Spanned<CitationRef>) -> String {
 }
 
 /// Résout `item` avant `limit` ; passé ce délai, la citation n'est pas contrôlée.
-async fn resolve_within<C: LegalCorpus>(
-    resolver: &Resolver<'_, C>,
+async fn resolve_within<C: LegalCorpus, D: TaxDoctrine>(
+    resolver: &Resolver<'_, C, D>,
     item: &Spanned<CitationRef>,
     limit: Instant,
 ) -> Resolution {
@@ -127,8 +127,9 @@ async fn resolve_within<C: LegalCorpus>(
     clippy::indexing_slicing,
     reason = "`slot` est le rang d'un élément unique : `outcomes` en compte autant"
 )]
-pub(crate) async fn verify_text<C: LegalCorpus>(
+pub(crate) async fn verify_text<C: LegalCorpus, D: TaxDoctrine>(
     corpus: &C,
+    doctrine: &D,
     run: Run,
     text: &str,
 ) -> Result<Verification, CorpusError> {
@@ -168,7 +169,7 @@ pub(crate) async fn verify_text<C: LegalCorpus>(
     } else {
         CodeTable::empty()
     };
-    let resolver = Resolver::new(corpus, run.today, &codes);
+    let resolver = Resolver::with_doctrine(corpus, doctrine, run.today, &codes);
     let resolver = &resolver;
     let mut arrived: Vec<(usize, Resolution)> = stream::iter(unique.into_iter().enumerate())
         .map(|(slot, item)| async move { (slot, resolve_within(resolver, &item, limit).await) })
@@ -393,7 +394,7 @@ mod tests {
         env: PisteEnvironment,
         text: &str,
     ) -> Result<Verification, CorpusError> {
-        verify_text(corpus, run(env), text).await
+        verify_text(corpus, &crate::ports::NoDoctrine, run(env), text).await
     }
 
     #[tokio::test]
@@ -493,7 +494,10 @@ mod tests {
         codes(&corpus);
         corpus.push_find_article(Err(not_found()));
         corpus.push_get_article(Err(not_found()));
-        let verification = verify_text(&corpus, run_with(Proof::Snapshot), text).await.unwrap();
+        let verification =
+            verify_text(&corpus, &crate::ports::NoDoctrine, run_with(Proof::Snapshot), text)
+                .await
+                .unwrap();
         assert_eq!(verification.checks.len(), 2);
         for check in &verification.checks {
             assert_eq!(check.status, CheckStatus::Unresolvable, "{}", check.raw);
@@ -1792,7 +1796,8 @@ mod tests {
         let text =
             (1..=12).map(|n| format!("article {n} du code civil")).collect::<Vec<_>>().join(" ; ");
         let run = Run { remaining: Duration::from_secs(10), ..run(PisteEnvironment::Production) };
-        let verification = verify_text(&corpus, run, &text).await.unwrap();
+        let verification =
+            verify_text(&corpus, &crate::ports::NoDoctrine, run, &text).await.unwrap();
         assert_eq!(verification.checks.len(), 12);
         let verified = verification.checks.iter().filter(|c| c.status == CheckStatus::Verified);
         assert_eq!(verified.count(), 4);
@@ -1843,7 +1848,8 @@ mod tests {
         codes(&corpus);
         corpus.push_find_article(Ok(article(1, None, None, "Texte.")));
         let run = Run { max_citations: 1, ..run(PisteEnvironment::Production) };
-        let verification = verify_text(&corpus, run, TWO_ARTICLES).await.unwrap();
+        let verification =
+            verify_text(&corpus, &crate::ports::NoDoctrine, run, TWO_ARTICLES).await.unwrap();
         assert_eq!((verification.found, verification.checks.len()), (2, 1));
         assert_eq!(corpus.calls_of("find_article"), 1);
     }
@@ -1878,7 +1884,8 @@ mod tests {
         corpus.push_find_article(Ok(article(1, None, None, "Texte.")));
         let text = format!("article 1 du code civil ; article 2 du code civil : {quote}");
         let run = Run { max_citations: 1, ..run(PisteEnvironment::Production) };
-        let verification = verify_text(&corpus, run, &text).await.unwrap();
+        let verification =
+            verify_text(&corpus, &crate::ports::NoDoctrine, run, &text).await.unwrap();
         assert_eq!((verification.found, verification.checks.len()), (2, 1));
         assert!(!verification.unattached_quote);
     }

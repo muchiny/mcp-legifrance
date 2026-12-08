@@ -2,9 +2,10 @@
 //! de la DGFiP.
 //!
 //! Port distinct de [`LegalCorpus`](super::LegalCorpus) : le BOFiP n'est pas un fond de
-//! Légifrance, n'a pas d'identifiants PISTE et se lit sans compte. Deux méthodes :
-//! [`TaxDoctrine::search`] et [`TaxDoctrine::get`]. Ses erreurs ([`DoctrineError`]) sont à part
-//! de `CorpusError`, pour que le message vu par le modèle nomme le BOFiP et jamais PISTE.
+//! Légifrance, n'a pas d'identifiants PISTE et se lit sans compte. Trois méthodes :
+//! [`TaxDoctrine::search`], [`TaxDoctrine::get`] et [`TaxDoctrine::get_version`] (ADR-0042). Ses
+//! erreurs ([`DoctrineError`]) sont à part de `CorpusError`, pour que le message vu par le modèle
+//! nomme le BOFiP et jamais PISTE.
 //!
 //! Aucune variante de [`DoctrineError`] ne porte l'adresse de la requête, ses mots, un message
 //! du portail ni un extrait de corps : en `GET`, l'adresse contient les mots cherchés
@@ -12,7 +13,10 @@
 
 use std::{future::ready, time::Duration};
 
-use lf_domain::doctrine::{BoiId, DoctrineDoc, DoctrinePage, DoctrineQuery};
+use lf_domain::{
+    date::CivilDate,
+    doctrine::{BoiId, DoctrineDoc, DoctrinePage, DoctrineQuery},
+};
 use thiserror::Error;
 
 /// Longueur maximale d'un code d'erreur du portail ([`PortalCode`]).
@@ -37,6 +41,17 @@ pub trait TaxDoctrine: Send + Sync + 'static {
         &self,
         id: &BoiId,
     ) -> impl Future<Output = Result<Vec<DoctrineDoc>, DoctrineError>> + Send;
+
+    /// Version d'une publication `current` (déjà lue dans `bofip-vigueur`) applicable à
+    /// `version_date`, lue sur `bofip.impots.gouv.fr` (ADR-0042).
+    ///
+    /// N'est appelée que lorsqu'une date de version est demandée ou citée : aucun appel sans date
+    /// n'interroge `bofip.impots.gouv.fr`.
+    fn get_version(
+        &self,
+        current: &DoctrineDoc,
+        version_date: CivilDate,
+    ) -> impl Future<Output = Result<DoctrineDoc, DoctrineError>> + Send;
 }
 
 /// Code d'erreur lu dans un refus du portail (`ODSQLSyntaxError`…) : de 1 à
@@ -140,6 +155,14 @@ impl TaxDoctrine for NoDoctrine {
     ) -> impl Future<Output = Result<Vec<DoctrineDoc>, DoctrineError>> + Send {
         ready(Err(DoctrineError::Disabled))
     }
+
+    fn get_version(
+        &self,
+        _current: &DoctrineDoc,
+        _version_date: CivilDate,
+    ) -> impl Future<Output = Result<DoctrineDoc, DoctrineError>> + Send {
+        ready(Err(DoctrineError::Disabled))
+    }
 }
 
 #[cfg(test)]
@@ -167,6 +190,9 @@ mod tests {
         assert_eq!(NoDoctrine.search(&query).await, Err(DoctrineError::Disabled));
         let id = BoiId::parse("BOI-ENR-DMTG-10-50-20").unwrap();
         assert_eq!(NoDoctrine.get(&id).await, Err(DoctrineError::Disabled));
+        let doc = crate::testing::fixtures::bofip::doc(3369, "Texte.");
+        let date = CivilDate::new(2015, 6, 1).unwrap();
+        assert_eq!(NoDoctrine.get_version(&doc, date).await, Err(DoctrineError::Disabled));
     }
 
     #[test]

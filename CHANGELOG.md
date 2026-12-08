@@ -15,7 +15,31 @@ Rubriques (`docs/plan/06-qualite.md` §13.3) : `Added`, `Changed`, `Deprecated`,
 
 ## [Unreleased]
 
-Rien depuis `1.9.0`.
+Jalon **MBH** (BOFiP historique et reconnaissance des citations `BOI-…`, annexes CGI, `art. 757 b`, pourvoi et dates à tirets ; ADR-0042, AM-110, Q31, Q69 ; 0 nouvel outil, 0 nouvelle crate externe, 0 appel PISTE). `lock-descriptors --compare v1.9.0` relève 3 ajouts et 6 reformulations sans rupture.
+
+### Added
+
+- Lecture des versions historiques du BOFiP dans `fr_get_bofip` (`version_date?`, `AAAA-MM-JJ` borné `2012-09-12..=aujourd'hui`, ou suffixe `BOI-…-AAAAMMJJ` dans `id`) :
+  - `lf-domain::doctrine::history` : parseur pur du sélecteur `block-affichageversionsboiblock` (`[valid_from, valid_to)`), sélection de la version applicable à `version_date`, extraction bornée d'`<article class="bofip-content …">` → `<div class="field--name-body">` vers `LongText::from_html` + `cited_articles`, et champs `valid_to: Option<CivilDate>` et `versions: Vec<DoctrineVersion>` sur `DoctrineDoc` (zéro crate HTML ajoutée) ;
+  - `lf-adapter-bofip` : extension du port `TaxDoctrine` (`get_version`) lisant conditionnellement `https://bofip.impots.gouv.fr` (**0 requête** vers ce site sans `version_date`, prouvé par faux serveur ; `https` seul, 0 redirection suivie, plafond 4 Mio, limiteur dédié ≤ 1 req/s et 1 en vol partageant le quota journalier de 10 000 requêtes avec le portail open data, repos indépendant sur 429, soumis à `LF_BOFIP=on|off` et au mode hors ligne `LF_DILA_DIR`) ; 5 fixtures HTML réelles (`site-*.html`) et test en direct `live_bofip_historical_reads_a_past_version` ;
+  - `fr_get_bofip` : champs optionnels de sortie `valid_to?` (exclus, omis sur la version en vigueur) et `versions?` (`[{version_date, valid_from, valid_to?, source_url}]`, présents uniquement sur appel daté et dégradés en dernier ressort sous le plafond de 45 000 caractères).
+- Reconnaissance et vérification des citations `BOI-…` et extensions ciblées du parseur de citations (`lf-domain::citation`, `lf-application`, `fr_resolve` et `fr_verify_citations`) :
+  - nouvelle variante `CitationRef::Bofip` (`CitationKind::Bofip`, `ALL` à 13 familles) pour `BOI-<SERIE>-…` avec date `-AAAAMMJJ` et paragraphe `§ N` facultatifs, résolue et vérifiée via le port `TaxDoctrine` (**0 appel PISTE** ; note dédiée si un paragraphe `§` est demandé sans être contrôlé ; dégradation propre en `unresolvable` avec note dédiée lorsque `LF_BOFIP=off`, sans affecter les citations Légifrance du même lot) ;
+  - formes longues des annexes du CGI (« article X de l'annexe I/II/III/IV au/du code général des impôts » et sigle « CGI », 32 alias normalisés), lettre minuscule isolée derrière un numéro d'article (`art. 757 b du CGI` → `757 B`) uniquement avec un code reconnu et hors exceptions d'AM-85 (révision d'AM-85), `N° de pourvoi :` avec deux-points et dates à tirets homogènes `jj-mm-aaaa` dans `jorf.rs`, `codes.rs` et `puits.rs` (0 faux positif nouveau sur le corpus négatif).
+
+### Changed
+
+- `fr_coverage` et `legifrance://coverage` : `FR-106` précise désormais que `fr_search_bofip` couvre les pages en vigueur et que les publications totalement retirées de `bofip-vigueur` ne sont pas servies, tandis que `fr_get_bofip` avec `version_date` sert les versions passées depuis `2012-09-12` (surface v0.1 sous le plafond de 3 727 caractères : 3 707 car.).
+- `doctrine_note` (`fr_search_bofip`, `fr_get_bofip`) : rappelle que la version du jour est servie sans `version_date` et que `version_date` (depuis `2012-09-12`) lit une version passée (`548 / 1 000` caractères).
+- Skills `doctrine-fiscale`, `droit-a-une-date` et `verifier-des-citations` (corps seul, frontmatter `description` inchangé), ainsi que `PRIVACY.md`, `SECURITY.md`, `README.md`, `docs/plan/05-outils-mcp.md` et `docs/plan/08-distribution.md` : documentent l'accès conditionnel à `bofip.impots.gouv.fr` (réserve rétention journaux HTTP consignée, V-285) et la vérification directe des citations `BOI-…`.
+
+### Tool surface
+
+- `fr_get_bofip` : ajout de `version_date?` en entrée (`inputSchema`) et de `valid_to?` et `versions?` en sortie (`outputSchema`), description mise à jour (990 caractères, 5 phrases).
+- `fr_resolve` et `fr_verify_citations` : descriptions mises à jour (629 et 986 caractères) pour documenter la prise en charge des références `BOI-…` (0 appel PISTE).
+- `INSTRUCTIONS_V03` : inchangées à l'octet (**3 977 / 4 000 caractères**, `3 985` octets, marge 23 car.).
+- `skills` : mise à jour des empreintes de `doctrine-fiscale`, `droit-a-une-date` et `verifier-des-citations` dans `tests/tools.lock.json` (7 skills, frontmatter `description` inchangé).
+- `lock-descriptors --compare v1.9.0` : **3 ajouts** (`[addition]`), **6 reformulations** (`[fix]`), **0 rupture** (`[breaking]`) — version mineure suffisante ; `tools/list` passe de `62 843` (1.9.0) à **63 445 octets** sous le plafond existant de `64 800` octets (marge `1 355` octets, aucun relèvement nécessaire).
 
 ## [1.9.0] - 2026-12-04
 

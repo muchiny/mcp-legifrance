@@ -377,6 +377,15 @@ pub enum DoctrineRequest {
     Search(DoctrineQuery),
     /// `get(id)`.
     Get(BoiId),
+    /// `get_version(current, version_date)`.
+    GetVersion {
+        /// Identifiant de la publication courante transmise au port.
+        id: BoiId,
+        /// Numéro de publication courant.
+        publication_id: lf_domain::doctrine::PublicationId,
+        /// Date de version demandée.
+        version_date: CivilDate,
+    },
 }
 
 /// File de réponses d'une méthode du port de doctrine.
@@ -392,6 +401,7 @@ type DoctrineResponses<T> = Mutex<VecDeque<Result<T, DoctrineError>>>;
 pub struct FakeDoctrine {
     search: DoctrineResponses<DoctrinePage>,
     get: DoctrineResponses<Vec<DoctrineDoc>>,
+    get_version: DoctrineResponses<DoctrineDoc>,
     /// Chaque appel reçu, dans l'ordre des appels.
     requests: Mutex<Vec<DoctrineRequest>>,
 }
@@ -411,6 +421,11 @@ impl FakeDoctrine {
     /// Programme la prochaine réponse de `get`.
     pub fn push_get(&self, response: Result<Vec<DoctrineDoc>, DoctrineError>) {
         lock(&self.get).push_back(response);
+    }
+
+    /// Programme la prochaine réponse de `get_version`.
+    pub fn push_get_version(&self, response: Result<DoctrineDoc, DoctrineError>) {
+        lock(&self.get_version).push_back(response);
     }
 
     /// Nombre total d'appels reçus, toutes méthodes confondues.
@@ -455,6 +470,22 @@ impl TaxDoctrine for FakeDoctrine {
         id: &BoiId,
     ) -> impl Future<Output = Result<Vec<DoctrineDoc>, DoctrineError>> + Send {
         ready(self.serve(DoctrineRequest::Get(id.clone()), &self.get, "get"))
+    }
+
+    fn get_version(
+        &self,
+        current: &DoctrineDoc,
+        version_date: CivilDate,
+    ) -> impl Future<Output = Result<DoctrineDoc, DoctrineError>> + Send {
+        ready(self.serve(
+            DoctrineRequest::GetVersion {
+                id: current.id.clone(),
+                publication_id: current.publication_id,
+                version_date,
+            },
+            &self.get_version,
+            "get_version",
+        ))
     }
 }
 
@@ -840,8 +871,10 @@ pub(crate) mod fixtures {
                 serie: Some(Serie::parse("ENR").unwrap()),
                 division: Some("DMTG".to_owned()),
                 valid_from: CivilDate::new(2023, 5, 24),
+                valid_to: None,
                 source_url: link.url,
                 text: clean_text(text).unwrap().0,
+                versions: Vec::new(),
             }
         }
 

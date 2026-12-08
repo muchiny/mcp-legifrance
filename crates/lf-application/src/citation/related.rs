@@ -700,17 +700,20 @@ mod tests {
         assert!(out.iter().all(|link| link.id.is_none() && link.source_url.is_none()));
     }
 
-    /// U03 : un titre « article 700 b du code de procédure civile » ne donne plus de lien sur
-    /// l'article voisin « 700 » (le numéro tronqué n'est pas lu).
+    /// ADR-0042 (révision d'U03) : sans code reconnu (ou lettre collée), un suffixe minuscule reste
+    /// refusé sans produire de lien tronqué ; avec un code reconnu, la lettre est normalisée en
+    /// majuscule (`700 B`, jamais `700`).
     #[test]
     fn decision_links_ignores_a_lowercase_suffix_article_without_a_link_u03() {
-        for title in [
-            "article 700 b du code de procédure civile",
-            "Article 700 b du CPC ; article 1240 b du code civil",
-            "articles 700 et 701 b du code de procédure civile",
-        ] {
+        for title in
+            ["article 700 b", "article 700b du code de procédure civile", "articles 700 et 701 b"]
+        {
             assert_eq!(links_of(None, &[title.to_owned()]), vec![], "{title}");
         }
+        // Avec un code reconnu : la lettre minuscule isolée est normalisée en majuscule.
+        let normalized = links_of(None, &["article 700 b du code de procédure civile".to_owned()]);
+        assert_eq!(normalized.len(), 1);
+        assert_eq!(normalized[0].citation, "Code de procédure civile, art. 700 B");
         // Jumeau : sans la lettre, le lien existe.
         assert_eq!(
             links_of(None, &["article 700 du code de procédure civile".to_owned()]).len(),

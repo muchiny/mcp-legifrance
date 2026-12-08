@@ -4,8 +4,8 @@ Ces fichiers sont des réponses du jeu `bofip-vigueur`, enregistrées telles que
 modifié) pour les tests de `lf-adapter-bofip`. Ils ne contiennent aucun secret : le portail est
 ouvert, sans compte ni clé.
 
-- Adresse : `https://data.economie.gouv.fr/api/explore/v2.1/catalog/datasets/bofip-vigueur/records`
-- Date de l'enregistrement : 2026-11-15
+- Adresse : `https://data.economie.gouv.fr/api/explore/v2.1/catalog/datasets/bofip-vigueur/records` (réponses JSON) et `https://bofip.impots.gouv.fr/bofip/` (pages HTML historiques `site-*.html`, ADR-0042)
+- Date de l'enregistrement : 2026-11-15 (JSON initiaux), 2026-11-16 (recherches mots exacts ADR-0031), 2026-12-08 (pages HTML `site-*.html` ADR-0042)
 - Éditeur : Direction générale des finances publiques (DGFiP)
 - Licence : Licence Ouverte 2.0 (Etalab). Mention : « Source : BOFiP-Impôts / DGFiP ».
 - Débit de l'enregistrement : une requête par seconde. Quatorze requêtes le matin ; le soir, huit
@@ -42,3 +42,8 @@ ici.
 - `search-exact.json` (4261 octets) : enregistrée le 2026-11-16, `where=search(contenu, "donation abattement") and contenu like "donation abattement" and type = "Contenu"`, `limit=10`, `offset=0` : la recherche en mots exacts d'ADR-0031 (58 résultats, contre 433 pour `search-donation-page1.json`, la même recherche sans `like`, enregistrée la veille).
 - `search-news.json` (2229 octets) : `where=search(contenu, "donation") and type = "Actualité"`, `limit=5`, `offset=0`.
 - `search-serie-enr.json` (2013 octets) : `where=search(contenu, "déclaration de succession délai dépôt") and type = "Contenu" and serie = "ENR"`, `limit=5`, `offset=0`.
+- `site-enr-dmtg-20130121.html` (93236 octets) : enregistrée le 2026-12-08 sur `https://bofip.impots.gouv.fr/bofip/3369-PGP.html/identifiant%3DBOI-ENR-DMTG-10-50-20-20130121`, version historique 2013–2023 de `BOI-ENR-DMTG-10-50-20` (appairée à `get-single.json`, 3 versions dans `block-affichageversionsboiblock`).
+- `site-enr-dmtg-20230524.html` (98673 octets) : enregistrée le 2026-12-08 sur `https://bofip.impots.gouv.fr/bofip/3369-PGP.html/identifiant=BOI-ENR-DMTG-10-50-20-20230524`, version courante de `BOI-ENR-DMTG-10-50-20` (3 versions).
+- `site-ir-liq-20180126.html` (58689 octets) : enregistrée le 2026-12-08 sur `https://bofip.impots.gouv.fr/bofip/2491-PGP.html/identifiant%3DBOI-IR-LIQ-20-10-20180126`, version historique 2018–2019 de `BOI-IR-LIQ-20-10` (appairée à `get-recent-table.json`, 15 versions 2012–2026).
+- `site-ir-liq-20260407.html` (59023 octets) : enregistrée le 2026-12-08 sur `https://bofip.impots.gouv.fr/bofip/2491-PGP.html/identifiant=BOI-IR-LIQ-20-10-20260407`, version courante de `BOI-IR-LIQ-20-10` (15 versions 2012–2026).
+- `site-pat-ifi-20180608.html` (57973 octets) : enregistrée le 2026-12-08 sur `https://bofip.impots.gouv.fr/bofip/11303-PGP.html/identifiant=BOI-PAT-IFI-20-20-10-20180608`, publication à version unique (1 lien sans case à cocher dans `block-affichageversionsboiblock`).

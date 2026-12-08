@@ -16,6 +16,7 @@ use lf_domain::{
     citation::{CitationKind, Confidence, Span},
     contract::{Citable, CitationContract},
     date::CivilDate,
+    doctrine::{BoiId, DoctrineDoc},
     ecli::Ecli,
     entity::ArticleText,
     id::DocumentId,
@@ -73,19 +74,58 @@ impl QuoteCheck {
     }
 }
 
+/// Identifiant d'un enregistrement résolu : identifiant Légifrance lu dans le corpus, ou
+/// identifiant BOFiP lu dans le port `TaxDoctrine` (ADR-0042).
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub enum ResolvedId {
+    /// Identifiant Légifrance (`LEGIARTI…`, `LEGITEXT…`, `JURITEXT…`…).
+    Legifrance(DocumentId),
+    /// Identifiant de doctrine fiscale (`BOI-…`, `ACTU-…`).
+    Bofip(BoiId),
+}
+
+impl ResolvedId {
+    /// Forme textuelle de l'identifiant.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Legifrance(id) => id.as_str(),
+            Self::Bofip(id) => id.as_str(),
+        }
+    }
+}
+
+impl From<DocumentId> for ResolvedId {
+    fn from(id: DocumentId) -> Self {
+        Self::Legifrance(id)
+    }
+}
+
+impl From<BoiId> for ResolvedId {
+    fn from(id: BoiId) -> Self {
+        Self::Bofip(id)
+    }
+}
+
+impl PartialEq<DocumentId> for ResolvedId {
+    fn eq(&self, other: &DocumentId) -> bool {
+        matches!(self, Self::Legifrance(id) if id == other)
+    }
+}
+
 /// Enregistrement officiel trouvé pour une citation : son identifiant vient d'une réponse de
-/// l'API, sa citation et son URL du contrat de citation du document (annexe B §7.1).
+/// l'API ou du BOFiP, sa citation et son URL du contrat du document (annexe B §7.1, ADR-0042).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ResolvedRecord {
     /// Identifiant lu dans la réponse, jamais construit.
-    pub id: DocumentId,
+    pub id: ResolvedId,
     /// Citation selon l'usage français, calculée par le contrat du document.
     pub citation: String,
-    /// Page Légifrance du document.
+    /// Page Légifrance ou BOFiP du document.
     pub source_url: String,
     /// ECLI natif, s'il y en a un.
     pub ecli: Option<Ecli>,
-    /// Période de validité de la version lue, pour un article seulement (D-03).
+    /// Période de validité de la version lue, pour un article ou une version BOFiP (D-03).
     pub validity: Option<Validity>,
 }
 
@@ -114,20 +154,39 @@ impl Validity {
 }
 
 impl ResolvedRecord {
-    /// Enregistrement de `entity`, d'identifiant `id`.
+    /// Enregistrement Légifrance de `entity`, d'identifiant `id`.
     pub(crate) fn of<T: Citable>(id: DocumentId, entity: &T) -> Self {
         let CitationContract { citation, source_url, ecli, eli: _ } = entity.contract();
         Self {
-            id,
+            id: ResolvedId::Legifrance(id),
             citation: citation.as_str().to_owned(),
             source_url: source_url.as_str().to_owned(),
             ecli,
             validity: None,
         }
     }
+
+    /// Enregistrement BOFiP de `doc` (ADR-0042).
+    pub(crate) fn of_doctrine(doc: &DoctrineDoc) -> Self {
+        let validity = (doc.valid_from.is_some() || doc.valid_to.is_some()).then_some(Validity {
+            etat: None,
+            date_debut: doc.valid_from,
+            date_fin: doc.valid_to,
+        });
+        Self {
+            id: ResolvedId::Bofip(doc.id.clone()),
+            citation: doc.citation(),
+            source_url: doc.source_url.as_ref().map_or_else(
+                || lf_domain::doctrine::BofipUrl::canonical(doc.publication_id).as_str().to_owned(),
+                |u| u.as_str().to_owned(),
+            ),
+            ecli: None,
+            validity,
+        }
+    }
 }
 
-/// Famille de document d'un candidat (`kind` de `fr_resolve`, 05 §5.10).
+/// Famille de document d'un candidat (`kind` de `fr_resolve`, 05 §5.10, ADR-0042).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum CandidateKind {
     /// Article de code, de loi ou de convention.
@@ -148,6 +207,8 @@ pub enum CandidateKind {
     Kali,
     /// Accord d'entreprise.
     Acco,
+    /// Publication de doctrine fiscale (BOFiP, ADR-0042).
+    Bofip,
 }
 
 impl CandidateKind {
@@ -164,6 +225,7 @@ impl CandidateKind {
             Self::Cnil => "cnil",
             Self::Kali => "kali",
             Self::Acco => "acco",
+            Self::Bofip => "bofip",
         }
     }
 
@@ -180,6 +242,15 @@ impl CandidateKind {
             DocumentId::CetaText(_) => Self::Cetat,
             DocumentId::CnilText(_) => Self::Cnil,
             DocumentId::AccoText(_) => Self::Acco,
+        }
+    }
+
+    /// Famille d'un identifiant résolu (Légifrance ou BOFiP).
+    #[must_use]
+    pub const fn of_resolved(id: &ResolvedId) -> Self {
+        match id {
+            ResolvedId::Legifrance(doc) => Self::of(doc),
+            ResolvedId::Bofip(_) => Self::Bofip,
         }
     }
 }
@@ -249,6 +320,7 @@ mod tests {
             (CandidateKind::Cnil, "cnil"),
             (CandidateKind::Kali, "kali"),
             (CandidateKind::Acco, "acco"),
+            (CandidateKind::Bofip, "bofip"),
         ];
         for (kind, name) in kinds {
             assert_eq!(kind.as_str(), name);
@@ -270,8 +342,31 @@ mod tests {
             ("ACCOTEXT000045000001", CandidateKind::Acco),
         ];
         for (id, kind) in expected {
-            assert_eq!(CandidateKind::of(&DocumentId::parse(id).unwrap()), kind, "{id}");
+            let doc_id = DocumentId::parse(id).unwrap();
+            assert_eq!(CandidateKind::of(&doc_id), kind, "{id}");
+            let resolved = ResolvedId::from(doc_id.clone());
+            assert_eq!(CandidateKind::of_resolved(&resolved), kind, "{id}");
+            assert_eq!(resolved.as_str(), id);
+            assert_eq!(resolved, doc_id);
         }
+        let boi = BoiId::parse("BOI-ENR-DMTG-10-50-20").unwrap();
+        let resolved_boi = ResolvedId::from(boi.clone());
+        assert_eq!(CandidateKind::of_resolved(&resolved_boi), CandidateKind::Bofip);
+        assert_eq!(resolved_boi.as_str(), "BOI-ENR-DMTG-10-50-20");
+        assert_ne!(resolved_boi, DocumentId::parse("LEGIARTI000006419288").unwrap());
+
+        let doc = crate::testing::fixtures::bofip::doc(3369, "Texte.");
+        let rec = ResolvedRecord::of_doctrine(&doc);
+        assert_eq!(rec.id, resolved_boi);
+        assert!(rec.source_url.starts_with("https://bofip.impots.gouv.fr/"));
+        assert_eq!(
+            rec.validity,
+            Some(Validity { etat: None, date_debut: CivilDate::new(2023, 5, 24), date_fin: None })
+        );
+        let undated = DoctrineDoc { valid_from: None, valid_to: None, source_url: None, ..doc };
+        let rec_undated = ResolvedRecord::of_doctrine(&undated);
+        assert_eq!(rec_undated.validity, None);
+        assert_eq!(rec_undated.source_url, "https://bofip.impots.gouv.fr/bofip/3369-PGP.html");
     }
 
     #[test]

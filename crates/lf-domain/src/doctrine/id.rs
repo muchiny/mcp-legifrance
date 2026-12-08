@@ -7,7 +7,10 @@
 
 use std::fmt;
 
-use crate::error::{DomainError, echo};
+use crate::{
+    date::CivilDate,
+    error::{DomainError, echo},
+};
 
 /// Longueur maximale d'un identifiant du BOFiP, en octets (05 §5.15).
 pub const BOI_ID_MAX_BYTES: usize = 64;
@@ -52,6 +55,32 @@ impl BoiId {
     /// Forme normalisée, ex. `BOI-ENR-DMTG-10-50-20`.
     pub fn as_str(&self) -> &str {
         &self.0
+    }
+
+    /// Sépare un suffixe de version daté `-AAAAMMJJ` (≥ `2012-09-12`) sur un identifiant `BOI-…`
+    /// (ex. `BOI-SJ-RES-10-10-10-20130718` → `BOI-SJ-RES-10-10-10` + `Some(2013-07-18)`).
+    ///
+    /// Les identifiants sans suffixe daté (`BOI-ENR-DMTG-10-50-20`, `BOI-ANNX-000050`,
+    /// `ACTU-2023-00012`) reviennent tels quels avec `None`.
+    #[must_use]
+    pub fn split_version_date(&self) -> (Self, Option<CivilDate>) {
+        let Some((base, suffix)) = self.0.rsplit_once('-') else {
+            return (self.clone(), None);
+        };
+        if !base.starts_with("BOI-") || base.len() <= "BOI-".len() {
+            return (self.clone(), None);
+        }
+        let &[y1, y2, y3, y4, m1, m2, d1, d2] = suffix.as_bytes() else {
+            return (self.clone(), None);
+        };
+        let iso = [y1, y2, y3, y4, b'-', m1, m2, b'-', d1, d2];
+        let Some(date) = CivilDate::parse_iso(&iso) else {
+            return (self.clone(), None);
+        };
+        if super::history::is_before_bofip_epoch(date) {
+            return (self.clone(), None);
+        }
+        (Self(base.to_owned()), Some(date))
     }
 }
 
@@ -247,6 +276,34 @@ mod tests {
         assert_eq!(BoiId::parse(&format!("  {longest}  ")).unwrap().as_str(), longest);
         let too_long = "A".repeat(BOI_ID_MAX_BYTES + 1);
         assert_eq!(BoiId::parse(&too_long), boi_error(&too_long));
+    }
+
+    #[test]
+    fn boi_id_splits_trailing_yyyymmdd_version_date() {
+        let dated = BoiId::parse("boi-sj-res-10-10-10-20130718").unwrap();
+        assert_eq!(
+            dated.split_version_date(),
+            (BoiId::parse("BOI-SJ-RES-10-10-10").unwrap(), CivilDate::new(2013, 7, 18))
+        );
+        // Date exactement à l'ouverture du BOFiP : acceptée.
+        let epoch = BoiId::parse("BOI-IR-LIQ-20-10-20120912").unwrap();
+        assert_eq!(
+            epoch.split_version_date(),
+            (BoiId::parse("BOI-IR-LIQ-20-10").unwrap(), CivilDate::new(2012, 9, 12))
+        );
+        // Sans suffixe daté, préfixe non BOI, base vide, date impossible ou antérieure à 2012-09-12 : intacts.
+        for raw in [
+            "SINGLE",
+            "BOI-ENR-DMTG-10-50-20",
+            "BOI-ANNX-000050",
+            "ACTU-2023-20230524",
+            "BOI-20230524",
+            "BOI-X-20130230",
+            "BOI-X-20120911",
+        ] {
+            let id = BoiId::parse(raw).unwrap();
+            assert_eq!(id.split_version_date(), (id, None), "{raw}");
+        }
     }
 
     #[test]

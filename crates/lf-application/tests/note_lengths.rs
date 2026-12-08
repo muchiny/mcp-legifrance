@@ -116,6 +116,9 @@ mod note_lengths {
         UseSearch,
         NoDecisionReferences,
         DecisionLinkCodes,
+        BofipDisabled,
+        BofipNotFound,
+        BofipParagraphNotChecked,
     );
 
     /// La variante de `note`. Aucun bras joker : une variante de plus dans `Note` ne compile pas.
@@ -167,6 +170,9 @@ mod note_lengths {
             Note::UseSearch => Kind::UseSearch,
             Note::NoDecisionReferences => Kind::NoDecisionReferences,
             Note::DecisionLinkCodes => Kind::DecisionLinkCodes,
+            Note::BofipDisabled => Kind::BofipDisabled,
+            Note::BofipNotFound { .. } => Kind::BofipNotFound,
+            Note::BofipParagraphNotChecked => Kind::BofipParagraphNotChecked,
         }
     }
 
@@ -611,6 +617,19 @@ mod note_lengths {
             Kind::UseSearch => vec![Note::UseSearch],
             Kind::NoDecisionReferences => vec![Note::NoDecisionReferences],
             Kind::DecisionLinkCodes => vec![Note::DecisionLinkCodes],
+            Kind::BofipDisabled => vec![Note::BofipDisabled],
+            Kind::BofipNotFound => {
+                // Identifiant BOFiP réaliste au plafond du domaine (64 caractères) + valeur démesurée.
+                let max_boi = format!("BOI-{}", "X".repeat(60));
+                [max_boi, LONG_STATIC.to_owned()]
+                    .into_iter()
+                    .flat_map(|id| {
+                        [None, Some(civil(2026, 12, 31))]
+                            .map(move |date| Note::BofipNotFound { id: id.clone(), date })
+                    })
+                    .collect()
+            }
+            Kind::BofipParagraphNotChecked => vec![Note::BofipParagraphNotChecked],
         }
     }
 

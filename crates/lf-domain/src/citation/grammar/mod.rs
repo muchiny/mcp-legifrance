@@ -18,6 +18,7 @@
     reason = "positions dans un texte borné à MAX_INPUT_BYTES (1 Mio), très en dessous de `usize::MAX`"
 )]
 
+pub(crate) mod bofip;
 pub(crate) mod cassation;
 pub(crate) mod cc;
 pub(crate) mod ce;
@@ -73,8 +74,9 @@ pub(crate) struct Candidate {
 /// `Text` > `CodeArticle` > `Unsupported`. Plus la valeur est grande, plus la famille l'emporte.
 pub(crate) const fn priority_of(kind: CitationKind) -> u8 {
     match kind {
-        CitationKind::Ecli => 12,
-        CitationKind::LegifranceId => 11,
+        CitationKind::Ecli => 13,
+        CitationKind::LegifranceId => 12,
+        CitationKind::Bofip => 11,
         CitationKind::Eli => 10,
         CitationKind::Nor => 9,
         CitationKind::Decision => 8,
@@ -116,6 +118,7 @@ pub(crate) fn scan_all(n: &Normalized, anchors: &[Anchor]) -> Vec<Candidate> {
         cnil::scan,
         kali::scan,
         jorf::scan,
+        bofip::scan,
         puits::scan,
     ]
     .into_iter()
@@ -136,6 +139,7 @@ mod tests {
         let order = [
             CitationKind::Ecli,
             CitationKind::LegifranceId,
+            CitationKind::Bofip,
             CitationKind::Eli,
             CitationKind::Nor,
             CitationKind::Decision,
@@ -149,7 +153,7 @@ mod tests {
         ];
         let priorities = order.map(priority_of);
         assert!(priorities.windows(2).all(|w| w[0] > w[1]), "{priorities:?}");
-        assert_eq!(CitationKind::ALL.map(priority_of).iter().copied().max(), Some(12));
+        assert_eq!(CitationKind::ALL.map(priority_of).iter().copied().max(), Some(13));
         assert_eq!(CitationKind::ALL.len(), order.len());
     }
 

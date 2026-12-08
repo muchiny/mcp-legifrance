@@ -28,6 +28,14 @@ pub(crate) struct GetBofipParams {
         range(min = 1, max = 9_999_999)
     )]
     pub(crate) publication_id: Option<i64>,
+    // Date de version historique, `AAAA-MM-JJ` (à partir du `2012-09-12`).
+    #[serde(default)]
+    #[schemars(
+        with = "String",
+        description = "Past version date, YYYY-MM-DD (from 2012-09-12). Omit for the version in force today.",
+        extend("format" = "date")
+    )]
+    pub(crate) version_date: Option<String>,
     #[serde(flatten)]
     pub(crate) reading: ReadingParams,
 }
@@ -37,6 +45,7 @@ impl From<GetBofipParams> for GetBofipInput {
         Self {
             id: params.id,
             publication_id: params.publication_id,
+            version_date: params.version_date,
             reading: params.reading.into(),
         }
     }
@@ -69,6 +78,7 @@ mod tests {
             GetBofipInput {
                 id: Some(" boi-enr-dmtg-10-50-20 ".to_owned()),
                 publication_id: None,
+                version_date: None,
                 reading: ReadingInput::default(),
             }
         );
@@ -85,7 +95,8 @@ mod tests {
     #[test]
     fn the_publication_number_and_the_reading_parameters_are_decoded_leniently() {
         let call = decode(&json!({
-            "id": ID, "publication_id": "3369", "detail": "FULL", "offset": "120",
+            "id": ID, "publication_id": "3369", "version_date": "2015-06-01",
+            "detail": "FULL", "offset": "120",
             "max_chars": 2000.0, "focus": "réduction de droits", "passages": null
         }));
         assert_eq!(
@@ -93,6 +104,7 @@ mod tests {
             GetBofipInput {
                 id: Some(ID.to_owned()),
                 publication_id: Some(3369),
+                version_date: Some("2015-06-01".to_owned()),
                 reading: ReadingInput {
                     detail: Some("FULL".to_owned()),
                     offset: Some(120),
@@ -141,7 +153,16 @@ mod tests {
         names.sort();
         assert_eq!(
             names,
-            ["detail", "focus", "id", "max_chars", "offset", "passages", "publication_id"]
+            [
+                "detail",
+                "focus",
+                "id",
+                "max_chars",
+                "offset",
+                "passages",
+                "publication_id",
+                "version_date",
+            ]
         );
     }
 

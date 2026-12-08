@@ -48,6 +48,11 @@ expression: schema()
       "maximum": 9999999,
       "minimum": 1,
       "type": "integer"
+    },
+    "version_date": {
+      "description": "Past version date, YYYY-MM-DD (from 2012-09-12). Omit for the version in force today.",
+      "format": "date",
+      "type": "string"
     }
   },
   "required": [

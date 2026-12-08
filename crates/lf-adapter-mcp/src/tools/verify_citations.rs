@@ -22,8 +22,8 @@ use crate::{
     views::verify_citations::VerifyView,
 };
 
-/// Description de l'outil (987 caractères, 5 phrases ; 05 §5.9 ; D-12 : ce que le contrôle ne dit pas).
-pub(crate) const DESCRIPTION: &str = "Check every legal citation found in a text of up to 20,000 characters, for example a draft answer, against the official Légifrance record. Recognises code articles (a bare number needs article/art.; one prefixed by L, R or D does not), laws and decrees, court decisions, ECLI, CNIL deliberations and collective agreements; found=0 does not prove that a text cites nothing. For each citation returns its `span`, a `status` (verified, not_found, ambiguous, unresolvable or invalid), the official record when found and a `note` explaining any mismatch; `verified` means the article exists, not that it says what the draft claims. A quoted excerpt is compared with the official text (`quote`) only when it is glued to the citation: no `quote` means NOT checked. It checks the first `max_citations` (default 50); if `truncated` is true, call again on the rest of the text. Use it before giving the user an answer that cites law; for a single citation fr_resolve is lighter.";
+/// Description de l'outil (6 phrases ; 05 §5.9, ADR-0042 ; D-12 : ce que le contrôle ne dit pas).
+pub(crate) const DESCRIPTION: &str = "Check every legal citation found in a text of up to 20,000 characters, for example a draft answer, against Légifrance and BOFiP. Recognises code articles (a bare number needs article/art.; one prefixed by L, R or D does not), laws and decrees, court decisions, ECLI, CNIL deliberations, collective agreements and BOFiP (BOI-...) references; found=0 does not prove that a text cites nothing. For each citation returns its `span`, a `status` (verified, not_found, ambiguous, unresolvable or invalid), the official record when found and a `note` explaining any mismatch; `verified` means the article exists, not that it says what the draft claims. A quoted excerpt is compared with the official text (`quote`) only when it is glued to the citation: no `quote` means NOT checked. It checks the first `max_citations` (default 50); if `truncated` is true, call again on the rest of the text. Use it before giving the user an answer that cites law; for a single citation fr_resolve is lighter.";
 
 #[tool_router(router = verify_citations_router, vis = "pub(crate)")]
 impl<C: LegalCorpus, A: AuditLog, K: Clock, D: TaxDoctrine, G: PublicGuidance, J: JudicialOpenData>
@@ -62,7 +62,7 @@ mod tests {
 
     #[test]
     fn the_description_is_the_documented_text() {
-        assert_eq!(DESCRIPTION.chars().count(), 968);
+        assert_eq!(DESCRIPTION.chars().count(), 986);
         assert!(DESCRIPTION.starts_with("Check every legal citation found in a text"));
         assert!(DESCRIPTION.contains("`max_citations` (default 50)"));
         assert!(DESCRIPTION.ends_with("for a single citation fr_resolve is lighter."));
@@ -232,6 +232,37 @@ mod tests {
             let message = &result.content[0].as_text().unwrap().text;
             assert!(message.starts_with("[upstream_error] "), "{message}");
             assert_eq!(fixture.audit.records()[0].error_code, Some(ErrorCode::UpstreamError));
+        }
+
+        #[tokio::test]
+        async fn verifies_bofip_citation_over_the_wire_without_piste_calls() {
+            use lf_domain::doctrine::{
+                BoiId, DoctrineDoc, DoctrineKind, Permalink, Serie, clean_text,
+            };
+
+            let fixture = Fixture::default();
+            let raw = "https://bofip.impots.gouv.fr/bofip/3369-PGP.html/identifiant=BOI-ENR-DMTG-10-50-20-20230524";
+            let link = Permalink::parse(raw).unwrap();
+            fixture.doctrine.push_get(Ok(vec![DoctrineDoc {
+                id: BoiId::parse("BOI-ENR-DMTG-10-50-20").unwrap(),
+                publication_id: link.publication_id,
+                title: "ENR - Mutations à titre gratuit".to_owned(),
+                kind: DoctrineKind::Doctrine,
+                serie: Some(Serie::parse("ENR").unwrap()),
+                division: Some("DMTG".to_owned()),
+                valid_from: CivilDate::new(2023, 5, 24),
+                valid_to: None,
+                source_url: link.url,
+                text: clean_text("Doctrine fiscale officielle.").unwrap().0,
+                versions: Vec::new(),
+            }]));
+            let result = call(&fixture, &json!({"text": "Voir BOI-ENR-DMTG-10-50-20."})).await;
+            assert_eq!(result.is_error, Some(false));
+            let content = result.structured_content.unwrap();
+            assert_eq!(content["citations"][0]["kind"], "bofip");
+            assert_eq!(content["citations"][0]["status"], "verified");
+            assert_eq!(content["citations"][0]["resolved"]["id"], "BOI-ENR-DMTG-10-50-20");
+            assert_eq!(fixture.corpus.calls(), 0);
         }
     }
 }

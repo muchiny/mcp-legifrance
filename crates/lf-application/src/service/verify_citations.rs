@@ -50,6 +50,7 @@ impl<C: LegalCorpus, A: AuditLog, K: Clock, D: TaxDoctrine, G: PublicGuidance, J
                 let settings = &self.settings;
                 VerifyCitationsUseCase::new(
                     &self.corpus,
+                    &self.doctrine,
                     &self.clock,
                     settings.proof(),
                     settings.policy.deadline,

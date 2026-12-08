@@ -19,7 +19,7 @@
 use lf_application::output::get_bofip::{
     BofipChoice, BofipPublication, GetBofipOutput, PublicationRef,
 };
-use lf_domain::authority;
+use lf_domain::{authority, doctrine::DoctrineVersion};
 use schemars::JsonSchema;
 use serde::Serialize;
 
@@ -75,6 +75,10 @@ struct PublicationView {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(with = "String")]
     valid_from: Option<String>,
+    // Fin de validité (exclu), `AAAA-MM-JJ`, présent uniquement pour une version historique.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "String")]
+    valid_to: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(with = "BofipAuthorityView")]
     authority: Option<BofipAuthorityView>,
@@ -94,6 +98,21 @@ struct PublicationView {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(description = "true when cited_articles is incomplete.")]
     cited_articles_truncated: Option<bool>,
+    // Versions connues de la publication, présentes uniquement sur appel daté (`version_date`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    versions: Vec<VersionEntryView>,
+}
+
+// Une version historique connue de la publication (ADR-0042).
+#[derive(Debug, Serialize, JsonSchema)]
+#[schemars(inline)]
+struct VersionEntryView {
+    version_date: String,
+    valid_from: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "String")]
+    valid_to: Option<String>,
+    source_url: String,
 }
 
 // Les publications d'un même identifiant, et comment en lire une.
@@ -120,6 +139,18 @@ struct PublicationRefView {
     source_url: Option<String>,
 }
 
+impl From<DoctrineVersion> for VersionEntryView {
+    fn from(version: DoctrineVersion) -> Self {
+        let valid_from = version.valid_from.to_string();
+        Self {
+            version_date: valid_from.clone(),
+            valid_from,
+            valid_to: version.valid_to.map(|date| date.to_string()),
+            source_url: version.source_url.as_str().to_owned(),
+        }
+    }
+}
+
 impl From<BofipPublication> for PublicationView {
     fn from(publication: BofipPublication) -> Self {
         let BofipPublication { doc, reading, cited } = publication;
@@ -131,11 +162,13 @@ impl From<BofipPublication> for PublicationView {
             serie: doc.serie.map(|serie| serie.as_str().to_owned()),
             division: doc.division,
             valid_from: doc.valid_from.map(|date| date.to_string()),
+            valid_to: doc.valid_to.map(|date| date.to_string()),
             authority: authority::for_bofip(doc.kind).and_then(BofipAuthorityView::from_source),
             source_url: doc.source_url.map(|url| url.as_str().to_owned()),
             reading: reading.into(),
             cited_articles: cited.articles,
             cited_articles_truncated: cited.truncated.then_some(true),
+            versions: doc.versions.into_iter().map(VersionEntryView::from).collect(),
         }
     }
 }
@@ -185,10 +218,12 @@ impl From<GetBofipOutput> for BofipView {
 }
 
 impl BofipView {
-    /// Retire un cran de texte à la publication lue ; `false` s'il n'y a plus rien à retirer, ou
-    /// pour une liste.
+    /// Retire un cran de texte à la publication lue, ou à défaut une entrée en fin de `versions` ;
+    /// `false` s'il n'y a plus rien à retirer, ou pour une liste.
     fn degrade(&mut self) -> bool {
-        self.publication.as_mut().is_some_and(|publication| publication.reading.degrade())
+        self.publication.as_mut().is_some_and(|publication| {
+            publication.reading.degrade() || publication.versions.pop().is_some()
+        })
     }
 }
 
@@ -222,8 +257,10 @@ mod tests {
             serie: Some(Serie::parse("ENR").unwrap()),
             division: Some("DMTG".to_owned()),
             valid_from: CivilDate::new(2023, 5, 24),
+            valid_to: None,
             source_url: link.url,
             text: LongText::default(),
+            versions: Vec::new(),
         }
     }
 
@@ -543,6 +580,8 @@ mod tests {
                 "text_length",
                 "title",
                 "valid_from",
+                "valid_to",
+                "versions",
             ]
         );
         assert_eq!(schema["properties"]["kind"]["enum"], json!(["doctrine", "news"]));
@@ -551,6 +590,51 @@ mod tests {
             schema["properties"]["publications"]["items"]["required"],
             json!(["publication_id", "title"])
         );
+        assert_eq!(
+            schema["properties"]["versions"]["items"]["required"],
+            json!(["version_date", "valid_from", "source_url"])
+        );
+    }
+
+    #[test]
+    fn historical_version_renders_valid_to_and_versions_and_degrades_versions_last() {
+        let link = Permalink::parse(URL).unwrap().url.unwrap();
+        let past_doc = DoctrineDoc {
+            valid_from: CivilDate::new(2013, 1, 21),
+            valid_to: CivilDate::new(2023, 5, 24),
+            versions: vec![
+                DoctrineVersion {
+                    valid_from: CivilDate::new(2023, 5, 24).unwrap(),
+                    valid_to: None,
+                    source_url: link.clone(),
+                },
+                DoctrineVersion {
+                    valid_from: CivilDate::new(2013, 1, 21).unwrap(),
+                    valid_to: CivilDate::new(2023, 5, 24),
+                    source_url: link,
+                },
+            ],
+            ..doc()
+        };
+        let value = json_of(published(past_doc.clone(), reading(100)));
+        assert_eq!(value["valid_from"], "2013-01-21");
+        assert_eq!(value["valid_to"], "2023-05-24");
+        assert_eq!(
+            value["versions"],
+            json!([
+                {"version_date": "2023-05-24", "valid_from": "2023-05-24", "source_url": URL},
+                {
+                    "version_date": "2013-01-21",
+                    "valid_from": "2013-01-21",
+                    "valid_to": "2023-05-24",
+                    "source_url": URL
+                }
+            ])
+        );
+        // Dégradation : quand la lecture n'a rien à retirer, une entrée de `versions` est retirée.
+        let mut view = BofipView::from(published(past_doc, reading(100)));
+        assert!(view.degrade());
+        assert_eq!(view.publication.as_ref().unwrap().versions.len(), 1);
     }
 
     #[test]

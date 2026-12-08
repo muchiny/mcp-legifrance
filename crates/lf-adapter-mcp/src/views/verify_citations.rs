@@ -189,7 +189,7 @@ mod tests {
 
     fn record() -> ResolvedRecord {
         ResolvedRecord {
-            id: DocumentId::parse("LEGIARTI000006419288").unwrap(),
+            id: DocumentId::parse("LEGIARTI000006419288").unwrap().into(),
             citation: "Code civil, art. 9".to_owned(),
             source_url: "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000006419288"
                 .to_owned(),

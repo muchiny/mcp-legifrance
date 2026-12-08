@@ -1,6 +1,6 @@
 # ADR-0042 — BOFiP : versions historiques via `bofip.impots.gouv.fr` et reconnaissance des citations `BOI-…` et annexes CGI
 
-- **Statut** : **Proposé** (accepté à la fusion de cette PR de documents ; révise [ADR-0028](0028-bofip-doctrine-fiscale.md) décisions 4 et 11 et complète [AM-85](../plan/00-decisions.md#14-journal-des-amendements)). Décisions du propriétaire du 2026-12-07 : Q67 et Q69 (lecture des versions passées sur `bofip.impots.gouv.fr` après contrôle `robots.txt`/CGU + citations `BOI-…` et annexes CGI dans `fr_resolve`/`fr_verify_citations`).
+- **Statut** : **Accepté** (PR #149 fusionnée le 2026-12-08 ; révise [ADR-0028](0028-bofip-doctrine-fiscale.md) décisions 4 et 11 et complète [AM-85](../plan/00-decisions.md#14-journal-des-amendements)). Décisions du propriétaire du 2026-12-07 : Q67 et Q69 (lecture des versions passées sur `bofip.impots.gouv.fr` après contrôle `robots.txt`/CGU + citations `BOI-…` et annexes CGI dans `fr_resolve`/`fr_verify_citations`).
 - **Date** : 2026-12-07
 - **Jalons concernés** : MBH (BOFiP historique et citations, 07 §2.22), après `MJO` et après la levée de **V-285**, **V-286**, **V-288** et **V-289**. Ajouts sur la surface MCP (05 §9.5) : version mineure visée **1.11.0**.
 - **Questions liées** : Q31 (citations `BOI-…` reportées d'ADR-0028, reprise ici), Q67 (plan en 3 jalons), Q69 (historique BOFiP sur `bofip.impots.gouv.fr` + extensions parseur de citations), décidée le 2026-12-07.
@@ -50,11 +50,11 @@
 - Un appel `fr_get_bofip` daté envoie jusqu'à 3 requêtes (1 portail open data + 1 à 2 pages `bofip.impots.gouv.fr`).
 
 ### À surveiller
-- **NON VÉRIFIÉ** [V-285 · bofip-site-robots-mentions-legales] : mentions légales / CGU complètes de `bofip.impots.gouv.fr` (Licence Ouverte 2.0, hébergeur, journaux pour `PRIVACY.md`) ; `robots.txt` déjà vérifié le 2026-12-07 (bloquant).
-- **NON VÉRIFIÉ** [V-286 · bofip-html-versions-et-contenu] : robustesse de l'extraction de `block-affichageversionsboiblock` et `<article class="bofip-content …">` sur ≥ 10 publications historiques 2012–2025, 1 version vs > 10 versions, plafond 4 Mio (bloquant).
-- **NON VÉRIFIÉ** [V-287 · bofip-identifiant-abroge-hors-vigueur] : comportement sur un `BOI-…-YYYYMMDD` retiré de `bofip-vigueur` (non bloquant).
-- **NON VÉRIFIÉ** [V-288 · citations-boi-et-annexes-cgi-non-regression] : 0 régression et 0 faux positif sur les corpus positif/négatif de citations après ajout `BOI-…`, annexes CGI, `art. 757 b`, `N° de pourvoi :` et dates à tirets (bloquant).
-- **NON VÉRIFIÉ** [V-289 · bofip-historique-semver-budgets] : verdict `--compare` = Ajout, `INSTRUCTIONS_V03` ≤ 4 000 car. et budget `tools/list` (bloquant).
+- [V-285 · bofip-site-robots-mentions-legales] *(levée le 2026-12-08 avec réserve rétention journaux HTTP)* : mentions légales / CGU complètes de `bofip.impots.gouv.fr` (DGFiP, Licence Ouverte 2.0, CPI L. 341-1, réserve rétention consignée dans `PRIVACY.md`).
+- [V-286 · bofip-html-versions-et-contenu] *(levée le 2026-12-08)* : structure HTML de `block-affichageversionsboiblock` et `<article class="bofip-content …">` → `<div class="field--name-body">` vérifiée sur 14 pages 2012–2026 (1 à 15 versions), 5 fixtures `site-*.html` installées.
+- [V-287 · bofip-identifiant-abroge-hors-vigueur] *(consignée le 2026-12-08)* : HTTP 404 sur les identifiants retirés hors `bofip-vigueur`, périmètre consigné dans `FR-106`.
+- [V-288 · citations-boi-et-annexes-cgi-non-regression] *(levée le 2026-12-08)* : 0 régression et 0 faux positif nouveau sur les corpus positif/négatif synchronisés.
+- [V-289 · bofip-historique-semver-budgets] *(levée le 2026-12-08)* : `--compare v1.9.0` = 3 ajouts / 6 fixes / 0 rupture, `INSTRUCTIONS_V03` = `3 977 / 4 000` car., `tools/list` = `63 445 / 64 800` o.
 
 ### Tests qui la gardent
 - `lf-domain` : parseur des versions BOFiP (dates, périodes `[debut, fin)`, sélection à `version_date`), extraction HTML bornée, corpus positif/négatif étendu (`BOI-…`, annexes CGI, `757 b`, pourvoi, dates à tirets), 100 % régions et 0 mutant survivant.

@@ -150,3 +150,5 @@ crates/lf-application/src/service/compute_deadline.rs
 crates/lf-adapter-mcp/src/params/compute_deadline.rs
 crates/lf-adapter-mcp/src/views/compute_deadline.rs
 crates/lf-adapter-mcp/src/tools/compute_deadline.rs
+crates/lf-domain/src/doctrine/history.rs
+crates/lf-domain/src/citation/grammar/bofip.rs

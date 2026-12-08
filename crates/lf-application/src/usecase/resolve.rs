@@ -40,7 +40,7 @@ use crate::{
     input::ResolveInput,
     messages,
     output::resolve::ResolveOutput,
-    ports::{Clock, LegalCorpus},
+    ports::{Clock, LegalCorpus, TaxDoctrine},
     tools::ToolName,
 };
 
@@ -50,17 +50,18 @@ const TOOL: ToolName = ToolName::FR_RESOLVE;
 pub(crate) const CITATION_MAX_CHARS: usize = 1_000;
 
 /// Cas d'usage `fr_resolve`.
-pub(crate) struct ResolveUseCase<'a, C: LegalCorpus, K: Clock> {
+pub(crate) struct ResolveUseCase<'a, C: LegalCorpus, D: TaxDoctrine, K: Clock> {
     corpus: &'a C,
+    doctrine: &'a D,
     clock: &'a K,
     proof: Proof,
 }
 
-impl<'a, C: LegalCorpus, K: Clock> ResolveUseCase<'a, C, K> {
+impl<'a, C: LegalCorpus, D: TaxDoctrine, K: Clock> ResolveUseCase<'a, C, D, K> {
     /// `proof` est ce que prouve l'absence dans la source interrogée : dans le bac à sable de PISTE
     /// ou dans l'instantané local, l'absence d'un enregistrement a la note de cette source.
-    pub(crate) const fn new(corpus: &'a C, clock: &'a K, proof: Proof) -> Self {
-        Self { corpus, clock, proof }
+    pub(crate) const fn new(corpus: &'a C, doctrine: &'a D, clock: &'a K, proof: Proof) -> Self {
+        Self { corpus, doctrine, clock, proof }
     }
 
     /// Résout la première citation de `input.citation`.
@@ -142,7 +143,10 @@ impl<'a, C: LegalCorpus, K: Clock> ResolveUseCase<'a, C, K> {
         } else {
             CodeTable::empty()
         };
-        Resolver::new(self.corpus, today, &codes).resolve_ref(item, date).await.outcome
+        Resolver::with_doctrine(self.corpus, self.doctrine, today, &codes)
+            .resolve_ref(item, date)
+            .await
+            .outcome
     }
 }
 
@@ -159,7 +163,7 @@ fn note_of(outcome: &Outcome, proof: Proof) -> Option<Note> {
 /// candidat de confiance moyenne (annexe B §7.6, §7.8).
 fn candidates_of(outcome: Outcome) -> Vec<Candidate> {
     let single = |record: ResolvedRecord, confidence| {
-        vec![Candidate { kind: CandidateKind::of(&record.id), record, confidence }]
+        vec![Candidate { kind: CandidateKind::of_resolved(&record.id), record, confidence }]
     };
     match outcome {
         Outcome::Verified { record, confidence, .. } => single(record, confidence),
@@ -264,7 +268,7 @@ mod tests {
         input: ResolveInput,
     ) -> Result<ResolveOutput, AppError> {
         let clock = clock();
-        ResolveUseCase::new(corpus, &clock, proof).execute(input).await
+        ResolveUseCase::new(corpus, &crate::ports::NoDoctrine, &clock, proof).execute(input).await
     }
 
     async fn resolve(corpus: &FakeCorpus, citation: &str) -> ResolveOutput {
@@ -278,7 +282,7 @@ mod tests {
             record: ResolvedRecord {
                 citation: format!("Texte {n}"),
                 source_url: format!("https://example.test/{n}"),
-                id,
+                id: id.into(),
                 ecli: None,
                 validity: None,
             },
@@ -619,7 +623,8 @@ mod tests {
             Utc.with_ymd_and_hms(1400, 1, 1, 0, 0, 0).unwrap(),
             CivilDate::new(1400, 1, 1).unwrap(),
         );
-        let usecase = ResolveUseCase::new(&corpus, &clock, Proof::Production);
+        let usecase =
+            ResolveUseCase::new(&corpus, &crate::ports::NoDoctrine, &clock, Proof::Production);
         let error = usecase.execute(input("art. 9 c. civ.", None)).await.unwrap_err();
         assert_eq!(error.message(), "the clock is outside the supported date range.");
         assert_eq!(error.code(), Some(ErrorCode::ConfigError));
@@ -709,14 +714,13 @@ mod tests {
     /// lu, au lieu d'accuser l'absence de code ou de citation ; aucun appel au corpus.
     #[tokio::test]
     async fn a_refused_lowercase_suffix_resolves_nothing_and_says_the_article_was_not_read_u03() {
+        // ADR-0042 : sans code reconnu ou avec lettre collée/doublée, la mention reste refusée.
         for citation in [
-            "article 787 b du CGI",
-            "art. 757 b du code général des impôts",
-            "CGI, art. 757 b",
-            "art 757 b code general des impots",
+            "article 787 b",
+            "art. 757 b du code imaginaire",
+            "art. 757 b du même code",
             "article 1240b du code civil",
-            "art. 1240 b du code civil",
-            "article L. 1234-5 b du code du travail",
+            "CGI, art. 5 B b",
         ] {
             let corpus = corpus_with_civil_code();
             let output = resolve(&corpus, citation).await;
@@ -731,21 +735,22 @@ mod tests {
             let output = resolve(&corpus, citation).await;
             assert_eq!(output.notes, [Note::NoCitationRecognised], "{citation}");
         }
-        // Jumeau : la majuscule est lue et résolue.
-        let corpus = corpus_with_civil_code();
-        corpus.push_find_article(Ok(article(1, "787 B")));
-        let output = resolve(&corpus, "art. 787 B du code civil").await;
-        assert_eq!(output.candidates.len(), 1);
-        assert_eq!(output.interpreted_as.as_deref(), Some("Code civil, art. 787 B"));
+        // Jumeau : avec un code reconnu, majuscule comme minuscule isolée (ADR-0042) se résolvent.
+        for citation in ["art. 787 B du code civil", "art. 787 b du code civil"] {
+            let corpus = corpus_with_civil_code();
+            corpus.push_find_article(Ok(article(1, "787 B")));
+            let output = resolve(&corpus, citation).await;
+            assert_eq!(output.candidates.len(), 1, "{citation}");
+            assert_eq!(output.interpreted_as.as_deref(), Some("Code civil, art. 787 B"));
+        }
     }
 
-    /// U03, limite connue (CHANGELOG, ADR-0024 AM-85) : un numéro préfixé sans mot-clé
-    /// (« L. 1234-5 b du code du travail ») est refusé comme les autres, mais reçoit la note
-    /// générique « No citation recognised » et non celle de l'article non lu, car le filet de
-    /// l'article non lu exige « article » ou « art. ». Figé tel quel ; aucun appel au corpus.
+    /// ADR-0042 (révision d'U03) : un numéro préfixé sans mot-clé ni code reconnu (« L. 1234-5 b »)
+    /// reste refusé avec la note générique « No citation recognised » ; avec un code reconnu, il est
+    /// désormais normalisé en majuscule (`L1234-5 B`).
     #[tokio::test]
     async fn a_prefixed_number_without_keyword_and_a_lowercase_suffix_gets_the_generic_note_u03() {
-        for citation in ["L. 1234-5 b du code du travail", "L1234-5 b du code du travail"] {
+        for citation in ["L. 1234-5 b", "L1234-5 b"] {
             let corpus = corpus_with_civil_code();
             let output = resolve(&corpus, citation).await;
             assert_eq!(output.interpreted_as, None, "{citation}");
@@ -761,7 +766,7 @@ mod tests {
     async fn a_refused_first_mention_is_flagged_even_when_a_later_citation_resolves_u03() {
         let corpus = corpus_with_civil_code();
         corpus.push_find_article(Ok(article(1, "1240")));
-        let output = resolve(&corpus, "art. 757 b du CGI ; article 1240 du code civil").await;
+        let output = resolve(&corpus, "art. 757 b ; article 1240 du code civil").await;
         assert_eq!(output.interpreted_as.as_deref(), Some("Code civil, art. 1240"));
         assert_eq!(output.candidates.len(), 1);
         assert_eq!(output.notes.first(), Some(&Note::ArticleNotRead), "{:?}", output.notes);
@@ -777,9 +782,37 @@ mod tests {
     async fn a_refused_article_next_to_a_resolved_text_adds_the_unread_note_u03() {
         let corpus = FakeCorpus::new();
         corpus.push_find_by_number(Ok(texts(1)));
-        let output = resolve(&corpus, "art. 757 b du CGI ; loi n° 2016-1321").await;
+        let output = resolve(&corpus, "art. 757 b ; loi n° 2016-1321").await;
         assert_eq!(output.candidates.len(), 1);
         assert_eq!(output.notes.first(), Some(&Note::ArticleNotRead), "{:?}", output.notes);
+    }
+
+    /// ADR-0042 : résolution d'une citation BOFiP par `fr_resolve` (0 appel PISTE), avec
+    /// dégradation propre en `unresolvable` lorsque la source BOFiP est coupée.
+    #[tokio::test]
+    async fn bofip_citation_resolves_without_piste_and_degrades_when_off() {
+        use crate::testing::{FakeDoctrine, fixtures::bofip};
+
+        let corpus = FakeCorpus::new();
+        let doctrine = FakeDoctrine::new();
+        doctrine.push_get(Ok(vec![bofip::doc(3369, "Doctrine fiscale.")]));
+        let clock = clock();
+        let out = ResolveUseCase::new(&corpus, &doctrine, &clock, Proof::Production)
+            .execute(input("BOI-ENR-DMTG-10-50-20", None))
+            .await
+            .unwrap();
+        assert_eq!(out.interpreted_as.as_deref(), Some("BOI-ENR-DMTG-10-50-20"));
+        assert_eq!(out.candidates.len(), 1);
+        assert_eq!(out.candidates[0].kind, CandidateKind::Bofip);
+        assert_eq!(out.candidates[0].record.id.as_str(), bofip::ID);
+        assert_eq!(corpus.calls(), 0);
+
+        // Source coupée : aucun candidat, note fixe, 0 appel PISTE.
+        let off = resolve(&corpus, "BOI-ENR-DMTG-10-50-20").await;
+        assert_eq!(off.interpreted_as.as_deref(), Some("BOI-ENR-DMTG-10-50-20"));
+        assert_eq!(off.candidates, []);
+        assert_eq!(off.notes, [Note::BofipDisabled]);
+        assert_eq!(corpus.calls(), 0);
     }
 
     #[tokio::test]

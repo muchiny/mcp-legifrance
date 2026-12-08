@@ -32,7 +32,7 @@ use crate::{
     input::VerifyCitationsInput,
     messages,
     output::verify_citations::VerifyCitationsOutput,
-    ports::{Clock, LegalCorpus},
+    ports::{Clock, LegalCorpus, TaxDoctrine},
     tools::ToolName,
 };
 
@@ -45,19 +45,26 @@ pub(crate) const TEXT_MAX_CHARS: usize = 20_000;
 const MAX_CITATIONS_MIN: usize = 1;
 
 /// Cas d'usage `fr_verify_citations`.
-pub(crate) struct VerifyCitationsUseCase<'a, C: LegalCorpus, K: Clock> {
+pub(crate) struct VerifyCitationsUseCase<'a, C: LegalCorpus, D: TaxDoctrine, K: Clock> {
     corpus: &'a C,
+    doctrine: &'a D,
     clock: &'a K,
     proof: Proof,
     deadline: Duration,
 }
 
-impl<'a, C: LegalCorpus, K: Clock> VerifyCitationsUseCase<'a, C, K> {
+impl<'a, C: LegalCorpus, D: TaxDoctrine, K: Clock> VerifyCitationsUseCase<'a, C, D, K> {
     /// `proof` est ce que prouve l'absence dans la source interrogée (production, bac à sable ou
     /// instantané local), `deadline` l'échéance de l'outil, repli quand aucune échéance n'est
     /// publiée par [`Audited`](crate::audited::Audited).
-    pub(crate) const fn new(corpus: &'a C, clock: &'a K, proof: Proof, deadline: Duration) -> Self {
-        Self { corpus, clock, proof, deadline }
+    pub(crate) const fn new(
+        corpus: &'a C,
+        doctrine: &'a D,
+        clock: &'a K,
+        proof: Proof,
+        deadline: Duration,
+    ) -> Self {
+        Self { corpus, doctrine, clock, proof, deadline }
     }
 
     /// Contrôle les citations de `input.text`.
@@ -96,7 +103,7 @@ impl<'a, C: LegalCorpus, K: Clock> VerifyCitationsUseCase<'a, C, K> {
             remaining: Deadline::current_or(self.deadline),
             max_citations,
         };
-        let verified = verify_text(self.corpus, run, &text)
+        let verified = verify_text(self.corpus, self.doctrine, run, &text)
             .await
             .map_err(|error| port_failure(TOOL, "the citations", &error))?;
         let found = verified.found;
@@ -197,9 +204,15 @@ mod tests {
     ) -> Result<VerifyCitationsOutput, AppError> {
         let clock = clock();
         let input = VerifyCitationsInput { text: text.map(str::to_owned), max_citations };
-        VerifyCitationsUseCase::new(corpus, &clock, Proof::of(env, false), Duration::from_secs(60))
-            .execute(input)
-            .await
+        VerifyCitationsUseCase::new(
+            corpus,
+            &crate::ports::NoDoctrine,
+            &clock,
+            Proof::of(env, false),
+            Duration::from_secs(60),
+        )
+        .execute(input)
+        .await
     }
 
     #[tokio::test]
@@ -283,15 +296,16 @@ mod tests {
         assert_eq!(output.note, Some(Note::NoCitationRecognised.text()));
     }
 
-    /// U03 : un numéro refusé (« 757 b ») n'est pas une citation absente : la réponse dit qu'un
-    /// article n'a pas été lu, sans interroger le corpus.
+    /// ADR-0042 (révision d'U03) : un numéro refusé sans code reconnu (« art. 757 b ») ou à lettre
+    /// collée (« 1240b ») n'est pas une citation absente : la réponse dit qu'un article n'a pas été
+    /// lu, sans interroger le corpus.
     #[tokio::test]
     async fn a_refused_lowercase_suffix_is_an_unread_article_not_a_missing_citation_u03() {
         let corpus = corpus_with_civil_code();
         for text in [
-            "Voir CGI, art. 757 b.",
-            "l'article 757 b du CGI",
-            "articles 757 et 787 b du CGI",
+            "Voir art. 757 b.",
+            "l'article 757 b du code imaginaire",
+            "articles 757 et 787 b",
             "article 1240b du code civil",
         ] {
             let output =
@@ -313,7 +327,7 @@ mod tests {
         let output = run(
             &corpus,
             PisteEnvironment::Production,
-            Some("articles 757 b et 787 b du CGI, puis l'article 1240 du code civil."),
+            Some("articles 757 b et 787 b, puis l'article 1240 du code civil."),
             None,
         )
         .await
@@ -331,7 +345,7 @@ mod tests {
         let output = run(
             &corpus,
             PisteEnvironment::Production,
-            Some("Selon l'art. 757 b du CGI, \u{ab} la donation est rapportable \u{bb}."),
+            Some("Selon l'art. 757 b, \u{ab} la donation est rapportable \u{bb}."),
             None,
         )
         .await
@@ -339,6 +353,45 @@ mod tests {
         assert_eq!(output.found, 0);
         assert_eq!(output.note, Some(Note::ArticleNotRead.text()));
         assert_eq!(corpus.calls(), 0);
+    }
+
+    /// ADR-0042 : un lot mêlant Légifrance et BOFiP vérifie les deux quand BOFiP est actif, et
+    /// dégrade uniquement la citation BOFiP en `unresolvable` quand BOFiP est coupé (`LF_BOFIP=off`).
+    #[tokio::test]
+    async fn mixed_legifrance_and_bofip_batch_verifies_and_degrades_independently() {
+        use crate::testing::{FakeDoctrine, fixtures::bofip};
+
+        let text = "Voir l'article 9 du code civil et BOI-ENR-DMTG-10-50-20.";
+        let clock = clock();
+        let input = VerifyCitationsInput { text: Some(text.to_owned()), max_citations: None };
+
+        // 1. BOFiP actif : les deux citations sont `verified`.
+        let corpus = corpus_with_civil_code();
+        corpus.push_find_article(Ok(article(1)));
+        let doctrine = FakeDoctrine::new();
+        doctrine.push_get(Ok(vec![bofip::doc(3369, "Doctrine fiscale.")]));
+        let both = VerifyCitationsUseCase::new(
+            &corpus,
+            &doctrine,
+            &clock,
+            Proof::Production,
+            Duration::from_secs(60),
+        )
+        .execute(input.clone())
+        .await
+        .unwrap();
+        assert_eq!(both.citations.len(), 2);
+        assert_eq!(both.citations[0].status, CheckStatus::Verified);
+        assert_eq!(both.citations[1].status, CheckStatus::Verified);
+        assert_eq!(both.citations[1].resolved.as_ref().unwrap().id.as_str(), bofip::ID);
+
+        // 2. BOFiP coupé : l'article du code civil reste `verified`, seul BOI est `unresolvable`.
+        let corpus = corpus_with_civil_code();
+        corpus.push_find_article(Ok(article(1)));
+        let off = run(&corpus, PisteEnvironment::Production, Some(text), None).await.unwrap();
+        assert_eq!(off.citations[0].status, CheckStatus::Verified);
+        assert_eq!(off.citations[1].status, CheckStatus::Unresolvable);
+        assert_eq!(off.citations[1].note, Some(Note::BofipDisabled));
     }
 
     #[tokio::test]
@@ -614,10 +667,16 @@ mod tests {
             max_citations: None,
         };
         let proof = Proof::of(PisteEnvironment::Production, false);
-        let error = VerifyCitationsUseCase::new(&corpus, &clock, proof, Duration::from_secs(60))
-            .execute(input)
-            .await
-            .unwrap_err();
+        let error = VerifyCitationsUseCase::new(
+            &corpus,
+            &crate::ports::NoDoctrine,
+            &clock,
+            proof,
+            Duration::from_secs(60),
+        )
+        .execute(input)
+        .await
+        .unwrap_err();
         assert_eq!(error.code(), Some(ErrorCode::ConfigError));
         assert_eq!(error.message(), "the clock is outside the supported date range.");
         assert_eq!(corpus.calls(), 0);

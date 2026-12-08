@@ -20,6 +20,7 @@
 
 mod cited;
 mod entity;
+mod history;
 mod id;
 mod kind;
 mod query;
@@ -30,6 +31,10 @@ mod url;
 pub(crate) use cited::code_articles;
 pub use cited::{CITED_ARTICLES_MAX, CITED_TEXT_MAX_CHARS, CitedArticles, cited_articles};
 pub use entity::{DoctrineDoc, DoctrineHit, DoctrinePage, doctrine_citation};
+pub use history::{
+    BOFIP_EPOCH_ISO, DoctrineVersion, HistoricalPage, VERSIONS_MAX, is_before_bofip_epoch,
+    parse_historical_page, parse_version_list, select_version,
+};
 pub use id::{BOI_ID_MAX_BYTES, BoiId, PublicationId, SERIE_MAX_BYTES, Serie};
 pub use kind::{DoctrineKind, KindFilter};
 pub use query::{DoctrineMatch, DoctrineQuery};

@@ -12,6 +12,7 @@ use thiserror::Error;
 
 use crate::contract::{Eli, Idcc, Nor};
 use crate::date::CivilDate;
+use crate::doctrine::BoiId;
 use crate::ecli::Ecli;
 use crate::id::DocumentId;
 
@@ -350,6 +351,8 @@ pub enum CitationRef {
     Eli(Eli),
     /// Un identifiant Légifrance.
     LegifranceId(LegifranceIdRef),
+    /// Une référence de doctrine fiscale BOFiP (`BOI-…`, ADR-0042).
+    Bofip(BofipCite),
     /// Hors périmètre : droit de l'UE, CJUE, CEDH, doctrine, ECLI étranger.
     Unsupported(UnsupportedCite),
 }
@@ -379,13 +382,15 @@ pub enum CitationKind {
     Eli,
     /// [`CitationRef::LegifranceId`].
     LegifranceId,
+    /// [`CitationRef::Bofip`].
+    Bofip,
     /// [`CitationRef::Unsupported`].
     Unsupported,
 }
 
 impl CitationKind {
-    /// Les douze familles.
-    pub const ALL: [Self; 12] = [
+    /// Les treize familles.
+    pub const ALL: [Self; 13] = [
         Self::CodeArticle,
         Self::TextArticle,
         Self::Text,
@@ -397,6 +402,7 @@ impl CitationKind {
         Self::Nor,
         Self::Eli,
         Self::LegifranceId,
+        Self::Bofip,
         Self::Unsupported,
     ];
 
@@ -414,6 +420,7 @@ impl CitationKind {
             Self::Nor => "Nor",
             Self::Eli => "Eli",
             Self::LegifranceId => "LegifranceId",
+            Self::Bofip => "Bofip",
             Self::Unsupported => "Unsupported",
         }
     }
@@ -432,6 +439,7 @@ impl CitationKind {
             Self::Nor => "nor",
             Self::Eli => "eli",
             Self::LegifranceId => "legifrance_id",
+            Self::Bofip => "bofip",
             Self::Unsupported => "unsupported",
         }
     }
@@ -452,6 +460,7 @@ impl CitationRef {
             Self::Nor(_) => CitationKind::Nor,
             Self::Eli(_) => CitationKind::Eli,
             Self::LegifranceId(_) => CitationKind::LegifranceId,
+            Self::Bofip(_) => CitationKind::Bofip,
             Self::Unsupported(_) => CitationKind::Unsupported,
         }
     }
@@ -1757,6 +1766,18 @@ impl LegifranceIdRef {
     }
 }
 
+/// Référence à une publication du BOFiP-Impôts (`BOI-…`, date optionnelle `-AAAAMMJJ`,
+/// paragraphe optionnel `§ N`) (ADR-0042, Q31).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct BofipCite {
+    /// Identifiant juridique normalisé, sans suffixe daté (`BOI-SJ-RES-10-10-10`).
+    pub id: BoiId,
+    /// Date de version issue du suffixe `-AAAAMMJJ`, si présente.
+    pub version_date: Option<CivilDate>,
+    /// Numéro de paragraphe cité (`§ 120`, `n° 120`), si présent.
+    pub paragraph: Option<u32>,
+}
+
 /// Une citation hors périmètre.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct UnsupportedCite {
@@ -1925,14 +1946,15 @@ mod tests {
 
     #[test]
     fn citation_kinds_have_both_spellings() {
-        assert_eq!(CitationKind::ALL.len(), 12);
+        assert_eq!(CitationKind::ALL.len(), 13);
         let pascal = CitationKind::ALL.map(CitationKind::pascal_case);
         let snake = CitationKind::ALL.map(CitationKind::snake_case);
-        assert_eq!(pascal.iter().collect::<std::collections::HashSet<_>>().len(), 12);
-        assert_eq!(snake.iter().collect::<std::collections::HashSet<_>>().len(), 12);
+        assert_eq!(pascal.iter().collect::<std::collections::HashSet<_>>().len(), 13);
+        assert_eq!(snake.iter().collect::<std::collections::HashSet<_>>().len(), 13);
         assert_eq!(pascal[0], "CodeArticle");
         assert_eq!(snake[0], "code_article");
         assert_eq!(snake[10], "legifrance_id");
+        assert_eq!(snake[11], "bofip");
     }
 
     fn sample_text() -> TextCite {
@@ -2008,6 +2030,11 @@ mod tests {
                 digits: 1,
                 version_start: None,
                 url_kind: None,
+            }),
+            CitationRef::Bofip(BofipCite {
+                id: BoiId::parse("BOI-ENR-DMTG-10-50-20").unwrap(),
+                version_date: None,
+                paragraph: None,
             }),
             CitationRef::Unsupported(UnsupportedCite { family: UnsupportedFamily::Ue, key: None }),
         ];

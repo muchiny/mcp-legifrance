@@ -36,7 +36,7 @@ Contrôler que les références d'un document existent, qu'elles sont en vigueur
    - Numéro d'IDCC connu : `fr_resolve` avec la citation « IDCC » suivie du numéro, sans nom d'entreprise ; le candidat est la convention. Sinon `fr_search` avec `fond: "KALI"` et le titre de la branche. Ne pas imposer `in_force_only: true` : il écarte les textes dénoncés. Lire `etat` et signaler un texte DENONCE, qui peut encore s'appliquer.
    - `fr_get_convention` donne la table des matières ; un article KALIARTI se lit avec `fr_get_text`.
    - Un accord d'entreprise (fond ACCO) : `fr_get_company_agreement` ne rend que des métadonnées. Le texte est une pièce jointe : renvoyer l'utilisateur vers `source_url`, et dire que le contenu n'est pas vérifié.
-7. **Identifiants du BOFiP.** Une référence BOI-… ou ACTU-… n'est pas reconnue par `fr_verify_citations`. Elle se lit avec `fr_get_bofip`, qui rend aussi les articles de code cités (`cited_articles`) : les passer à `fr_verify_citations` pour voir s'ils sont à jour.
+7. **Identifiants du BOFiP.** Les références BOI-… (avec date -AAAAMMJJ et paragraphe § N éventuels) sont reconnues et vérifiées par `fr_verify_citations` et `fr_resolve` (sans appel PISTE, quand la source BOFiP est active) ; le paragraphe § n'est pas contrôlé, seule la publication l'est. Pour lire le texte entier (ou une version passée via `version_date`, dès le 12 septembre 2012) et les articles de code cités (`cited_articles`), appeler `fr_get_bofip` (seul moyen pour une actualité ACTU-…), puis passer `cited_articles` à `fr_verify_citations` pour voir s'ils sont à jour.
 
 ## Ce que la réponse doit contenir
 

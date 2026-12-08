@@ -110,7 +110,7 @@
   "server_version": "1.9.0",
   "sizes": {
     "instructions_chars": 3977,
-    "tools_list_bytes": 62843
+    "tools_list_bytes": 63445
   },
   "skills": {
     "calculer-un-delai": {
@@ -132,28 +132,28 @@
         "description": "Répondre à une question d'impôt français en lisant la loi fiscale puis la position publiée de l'administration fiscale (BOFiP). À charger quand la réponse dépend de ce que l'administration admet ou précise, par exemple « que dit l'administration fiscale sur… », « y a-t-il une tolérance », « un exemple de calcul », « l'administration m'a répondu que… », « peut-on s'appuyer sur la doctrine » ou les garanties des articles L. 80 A et L. 80 B du livre des procédures fiscales, ainsi que pour toute question de pénalités, d'intérêts de retard ou de délais de reprise fiscaux. Ne pas charger pour lire un article de loi fiscale (taux, seuil, abattement) sans question de doctrine, pour un impôt étranger, pour une décision de justice, pour vérifier les références d'un document, ni pour une aide ou une démarche à accomplir.",
         "files": {
           "SKILL.md": {
-            "sha256": "f95b9a06e2fd2abd42a381fbf2e158ad452d4469b247654c81fb3315e4fb2610",
-            "size": 9873
+            "sha256": "fe541b6a2326466253795ac7944559aac86836fb49aac6d5535a6b1c2d4f2176",
+            "size": 10728
           }
         },
         "name": "doctrine-fiscale",
         "uri": "skill://doctrine-fiscale/SKILL.md"
       },
-      "sha256": "9a52fb5569e65120017500f226d866ef41422b71cd77a1785402552a209d3a0c"
+      "sha256": "02e396b2ae009f287ecc441954f62ff6ed6ac27a6d2106027076a5807cd23d48"
     },
     "droit-a-une-date": {
       "descriptor": {
         "description": "À charger pour savoir quelle règle de droit français s'appliquait, ou s'appliquera, à une date précise : « quelle règle s'appliquait le… », « qu'est-ce qui a changé au 1er janvier », « depuis quand ce texte s'applique-t-il », « ce texte a-t-il été modifié ou abrogé depuis », « une réforme s'applique-t-elle à un fait passé » (décès, vente, acte, année de revenus), « qu'est-ce qui a changé dans cet article ». Lit la version d'un texte à la date du fait et compare deux versions. Ne pas charger pour une question sur le droit d'aujourd'hui seul (que dit la loi, est-ce légal, ce texte est-il en vigueur), pour contrôler les références d'un document, pour chercher des décisions de justice, pour la doctrine fiscale ni pour une aide ou une démarche.",
         "files": {
           "SKILL.md": {
-            "sha256": "9d9cd82ef8cc54e476aa40d9a88549bb7db8a03dd563e673074439a1b92bcb57",
-            "size": 11037
+            "sha256": "4b52f9ed529f22c684e483527b6a8ccea6b27e01ef3da0216f2af9e0395bf61a",
+            "size": 11196
           }
         },
         "name": "droit-a-une-date",
         "uri": "skill://droit-a-une-date/SKILL.md"
       },
-      "sha256": "8cb8991d18bfdbda8d436aaa56508e8c591a5f8f6247e22002cb892e64acced7"
+      "sha256": "47db0354cb3eaadc90135f87503182891544d19864e6a9430eb010cd0d2996fa"
     },
     "droits-et-demarches": {
       "descriptor": {
@@ -188,14 +188,14 @@
         "description": "Contrôler les références juridiques françaises déjà écrites dans un document ou une réponse (contrat, courrier, brouillon, réponse à relire). À charger pour « vérifie les articles cités dans ce contrat, ce courrier, ce brouillon, cette réponse », « ces articles existent-ils », « le bailleur, l'employeur, l'assureur, l'avocat ou l'administration cite tel article, est-ce exact », « cette convention collective dit-elle bien cela ». Extrait les références (articles, lois, décisions, BOI), vérifie qu'elles existent et qu'elles sont en vigueur, puis lit chaque texte pour voir s'il dit ce qu'on lui prête. Ne contrôle pas la validité d'une clause. Ne pas charger quand aucune référence n'est écrite ou qu'il faut juger le fond (« que dit la loi sur », « est-ce légal », « cette clause est-elle valable », « quel délai »), ni pour une décision de justice à analyser, ni pour une aide ou une démarche.",
         "files": {
           "SKILL.md": {
-            "sha256": "46f867f172fbb423bee5c1d8cec650630297c3171f9f6aa9387246545ce78f56",
-            "size": 9918
+            "sha256": "b0a5d829135ee5108967454214e5c9157d06df6275f29f0f1d4664aeeffb9ca7",
+            "size": 10242
           }
         },
         "name": "verifier-des-citations",
         "uri": "skill://verifier-des-citations/SKILL.md"
       },
-      "sha256": "239fb229b23ed6002a1eee62bafe75ba7a3b4edcb82823281264f0667e16f2fe"
+      "sha256": "6957eff091e9d38b21e68901235c5062816eb903f5c3f760115106e866e85fed"
     },
     "verifier-une-regle-de-droit": {
       "descriptor": {
@@ -212,7 +212,7 @@
       "sha256": "4401d73ee3b9f737bcaa2e7263903460f40256155f3185e662524639553b97ab"
     }
   },
-  "surface_sha256": "c86f05d01b116649edc6d43d8c6b98c4fd48cdb01e1c401d4df4f0470d4fcc9d",
+  "surface_sha256": "f837729550aaed8da2d0611993efff204f37a9dd6dbfc56053f0bdfa93c48ea2",
   "tools": {
     "fr_compute_deadline": {
       "descriptor": {
@@ -788,7 +788,7 @@
           "readOnlyHint": true,
           "title": "Read a BOFiP publication"
         },
-        "description": "Read one BOFiP publication by its id (BOI-... or ACTU-..., from fr_search_bofip): title, kind, serie, valid_from, citation, source_url and cited_articles (the code articles its text cites, at most 50). BOFiP is the tax administration's doctrine, not the law; only the publication in force today is served, never a past version, and it may predate a change of the law: check cited_articles with fr_verify_citations before relying on it. By default a text of about 1,200 characters or less comes back whole in `text` and a longer one as a `summary` (its beginning). `detail`=\"full\" pages through the text with `offset`/`max_chars` (default 4,000 characters) and `next_offset`; `focus` returns the most relevant passages (default 3) and takes precedence over `detail` and `offset`. A few ids designate two publications: the answer then lists them, and `publication_id` selects one.",
+        "description": "Read one BOFiP publication by its id (BOI-... or ACTU-..., from fr_search_bofip): title, kind, serie, valid_from, citation, source_url and cited_articles (the code articles its text cites, at most 50). BOFiP is the tax administration's doctrine, not the law, and may predate a change of the law: check cited_articles with fr_verify_citations before relying on it. Omit `version_date` for the current publication, or pass `version_date` (YYYY-MM-DD, from 2012-09-12; or BOI-...-YYYYMMDD) to read a past version with `valid_to` and `versions`. By default a text of about 1,200 characters or less comes back whole in `text` and a longer one as a `summary` (its beginning); `detail`=\"full\" pages through the text with `offset`/`max_chars` (default 4,000 characters) and `next_offset`, while `focus` returns the most relevant passages (default 3) and takes precedence over `detail` and `offset`. A few ids designate two publications: the answer then lists them, and `publication_id` selects one.",
         "inputSchema": {
           "additionalProperties": false,
           "properties": {
@@ -835,6 +835,11 @@
               "maximum": 9999999,
               "minimum": 1,
               "type": "integer"
+            },
+            "version_date": {
+              "description": "Past version date, YYYY-MM-DD (from 2012-09-12). Omit for the version in force today.",
+              "format": "date",
+              "type": "string"
             }
           },
           "required": [
@@ -981,6 +986,34 @@
             },
             "valid_from": {
               "type": "string"
+            },
+            "valid_to": {
+              "type": "string"
+            },
+            "versions": {
+              "items": {
+                "properties": {
+                  "source_url": {
+                    "type": "string"
+                  },
+                  "valid_from": {
+                    "type": "string"
+                  },
+                  "valid_to": {
+                    "type": "string"
+                  },
+                  "version_date": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "version_date",
+                  "valid_from",
+                  "source_url"
+                ],
+                "type": "object"
+              },
+              "type": "array"
             }
           },
           "required": [
@@ -992,7 +1025,7 @@
         },
         "title": "Read a BOFiP publication"
       },
-      "sha256": "a3a893b3aab1752c85f62473112ab9704c9b54d50c946a848f104a662dfbd707"
+      "sha256": "e7f898ee0ed9130273edda0a1b7fdb9014d6a803d3e7918356151070b0095297"
     },
     "fr_get_company_agreement": {
       "descriptor": {
@@ -2393,7 +2426,7 @@
           "readOnlyHint": true,
           "title": "Resolve a legal citation"
         },
-        "description": "Turn one free-text legal citation into Légifrance ids, for example \"article 1240 du code civil\", \"loi n° 78-17 du 6 janvier 1978\", \"Cass. civ. 1re, 4 juin 2025, n° 24-13.470\" or an ECLI. Returns `candidates` (id, kind, citation, source_url, confidence high/medium/low), best first; nothing is guessed or fabricated, and an empty list comes with a `note` saying why. Pass `date` (YYYY-MM-DD, default: today in Paris) for the article version in force on that day. Then open a candidate with the fr_get_* tool for its kind; to check all citations of a text at once use fr_verify_citations.",
+        "description": "Turn one free-text legal citation into Légifrance or BOFiP ids, for example \"article 1240 du code civil\", \"loi n° 78-17 du 6 janvier 1978\", \"Cass. civ. 1re, 4 juin 2025, n° 24-13.470\", an ECLI or \"BOI-ENR-DMTG-10-50-20\". Returns `candidates` (id, kind, citation, source_url, confidence high/medium/low), best first; nothing is guessed or fabricated, and an empty list comes with a `note` saying why. Pass `date` (YYYY-MM-DD, default: today in Paris) for the article or BOFiP version in force on that day. Then open a candidate with the fr_get_* tool for its kind; to check all citations of a text at once use fr_verify_citations.",
         "inputSchema": {
           "additionalProperties": false,
           "properties": {
@@ -2478,7 +2511,7 @@
         },
         "title": "Resolve a legal citation"
       },
-      "sha256": "fc4a41290bde5570c774538d07cc25ee05c71fb0356eee11e6ec65446d0c9056"
+      "sha256": "96488817bfbdb9f09d2a511ba7949763951b9dd24683642f6c1c3eb5c45a0202"
     },
     "fr_search": {
       "descriptor": {
@@ -3396,7 +3429,7 @@
           "readOnlyHint": true,
           "title": "Verify legal citations"
         },
-        "description": "Check every legal citation found in a text of up to 20,000 characters, for example a draft answer, against the official Légifrance record. Recognises code articles (a bare number needs article/art.; one prefixed by L, R or D does not), laws and decrees, court decisions, ECLI, CNIL deliberations and collective agreements; found=0 does not prove that a text cites nothing. For each citation returns its `span`, a `status` (verified, not_found, ambiguous, unresolvable or invalid), the official record when found and a `note` explaining any mismatch; `verified` means the article exists, not that it says what the draft claims. A quoted excerpt is compared with the official text (`quote`) only when it is glued to the citation: no `quote` means NOT checked. It checks the first `max_citations` (default 50); if `truncated` is true, call again on the rest of the text. Use it before giving the user an answer that cites law; for a single citation fr_resolve is lighter.",
+        "description": "Check every legal citation found in a text of up to 20,000 characters, for example a draft answer, against Légifrance and BOFiP. Recognises code articles (a bare number needs article/art.; one prefixed by L, R or D does not), laws and decrees, court decisions, ECLI, CNIL deliberations, collective agreements and BOFiP (BOI-...) references; found=0 does not prove that a text cites nothing. For each citation returns its `span`, a `status` (verified, not_found, ambiguous, unresolvable or invalid), the official record when found and a `note` explaining any mismatch; `verified` means the article exists, not that it says what the draft claims. A quoted excerpt is compared with the official text (`quote`) only when it is glued to the citation: no `quote` means NOT checked. It checks the first `max_citations` (default 50); if `truncated` is true, call again on the rest of the text. Use it before giving the user an answer that cites law; for a single citation fr_resolve is lighter.",
         "inputSchema": {
           "additionalProperties": false,
           "properties": {
@@ -3536,8 +3569,8 @@
         },
         "title": "Verify legal citations"
       },
-      "sha256": "be51a6e4cd67f1f91289213f993c62a87c1f1023384e59e9a96922d94073f260"
+      "sha256": "14978bcb98bf0841c2f42c7954f752605fa7fb2e4fdcfc7fc6456bd95b208768"
     }
   },
-  "toolset_sha256": "35f7860e2610775eecaffe0f23fb6cb6739663e57b31cb4885b0e01c3930e68d"
+  "toolset_sha256": "b0684d8ebd97c078fff8f9eb4a09966680d42bef23c9cc23f06dcb9b75c65038"
 }

@@ -32,7 +32,7 @@ mod live {
     use std::{fs, num::NonZeroU32, path::Path, time::Duration};
 
     use chrono::DateTime;
-    use lf_adapter_bofip::{BofipConfig, BofipDoctrine, RECORDS_URL};
+    use lf_adapter_bofip::{BofipConfig, BofipDoctrine, RECORDS_URL, SITE_BASE_URL};
     use lf_application::{
         ports::{DoctrineError, TaxDoctrine},
         testing::FixedClock,
@@ -283,6 +283,35 @@ mod live {
         assert!(html.contains("class=\"\""), "no doubled quote after an attribute name");
     }
 
+    /// ADR-0042 (V-286) : lecture d'une version historique réelle sur `bofip.impots.gouv.fr`
+    /// (`BOI-ENR-DMTG-10-50-20` au 2015-06-01 -> version du 2013-01-21 au 2023-05-24). Garde la
+    /// structure Drupal (`block-affichageversionsboiblock`, `<article class="bofip-content …">`).
+    #[tokio::test]
+    #[ignore = "live: calls data.economie.gouv.fr and bofip.impots.gouv.fr"]
+    async fn live_bofip_historical_reads_a_past_version() {
+        let test = "live_bofip_historical_reads_a_past_version";
+        let client = doctrine();
+        let id = BoiId::parse(KNOWN).unwrap();
+        pause().await;
+        let Some(docs) = unless_limited(test, client.get(&id).await) else {
+            return;
+        };
+        assert_ne!(docs.len(), 0);
+        pause().await;
+        let date = CivilDate::new(2015, 6, 1).unwrap();
+        let Some(past) = unless_limited(test, client.get_version(&docs[0], date).await) else {
+            return;
+        };
+        assert_eq!(past.id, id);
+        assert_eq!(past.valid_from, CivilDate::new(2013, 1, 21));
+        assert_eq!(past.valid_to, CivilDate::new(2023, 5, 24));
+        assert!(past.versions.len() >= 3, "versions: {}", past.versions.len());
+        assert!(past.text.as_str().chars().count() > 1_000);
+        for markup in ["class=", "<div", "</p>"] {
+            assert!(!past.text.as_str().contains(markup), "{markup} in historical text");
+        }
+    }
+
     // ---- le job de la CI -------------------------------------------------------------------------
 
     /// Lignes du job `name` de `workflow` : de son en-tête au job suivant.
@@ -328,7 +357,8 @@ mod live {
         assert_eq!(found, [true; 2]);
         assert!(!sandbox.contains("lf-adapter-bofip"));
 
-        // L'adresse appelée est celle du jeu, en `https`.
+        // Les deux adresses appelées sont fixées en `https`.
         assert!(RECORDS_URL.starts_with("https://data.economie.gouv.fr/"));
+        assert_eq!(SITE_BASE_URL, "https://bofip.impots.gouv.fr");
     }
 }

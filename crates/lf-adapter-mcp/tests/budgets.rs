@@ -383,8 +383,10 @@ mod budgets {
             serie: Some(Serie::parse("ENR").unwrap()),
             division: Some("DMTG".to_owned()),
             valid_from: CivilDate::new(2023, 5, 24),
+            valid_to: None,
             source_url: link.url,
             text: clean_text(text).unwrap().0,
+            versions: Vec::new(),
         }
     }
 
@@ -418,8 +420,10 @@ mod budgets {
                     valid_from: record["debut_de_validite"]
                         .as_str()
                         .and_then(|date| CivilDate::parse(date).ok()),
+                    valid_to: None,
                     source_url: link.url,
                     text: read.text,
+                    versions: Vec::new(),
                 }
             })
             .collect()

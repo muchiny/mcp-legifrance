@@ -11,22 +11,32 @@ use lf_application::{
     deadline::Deadline,
     ports::{Clock, DoctrineError, TaxDoctrine},
 };
-use lf_domain::doctrine::{BoiId, DoctrineDoc, DoctrinePage, DoctrineQuery};
+use lf_domain::{
+    date::CivilDate,
+    doctrine::{
+        BofipUrl, BoiId, DoctrineDoc, DoctrinePage, DoctrineQuery, parse_version_list,
+        select_version,
+    },
+};
 use reqwest::{Client, Url};
 use tokio::sync::OnceCell;
 
 use crate::{
-    http::{self, GET_MAX_BYTES, Reply, SEARCH_MAX_BYTES},
+    http::{self, ACCEPT_HTML, ACCEPT_JSON, GET_MAX_BYTES, Reply, SEARCH_MAX_BYTES},
     mapping::{self, Anomalies, Decoded},
     pace::Pace,
     query,
     time::{Timer, TokioTimer},
 };
 
-/// La seule adresse que le client de production appelle : les enregistrements du jeu
-/// `bofip-vigueur`. Aucune variable ne la change (ADR-0028, décision 4).
+/// La seule adresse du jeu `bofip-vigueur` que le client de production appelle. Aucune variable ne
+/// la change (ADR-0028, décision 4).
 pub const RECORDS_URL: &str =
     "https://data.economie.gouv.fr/api/explore/v2.1/catalog/datasets/bofip-vigueur/records";
+
+/// Hôte du site officiel BOFiP, interrogé uniquement lorsqu'une version datée (`version_date`) est
+/// demandée (ADR-0042, décision 1). Aucune variable ne le change.
+pub const SITE_BASE_URL: &str = "https://bofip.impots.gouv.fr";
 
 /// Réglages du client, posés par le binaire.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -45,13 +55,17 @@ impl BofipConfig {
     }
 }
 
-/// Les deux requêtes que le client sait faire.
+/// Les quatre routes que le client sait appeler.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Route {
-    /// Recherche de publications.
+    /// Recherche de publications sur `data.economie.gouv.fr`.
     Search,
-    /// Lecture des publications d'un identifiant.
+    /// Lecture des publications d'un identifiant sur `data.economie.gouv.fr`.
     Get,
+    /// Lecture du sélecteur de versions sur `bofip.impots.gouv.fr` (ADR-0042).
+    HistoryIndex,
+    /// Lecture d'une version historique sur `bofip.impots.gouv.fr` (ADR-0042).
+    HistoryPage,
 }
 
 impl Route {
@@ -60,6 +74,8 @@ impl Route {
         match self {
             Self::Search => "records?search",
             Self::Get => "records?get",
+            Self::HistoryIndex => "bofip?versions",
+            Self::HistoryPage => "bofip?version",
         }
     }
 
@@ -67,47 +83,88 @@ impl Route {
     const fn max_bytes(self) -> u64 {
         match self {
             Self::Search => SEARCH_MAX_BYTES,
-            Self::Get => GET_MAX_BYTES,
+            Self::Get | Self::HistoryIndex | Self::HistoryPage => GET_MAX_BYTES,
+        }
+    }
+
+    /// En-tête `Accept` envoyé sur cette route.
+    const fn accept(self) -> &'static str {
+        match self {
+            Self::Search | Self::Get => ACCEPT_JSON,
+            Self::HistoryIndex | Self::HistoryPage => ACCEPT_HTML,
         }
     }
 }
 
-/// Client du jeu `bofip-vigueur` : la doctrine fiscale en vigueur, lue en direct.
+/// Client du jeu `bofip-vigueur` et des versions historiques sur `bofip.impots.gouv.fr`.
 ///
-/// `new` ne fait aucune E/S : le client HTTP naît au premier appel. Le débit (`Pace`) est
-/// porté par l'instance : une instance par processus.
+/// `new` ne fait aucune E/S : le client HTTP naît au premier appel. Les deux débits (`pace` pour
+/// le portail, `site_pace` pour `bofip.impots.gouv.fr`) sont portés par l'instance et partagent
+/// leur budget journalier : une instance par processus.
 pub struct BofipDoctrine<W: Clock, T: Timer = TokioTimer> {
     config: BofipConfig,
     /// Adresse des enregistrements : [`RECORDS_URL`], sauf pour une base de test.
     base: String,
+    /// Origine du site BOFiP : [`SITE_BASE_URL`], sauf pour une base de test.
+    site_base: String,
     /// Vrai pour une base de test seulement : le client admet alors `http`.
     plain_http: bool,
     client: OnceCell<Client>,
     pace: Pace<W, T>,
+    site_pace: Pace<W, T>,
 }
 
 impl<W: Clock> BofipDoctrine<W> {
-    /// Client de production : [`RECORDS_URL`], `https` seul. `clock` donne le jour UTC du budget
-    /// de requêtes.
+    /// Client de production : [`RECORDS_URL`] et [`SITE_BASE_URL`], `https` seul. `clock` donne le
+    /// jour UTC du budget de requêtes.
     pub fn new(config: BofipConfig, clock: W) -> Self {
-        Self::with_parts(RECORDS_URL.to_owned(), false, config, clock, TokioTimer::start())
+        Self::with_parts(
+            RECORDS_URL.to_owned(),
+            SITE_BASE_URL.to_owned(),
+            false,
+            config,
+            clock,
+            TokioTimer::start(),
+        )
     }
 }
 
-impl<W: Clock, T: Timer> BofipDoctrine<W, T> {
+impl<W: Clock, T: Timer + Clone> BofipDoctrine<W, T> {
     /// Assemble le client.
-    fn with_parts(base: String, plain_http: bool, config: BofipConfig, clock: W, timer: T) -> Self {
-        Self { config, base, plain_http, client: OnceCell::new(), pace: Pace::new(clock, timer) }
+    fn with_parts(
+        base: String,
+        site_base: String,
+        plain_http: bool,
+        config: BofipConfig,
+        clock: W,
+        timer: T,
+    ) -> Self {
+        let pace = Pace::new(clock, timer.clone());
+        let site_pace = Pace::for_site(pace.budget(), timer);
+        Self { config, base, site_base, plain_http, client: OnceCell::new(), pace, site_pace }
     }
 
     /// Client d'une base de test, en `http` : la seule façon de viser un autre hôte, compilée
     /// pour les tests de ce crate seulement (ADR-0029, décision 6).
     #[cfg(test)]
     pub(crate) fn for_test(base: &str, config: BofipConfig, clock: W, timer: T) -> Self {
-        Self::with_parts(base.to_owned(), true, config, clock, timer)
+        Self::for_test_with_site(base, SITE_BASE_URL, config, clock, timer)
     }
 
-    /// Un appel : attend son tour, envoie un seul `GET`, juge le statut, décode.
+    /// Client de test avec deux faux serveurs distincts : portail open data et site BOFiP.
+    #[cfg(test)]
+    pub(crate) fn for_test_with_site(
+        base: &str,
+        site_base: &str,
+        config: BofipConfig,
+        clock: W,
+        timer: T,
+    ) -> Self {
+        Self::with_parts(base.to_owned(), site_base.to_owned(), true, config, clock, timer)
+    }
+
+    /// Un appel au portail open data : attend son tour, envoie un seul `GET`, juge le statut,
+    /// décode.
     async fn call<R>(
         &self,
         url: Url,
@@ -122,7 +179,8 @@ impl<W: Clock, T: Timer> BofipDoctrine<W, T> {
         let left = budget.saturating_sub(timer.now().saturating_sub(asked));
         let client = self.client().await?;
         let timeout = self.config.request_timeout.min(left);
-        let reply = http::send_once(client, url, timeout, route.max_bytes()).await?;
+        let reply =
+            http::send_once(client, url, route.accept(), timeout, route.max_bytes()).await?;
         tracing::debug!(
             route = route.template(),
             status = reply.status,
@@ -130,6 +188,51 @@ impl<W: Clock, T: Timer> BofipDoctrine<W, T> {
             "BOFiP portal answered"
         );
         self.settle(route, &reply, decode)
+    }
+
+    /// Un appel HTML vers `bofip.impots.gouv.fr` : débit conservateur dédié (1 req/s, 1 en vol),
+    /// `Accept: text/html`, plafond 4 Mio, aucune redirection, UTF-8 contrôlé.
+    async fn call_site(&self, url: &BofipUrl, route: Route) -> Result<String, DoctrineError> {
+        let target = site_url(&self.site_base, url)?;
+        let timer = self.site_pace.timer();
+        let asked = timer.now();
+        let budget = Deadline::current_or(self.config.tool_deadline);
+        // Gardé jusqu'à la fin de la lecture : une seule requête en vol vers bofip.impots.gouv.fr.
+        let _permit = self.site_pace.acquire(budget).await?;
+        let left = budget.saturating_sub(timer.now().saturating_sub(asked));
+        let client = self.client().await?;
+        let timeout = self.config.request_timeout.min(left);
+        let reply =
+            http::send_once(client, target, route.accept(), timeout, route.max_bytes()).await?;
+        tracing::debug!(
+            route = route.template(),
+            status = reply.status,
+            bytes = reply.body.len(),
+            "BOFiP site answered"
+        );
+        self.settle_site(route, &reply)
+    }
+
+    /// Juge une réponse HTML de `bofip.impots.gouv.fr` : 200 UTF-8, 404 en `NotFound`, 429 en
+    /// repos dédié, autre statut en erreur amont (seul 5xx réessayable par l'appelant).
+    fn settle_site(&self, route: Route, reply: &Reply) -> Result<String, DoctrineError> {
+        match reply.status {
+            200 => std::str::from_utf8(&reply.body).map(str::to_owned).map_err(|_| {
+                DoctrineError::Decode {
+                    detail: format!("{} response is not valid UTF-8", route.template()),
+                }
+            }),
+            404 => Err(DoctrineError::NotFound),
+            429 => {
+                let rest = self.site_pace.rest(http::retry_after(reply.retry_after.as_deref()));
+                Err(DoctrineError::RateLimited { retry_after: Some(rest) })
+            }
+            status => Err(DoctrineError::Upstream {
+                status: Some(status),
+                retryable: (500..=599).contains(&status),
+                detail: format!("HTTP {status} on {}", route.template()),
+            }),
+        }
     }
 
     /// Le client HTTP, construit au premier appel. Un échec n'est pas mémorisé.
@@ -176,6 +279,17 @@ impl<W: Clock, T: Timer> BofipDoctrine<W, T> {
     }
 }
 
+/// Reconstruit l'URL sur `site_base` à partir d'un [`BofipUrl`] déjà validé par le domaine.
+/// En production, `site_base == SITE_BASE_URL` laisse l'adresse inchangée.
+fn site_url(site_base: &str, url: &BofipUrl) -> Result<Url, DoctrineError> {
+    let raw = url.as_str().replacen(SITE_BASE_URL, site_base, 1);
+    Url::parse(&raw).map_err(|_| DoctrineError::Upstream {
+        status: None,
+        retryable: false,
+        detail: "the BOFiP site address is not a URL".to_owned(),
+    })
+}
+
 /// Signale aux journaux ce qu'une réponse acceptée avait d'inattendu : des compteurs, jamais des
 /// valeurs.
 fn report(route: Route, anomalies: Anomalies) {
@@ -190,7 +304,7 @@ fn report(route: Route, anomalies: Anomalies) {
     }
 }
 
-impl<W: Clock, T: Timer> TaxDoctrine for BofipDoctrine<W, T> {
+impl<W: Clock, T: Timer + Clone> TaxDoctrine for BofipDoctrine<W, T> {
     async fn search(&self, query: &DoctrineQuery) -> Result<DoctrinePage, DoctrineError> {
         let url = query::search_url(&self.base, query)?;
         let limit = query.page_size().get();
@@ -200,6 +314,33 @@ impl<W: Clock, T: Timer> TaxDoctrine for BofipDoctrine<W, T> {
     async fn get(&self, id: &BoiId) -> Result<Vec<DoctrineDoc>, DoctrineError> {
         let url = query::get_url(&self.base, id)?;
         self.call(url, Route::Get, |body| mapping::docs(body, id)).await
+    }
+
+    async fn get_version(
+        &self,
+        current: &DoctrineDoc,
+        version_date: CivilDate,
+    ) -> Result<DoctrineDoc, DoctrineError> {
+        let current_url = current.source_url.as_ref().ok_or_else(|| DoctrineError::Decode {
+            detail: "current publication has no permalink for history".to_owned(),
+        })?;
+        let index_html = self.call_site(current_url, Route::HistoryIndex).await?;
+        let versions = parse_version_list(&index_html, current.publication_id);
+        if versions.is_empty() {
+            return Err(DoctrineError::Decode {
+                detail: "BOFiP history page has no version list".to_owned(),
+            });
+        }
+        let selected =
+            select_version(&versions, version_date).cloned().ok_or(DoctrineError::NotFound)?;
+        if selected.valid_to.is_none() && current.valid_from == Some(selected.valid_from) {
+            let mut doc = current.clone();
+            doc.valid_to = None;
+            doc.versions = versions;
+            return Ok(doc);
+        }
+        let page_html = self.call_site(&selected.source_url, Route::HistoryPage).await?;
+        mapping::historical_doc(&page_html, current, selected, versions)
     }
 }
 
@@ -430,8 +571,17 @@ mod tests {
     #[test]
     fn each_route_has_its_template_and_its_limit() {
         assert_eq!(
-            [Route::Search, Route::Get].map(|route| (route.template(), route.max_bytes())),
-            [("records?search", 1_048_576), ("records?get", 4_194_304)]
+            [Route::Search, Route::Get, Route::HistoryIndex, Route::HistoryPage].map(|route| (
+                route.template(),
+                route.max_bytes(),
+                route.accept()
+            )),
+            [
+                ("records?search", 1_048_576, ACCEPT_JSON),
+                ("records?get", 4_194_304, ACCEPT_JSON),
+                ("bofip?versions", 4_194_304, ACCEPT_HTML),
+                ("bofip?version", 4_194_304, ACCEPT_HTML),
+            ]
         );
     }
 
@@ -782,5 +932,349 @@ mod tests {
         let (_server, doctrine, _timer) = portal(template).await;
         let docs = doctrine.get(&BoiId::parse("BOI-ANNX-000050").unwrap()).await.unwrap();
         assert_eq!((docs.len(), docs[0].publication_id.get()), (1, 6273));
+    }
+
+    // ---- versions historiques sur bofip.impots.gouv.fr (ADR-0042) -------------------------------
+
+    /// Client de test avec deux faux serveurs distincts : portail open data et site BOFiP.
+    fn doctrine_with_site(
+        portal_base: &str,
+        site_base: &str,
+        config: BofipConfig,
+    ) -> (TestDoctrine, ManualTimer) {
+        let timer = ManualTimer::default();
+        let records = format!("{portal_base}/records");
+        (
+            BofipDoctrine::for_test_with_site(
+                &records,
+                site_base,
+                config,
+                TestWall::at(MIDDAY),
+                timer.clone(),
+            ),
+            timer,
+        )
+    }
+
+    /// Garantie G2 : `search` et `get` n'envoient jamais aucune requête vers `bofip.impots.gouv.fr`.
+    #[tokio::test]
+    async fn search_and_get_never_touch_the_bofip_site() {
+        let portal_server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/records"))
+            .respond_with(ok("get-single.json"))
+            .mount(&portal_server)
+            .await;
+        let site_server = MockServer::start().await;
+        let (doctrine, _timer) =
+            doctrine_with_site(&portal_server.uri(), &site_server.uri(), config());
+
+        let docs = doctrine.get(&id()).await.unwrap();
+        assert_eq!(docs.len(), 1);
+        assert_eq!(requests(&site_server).await, 0);
+
+        // `search` n'y touche pas non plus.
+        let search_portal = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/records"))
+            .respond_with(ok("search-empty.json"))
+            .mount(&search_portal)
+            .await;
+        let (doctrine2, _timer2) =
+            doctrine_with_site(&search_portal.uri(), &site_server.uri(), config());
+        assert!(doctrine2.search(&query("donation")).await.is_ok());
+        assert_eq!(requests(&site_server).await, 0);
+    }
+
+    /// Lecture historique de bout en bout sur les fixtures réelles (`BOI-ENR-DMTG-10-50-20`,
+    /// 3 versions) : version passée (2 requêtes HTML), version courante (1 requête HTML sans
+    /// relire le texte déjà fourni par `bofip-vigueur`), et date antérieure à la 1re version
+    /// (`NotFound`).
+    #[tokio::test]
+    async fn historical_version_reads_past_short_circuits_current_and_rejects_too_early() {
+        let portal_server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/records"))
+            .respond_with(ok("get-single.json"))
+            .mount(&portal_server)
+            .await;
+
+        let site_server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/bofip/3369-PGP.html/identifiant=BOI-ENR-DMTG-10-50-20-20230524"))
+            .respond_with(ok("site-enr-dmtg-20230524.html"))
+            .mount(&site_server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/bofip/3369-PGP.html/identifiant%3DBOI-ENR-DMTG-10-50-20-20130121"))
+            .respond_with(ok("site-enr-dmtg-20130121.html"))
+            .mount(&site_server)
+            .await;
+
+        let (doctrine, timer) =
+            doctrine_with_site(&portal_server.uri(), &site_server.uri(), config());
+        let current = doctrine.get(&id()).await.unwrap().pop().unwrap();
+
+        // 1. Version passée (2015-06-01 -> période [2013-01-21, 2023-05-24)).
+        let past =
+            doctrine.get_version(&current, CivilDate::new(2015, 6, 1).unwrap()).await.unwrap();
+        assert_eq!(past.id, current.id);
+        assert_eq!(past.publication_id, current.publication_id);
+        assert_eq!(past.valid_from, CivilDate::new(2013, 1, 21));
+        assert_eq!(past.valid_to, CivilDate::new(2023, 5, 24));
+        assert_eq!(past.versions.len(), 3);
+        assert!(
+            past.source_url.as_ref().unwrap().as_str().ends_with("BOI-ENR-DMTG-10-50-20-20130121")
+        );
+        assert!(!past.text.is_empty());
+        assert_ne!(past.text.as_str(), current.text.as_str());
+        assert_eq!(requests(&site_server).await, 2);
+        // Débit dédié d'une seconde entre les deux lectures HTML.
+        assert_eq!(timer.sleeps(), [Duration::ZERO, Duration::ZERO, s(1)]);
+
+        // 2. Version courante (2025-01-01) : court-circuit, 1 seule lecture HTML (liste).
+        let now_doc =
+            doctrine.get_version(&current, CivilDate::new(2025, 1, 1).unwrap()).await.unwrap();
+        assert_eq!(now_doc.valid_from, CivilDate::new(2023, 5, 24));
+        assert_eq!(now_doc.valid_to, None);
+        assert_eq!(now_doc.versions.len(), 3);
+        assert_eq!(now_doc.text.as_str(), current.text.as_str());
+        assert_eq!(requests(&site_server).await, 3);
+
+        // 3. Date avant la première version (2012-09-12) : NotFound.
+        assert_eq!(
+            doctrine.get_version(&current, CivilDate::new(2012, 9, 11).unwrap()).await,
+            Err(DoctrineError::NotFound)
+        );
+        assert_eq!(requests(&site_server).await, 4);
+
+        // 4. Si `current.valid_from` diffère de la version courante annoncée, pas de court-circuit :
+        // la page HTML courante est bien relue.
+        Mock::given(method("GET"))
+            .and(path("/bofip/3369-PGP.html/identifiant%3DBOI-ENR-DMTG-10-50-20-20230524"))
+            .respond_with(ok("site-enr-dmtg-20230524.html"))
+            .mount(&site_server)
+            .await;
+        let stale_current = DoctrineDoc { valid_from: None, ..current.clone() };
+        let refreshed = doctrine
+            .get_version(&stale_current, CivilDate::new(2025, 1, 1).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(refreshed.valid_from, CivilDate::new(2023, 5, 24));
+        assert_eq!(refreshed.valid_to, None);
+        assert_eq!(requests(&site_server).await, 6);
+    }
+
+    /// Lecture historique sur les 15 versions réelles de `BOI-IR-LIQ-20-10` (2012–2026) et erreurs
+    /// du site BOFiP : permalien absent, adresse invalide, 404, 429, 302 (aucune redirection),
+    /// 503, non-UTF-8, liste de versions vide, corps illisible et texte trop grand.
+    #[tokio::test]
+    async fn historical_error_paths_and_security_guards() {
+        let portal_server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/records"))
+            .respond_with(ok("get-recent-table.json"))
+            .mount(&portal_server)
+            .await;
+        let site_server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/bofip/2491-PGP.html/identifiant=BOI-IR-LIQ-20-10-20260407"))
+            .respond_with(ok("site-ir-liq-20260407.html"))
+            .mount(&site_server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/bofip/2491-PGP.html/identifiant%3DBOI-IR-LIQ-20-10-20180126"))
+            .respond_with(ok("site-ir-liq-20180126.html"))
+            .mount(&site_server)
+            .await;
+        let (doctrine, _timer) =
+            doctrine_with_site(&portal_server.uri(), &site_server.uri(), config());
+        let ir_id = BoiId::parse("BOI-IR-LIQ-20-10").unwrap();
+        let current = doctrine.get(&ir_id).await.unwrap().pop().unwrap();
+        let v2018 =
+            doctrine.get_version(&current, CivilDate::new(2018, 6, 1).unwrap()).await.unwrap();
+        assert_eq!(v2018.versions.len(), 15);
+        assert_eq!(v2018.valid_from, CivilDate::new(2018, 1, 26));
+        assert_eq!(v2018.valid_to, CivilDate::new(2019, 2, 18));
+
+        // Permalien absent -> Decode sans requête.
+        let unlinked = DoctrineDoc { source_url: None, ..current.clone() };
+        assert_eq!(
+            doctrine.get_version(&unlinked, CivilDate::new(2018, 6, 1).unwrap()).await,
+            Err(DoctrineError::Decode {
+                detail: "current publication has no permalink for history".to_owned()
+            })
+        );
+
+        // Base du site invalide -> Upstream avant tout appel.
+        let (bad_site, _) = doctrine_with_site(&portal_server.uri(), "pas une adresse", config());
+        assert_eq!(
+            bad_site.get_version(&current, CivilDate::new(2018, 6, 1).unwrap()).await,
+            Err(DoctrineError::Upstream {
+                status: None,
+                retryable: false,
+                detail: "the BOFiP site address is not a URL".to_owned()
+            })
+        );
+
+        // Client impossible à construire sur `call_site`.
+        let bad_cfg = BofipConfig::new("agent\nsur deux lignes".to_owned(), s(20), s(60));
+        let (bad_client, _) = doctrine_with_site(&portal_server.uri(), &site_server.uri(), bad_cfg);
+        assert_eq!(
+            bad_client.get_version(&current, CivilDate::new(2018, 6, 1).unwrap()).await,
+            Err(DoctrineError::Upstream {
+                status: None,
+                retryable: false,
+                detail: "could not build the HTTP client".to_owned()
+            })
+        );
+
+        // Statuts HTTP sur le site : 404 -> NotFound, 429 -> RateLimited + repos dédié,
+        // 302 -> Upstream non réessayable, 503 -> Upstream réessayable, non-UTF-8 -> Decode,
+        // HTML sans sélecteur -> Decode.
+        for (response, expected) in [
+            (ResponseTemplate::new(404), DoctrineError::NotFound),
+            (
+                ResponseTemplate::new(429).insert_header("retry-after", "45"),
+                DoctrineError::RateLimited { retry_after: Some(s(45)) },
+            ),
+            (
+                ResponseTemplate::new(302).insert_header("location", "https://example.invalid/"),
+                DoctrineError::Upstream {
+                    status: Some(302),
+                    retryable: false,
+                    detail: "HTTP 302 on bofip?versions".to_owned(),
+                },
+            ),
+            (
+                ResponseTemplate::new(503),
+                DoctrineError::Upstream {
+                    status: Some(503),
+                    retryable: true,
+                    detail: "HTTP 503 on bofip?versions".to_owned(),
+                },
+            ),
+            (
+                ResponseTemplate::new(200).set_body_bytes(vec![0xff, 0xfe]),
+                DoctrineError::Decode {
+                    detail: "bofip?versions response is not valid UTF-8".to_owned(),
+                },
+            ),
+            (
+                ResponseTemplate::new(200)
+                    .set_body_bytes(b"<html><body>vide</body></html>".to_vec()),
+                DoctrineError::Decode {
+                    detail: "BOFiP history page has no version list".to_owned(),
+                },
+            ),
+        ] {
+            let err_site = MockServer::start().await;
+            Mock::given(method("GET")).respond_with(response).mount(&err_site).await;
+            let (d, _) = doctrine_with_site(&portal_server.uri(), &err_site.uri(), config());
+            assert_eq!(
+                d.get_version(&current, CivilDate::new(2018, 6, 1).unwrap()).await,
+                Err(expected)
+            );
+        }
+    }
+
+    /// Erreurs sur la deuxième page historique : titre absent (repli), corps illisible,
+    /// plafond 4 Mio, timeout et connexion refusée.
+    #[tokio::test]
+    async fn historical_second_page_errors_and_limits() {
+        let portal_server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/records"))
+            .respond_with(ok("get-recent-table.json"))
+            .mount(&portal_server)
+            .await;
+        let (seed, _) = doctrine_with_site(&portal_server.uri(), &portal_server.uri(), config());
+        let ir_id = BoiId::parse("BOI-IR-LIQ-20-10").unwrap();
+        let current = seed.get(&ir_id).await.unwrap().pop().unwrap();
+
+        // Deuxième page : corps sans `<article>`, titre absent (repli sur le titre courant), et
+        // corps dépassant `LongText::MAX_CHARS`.
+        let versions_html = fixture("site-ir-liq-20260407.html");
+        let fallback_title_html = br#"<article class="bofip-content" data-legalid="BOI-IR-LIQ-20-10" data-pgpid="2491-PGP"><div class="field--name-body"><p>Ancien texte.</p></div></article>"#;
+        let ok_site = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/bofip/2491-PGP.html/identifiant=BOI-IR-LIQ-20-10-20260407"))
+            .respond_with(ResponseTemplate::new(200).set_body_bytes(versions_html.clone()))
+            .mount(&ok_site)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/bofip/2491-PGP.html/identifiant%3DBOI-IR-LIQ-20-10-20180126"))
+            .respond_with(ResponseTemplate::new(200).set_body_bytes(fallback_title_html.to_vec()))
+            .mount(&ok_site)
+            .await;
+        let (d_fallback, _) = doctrine_with_site(&portal_server.uri(), &ok_site.uri(), config());
+        let doc_fallback =
+            d_fallback.get_version(&current, CivilDate::new(2018, 6, 1).unwrap()).await.unwrap();
+        assert_eq!(doc_fallback.title, current.title);
+        assert_eq!(doc_fallback.text.as_str(), "Ancien texte.");
+
+        // Corps sans `<article>` -> Decode.
+        let bad_body_site = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/bofip/2491-PGP.html/identifiant=BOI-IR-LIQ-20-10-20260407"))
+            .respond_with(ResponseTemplate::new(200).set_body_bytes(versions_html.clone()))
+            .mount(&bad_body_site)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/bofip/2491-PGP.html/identifiant%3DBOI-IR-LIQ-20-10-20180126"))
+            .respond_with(ResponseTemplate::new(200).set_body_bytes(b"<html></html>".to_vec()))
+            .mount(&bad_body_site)
+            .await;
+        let (d_bad, _) = doctrine_with_site(&portal_server.uri(), &bad_body_site.uri(), config());
+        assert_eq!(
+            d_bad.get_version(&current, CivilDate::new(2018, 6, 1).unwrap()).await,
+            Err(DoctrineError::Decode {
+                detail: "BOFiP historical page has no readable body".to_owned()
+            })
+        );
+
+        // Page HTML dépassant le plafond HTTP de 4 Mio sur bofip.impots.gouv.fr -> TooLarge.
+        let over_cap = vec![b'a'; 4 * 1024 * 1024 + 1];
+        let huge_site = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/bofip/2491-PGP.html/identifiant=BOI-IR-LIQ-20-10-20260407"))
+            .respond_with(ResponseTemplate::new(200).set_body_bytes(versions_html))
+            .mount(&huge_site)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/bofip/2491-PGP.html/identifiant%3DBOI-IR-LIQ-20-10-20180126"))
+            .respond_with(ResponseTemplate::new(200).set_body_bytes(over_cap))
+            .mount(&huge_site)
+            .await;
+        let (d_huge, _) = doctrine_with_site(&portal_server.uri(), &huge_site.uri(), config());
+        assert_eq!(
+            d_huge.get_version(&current, CivilDate::new(2018, 6, 1).unwrap()).await,
+            Err(DoctrineError::TooLarge { detail: "response body over 4194304 bytes".to_owned() })
+        );
+
+        // Échéance dépassée sur le site -> Timeout sans requête.
+        let expired = Deadline::after(Duration::ZERO);
+        let untouched_site = MockServer::start().await;
+        let (d_timeout, _) =
+            doctrine_with_site(&portal_server.uri(), &untouched_site.uri(), config());
+        assert_eq!(
+            expired
+                .scope(d_timeout.get_version(&current, CivilDate::new(2018, 6, 1).unwrap()))
+                .await,
+            Err(DoctrineError::Timeout)
+        );
+        assert_eq!(requests(&untouched_site).await, 0);
+
+        // Erreur transport (port fermé) sur le site -> Upstream réseau.
+        let closed = ClosedPort::new();
+        let (d_closed, _) = doctrine_with_site(&portal_server.uri(), &closed.uri(), config());
+        assert_eq!(
+            d_closed.get_version(&current, CivilDate::new(2018, 6, 1).unwrap()).await,
+            Err(DoctrineError::Upstream {
+                status: None,
+                retryable: true,
+                detail: "network error (connect)".to_owned()
+            })
+        );
     }
 }

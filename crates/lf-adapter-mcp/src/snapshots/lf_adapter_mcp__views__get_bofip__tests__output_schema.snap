@@ -140,6 +140,34 @@ expression: schema
     },
     "valid_from": {
       "type": "string"
+    },
+    "valid_to": {
+      "type": "string"
+    },
+    "versions": {
+      "items": {
+        "properties": {
+          "source_url": {
+            "type": "string"
+          },
+          "valid_from": {
+            "type": "string"
+          },
+          "valid_to": {
+            "type": "string"
+          },
+          "version_date": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "version_date",
+          "valid_from",
+          "source_url"
+        ],
+        "type": "object"
+      },
+      "type": "array"
     }
   },
   "required": [

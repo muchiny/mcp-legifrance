@@ -19,7 +19,7 @@
 //! lui ajoute le verrou, le sémaphore et l'attente.
 
 use std::{
-    sync::{Mutex, MutexGuard, PoisonError},
+    sync::{Arc, Mutex, MutexGuard, PoisonError},
     time::Duration,
 };
 
@@ -28,14 +28,22 @@ use tokio::sync::{Semaphore, SemaphorePermit};
 
 use crate::time::{Timer, within};
 
-/// Écart minimal entre deux départs de requête : deux départs par seconde.
+/// Écart minimal entre deux départs de requête vers le portail : deux départs par seconde.
 pub(crate) const START_INTERVAL: Duration = Duration::from_millis(500);
 
-/// Lectures en vol au plus.
+/// Lectures en vol au plus vers le portail.
 pub(crate) const IN_FLIGHT_MAX: usize = 2;
 
-/// Requêtes par jour (UTC) et par processus. Le portail en accorde 50 000 par jour à chaque
-/// adresse (en-tête `x-ratelimit-limit`, relevé le 2026-11-15).
+/// Écart minimal entre deux départs de requête vers `bofip.impots.gouv.fr` : un départ par seconde
+/// au plus (ADR-0042, décision 1).
+pub(crate) const SITE_START_INTERVAL: Duration = Duration::from_secs(1);
+
+/// Lectures en vol au plus vers `bofip.impots.gouv.fr` (ADR-0042, décision 1).
+pub(crate) const SITE_IN_FLIGHT_MAX: usize = 1;
+
+/// Requêtes par jour (UTC) et par processus, partagées entre le portail et `bofip.impots.gouv.fr`.
+/// Le portail en accorde 50 000 par jour à chaque adresse (en-tête `x-ratelimit-limit`, relevé le
+/// 2026-11-15).
 pub(crate) const DAILY_BUDGET: u32 = 10_000;
 
 /// Repos le plus long après un refus 429, quoi qu'annonce le portail.
@@ -69,21 +77,58 @@ impl UtcDay {
     }
 }
 
-/// État du débit, sans horloge ni attente : chaque méthode reçoit l'instant.
+/// Compteur journalier partagé entre le portail open data et le site `bofip.impots.gouv.fr`.
 #[derive(Debug, Default)]
-struct Schedule {
-    /// Premier instant où un départ est permis.
-    next_start: Duration,
+struct DayCounter {
     /// Jour UTC auquel `used` se rapporte.
     day: i64,
     /// Requêtes parties ce jour-là.
     used: u32,
+}
+
+/// Budget journalier du processus, partagé par `Arc` entre les deux limiteurs.
+#[derive(Debug)]
+pub(crate) struct DailyBudget<W: Clock> {
+    /// Horloge murale : le jour UTC du budget.
+    wall: W,
+    counter: Mutex<DayCounter>,
+}
+
+impl<W: Clock> DailyBudget<W> {
+    /// Budget neuf sur `wall`.
+    pub(crate) fn new(wall: W) -> Self {
+        Self { wall, counter: Mutex::new(DayCounter::default()) }
+    }
+
+    /// Jour UTC courant selon l'horloge murale.
+    fn today(&self) -> UtcDay {
+        UtcDay::at(self.wall.now_utc().timestamp())
+    }
+
+    /// Le compteur, même si un autre fil a paniqué en le tenant : il ne porte que deux entiers.
+    fn counter(&self) -> MutexGuard<'_, DayCounter> {
+        self.counter.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+/// État du débit, sans horloge ni attente : chaque méthode reçoit l'instant.
+#[derive(Debug)]
+struct Schedule {
+    /// Écart minimal entre deux départs.
+    start_interval: Duration,
+    /// Premier instant où un départ est permis.
+    next_start: Duration,
     /// Fin du repos qui suit un refus 429 ; passé, donc sans effet, tant qu'aucun refus n'est
     /// arrivé.
     rest_until: Duration,
 }
 
 impl Schedule {
+    /// État neuf avec l'écart `start_interval`.
+    const fn new(start_interval: Duration) -> Self {
+        Self { start_interval, next_start: Duration::ZERO, rest_until: Duration::ZERO }
+    }
+
     /// Réserve un départ à l'instant `now`, pour un appel à qui il reste `remaining` : rend
     /// l'attente à observer avant de partir.
     ///
@@ -96,24 +141,25 @@ impl Schedule {
     /// [`DoctrineError::Timeout`] si l'attente ne laisse rien à l'appel.
     fn plan(
         &mut self,
+        counter: &mut DayCounter,
         now: Duration,
         today: UtcDay,
         remaining: Duration,
     ) -> Result<Duration, DoctrineError> {
         self.rested(now)?;
-        if today.number != self.day {
-            self.day = today.number;
-            self.used = 0;
+        if today.number != counter.day {
+            counter.day = today.number;
+            counter.used = 0;
         }
-        if self.used >= DAILY_BUDGET {
+        if counter.used >= DAILY_BUDGET {
             return Err(DoctrineError::RateLimited { retry_after: Some(today.until_next) });
         }
         let wait = self.next_start.saturating_sub(now);
         if wait >= remaining {
             return Err(DoctrineError::Timeout);
         }
-        self.next_start = now.saturating_add(wait).saturating_add(START_INTERVAL);
-        self.used = self.used.saturating_add(1);
+        self.next_start = now.saturating_add(wait).saturating_add(self.start_interval);
+        counter.used = counter.used.saturating_add(1);
         Ok(wait)
     }
 
@@ -149,8 +195,8 @@ pub(crate) struct Permit<'a> {
 /// Le débit d'une instance du client.
 #[derive(Debug)]
 pub(crate) struct Pace<W: Clock, T: Timer> {
-    /// Horloge murale : le jour UTC du budget.
-    wall: W,
+    /// Budget journalier partagé (horloge murale + compteur UTC).
+    budget: Arc<DailyBudget<W>>,
     /// Temps monotone et attente.
     timer: T,
     schedule: Mutex<Schedule>,
@@ -158,14 +204,35 @@ pub(crate) struct Pace<W: Clock, T: Timer> {
 }
 
 impl<W: Clock, T: Timer> Pace<W, T> {
-    /// Débit neuf : aucun départ pris, aucun repos.
+    /// Débit neuf pour le portail open data (2 req/s, 2 en vol), avec son propre budget journalier.
     pub(crate) fn new(wall: W, timer: T) -> Self {
+        Self::with_shared(Arc::new(DailyBudget::new(wall)), timer, START_INTERVAL, IN_FLIGHT_MAX)
+    }
+
+    /// Débit conservateur pour `bofip.impots.gouv.fr` (1 req/s, 1 en vol), partageant le budget
+    /// journalier du portail (ADR-0042, décision 1).
+    pub(crate) fn for_site(budget: Arc<DailyBudget<W>>, timer: T) -> Self {
+        Self::with_shared(budget, timer, SITE_START_INTERVAL, SITE_IN_FLIGHT_MAX)
+    }
+
+    /// Assemble un limiteur sur un budget partagé et des bornes propres.
+    fn with_shared(
+        budget: Arc<DailyBudget<W>>,
+        timer: T,
+        start_interval: Duration,
+        in_flight_max: usize,
+    ) -> Self {
         Self {
-            wall,
+            budget,
             timer,
-            schedule: Mutex::new(Schedule::default()),
-            in_flight: Semaphore::new(IN_FLIGHT_MAX),
+            schedule: Mutex::new(Schedule::new(start_interval)),
+            in_flight: Semaphore::new(in_flight_max),
         }
+    }
+
+    /// Poignée partagée vers le budget journalier, pour le limiteur frère.
+    pub(crate) fn budget(&self) -> Arc<DailyBudget<W>> {
+        Arc::clone(&self.budget)
     }
 
     /// Le minuteur, pour que l'appelant compte son échéance sur la même horloge.
@@ -192,8 +259,13 @@ impl<W: Clock, T: Timer> Pace<W, T> {
             .ok_or(DoctrineError::Timeout)?;
         let now = self.timer.now();
         let left = remaining.saturating_sub(now.saturating_sub(asked));
-        let today = UtcDay::at(self.wall.now_utc().timestamp());
-        let wait = self.schedule().plan(now, today, left)?;
+        let today = self.budget.today();
+        // Ordre des verrous fixe : `schedule` puis `budget.counter` (jamais l'inverse).
+        let wait = {
+            let mut schedule = self.schedule();
+            let mut counter = self.budget.counter();
+            schedule.plan(&mut counter, now, today, left)?
+        };
         self.timer.sleep(wait).await;
         self.schedule().rested(self.timer.now())?;
         Ok(Permit { _in_flight: in_flight })
@@ -263,33 +335,41 @@ mod tests {
 
     #[test]
     fn starts_are_spaced_by_half_a_second() {
-        let mut schedule = Schedule::default();
+        let mut schedule = Schedule::new(START_INTERVAL);
+        let mut counter = DayCounter::default();
         // Le premier part aussitôt ; les suivants, demandés au même instant, se rangent derrière.
-        assert_eq!(schedule.plan(s(10), noon(), LONG), Ok(ms(0)));
-        assert_eq!(schedule.plan(s(10), noon(), LONG), Ok(ms(500)));
-        assert_eq!(schedule.plan(s(10), noon(), LONG), Ok(ms(1_000)));
+        assert_eq!(schedule.plan(&mut counter, s(10), noon(), LONG), Ok(ms(0)));
+        assert_eq!(schedule.plan(&mut counter, s(10), noon(), LONG), Ok(ms(500)));
+        assert_eq!(schedule.plan(&mut counter, s(10), noon(), LONG), Ok(ms(1_000)));
         // Un départ demandé plus tard n'attend que ce qui reste de l'écart.
-        assert_eq!(schedule.plan(ms(11_400), noon(), LONG), Ok(ms(100)));
+        assert_eq!(schedule.plan(&mut counter, ms(11_400), noon(), LONG), Ok(ms(100)));
         // Passé l'écart, plus d'attente ; l'écart suivant part de ce départ-là.
-        assert_eq!(schedule.plan(s(30), noon(), LONG), Ok(ms(0)));
-        assert_eq!(schedule.plan(ms(30_499), noon(), LONG), Ok(ms(1)));
-        assert_eq!(schedule.plan(ms(31_000), noon(), LONG), Ok(ms(0)));
-        assert_eq!(schedule.used, 7);
+        assert_eq!(schedule.plan(&mut counter, s(30), noon(), LONG), Ok(ms(0)));
+        assert_eq!(schedule.plan(&mut counter, ms(30_499), noon(), LONG), Ok(ms(1)));
+        assert_eq!(schedule.plan(&mut counter, ms(31_000), noon(), LONG), Ok(ms(0)));
+        assert_eq!(counter.used, 7);
     }
 
     #[test]
     fn a_wait_that_leaves_nothing_to_the_call_is_a_timeout_and_reserves_nothing() {
-        let mut schedule = Schedule::default();
-        assert_eq!(schedule.plan(s(10), noon(), LONG), Ok(ms(0)));
+        let mut schedule = Schedule::new(START_INTERVAL);
+        let mut counter = DayCounter::default();
+        assert_eq!(schedule.plan(&mut counter, s(10), noon(), LONG), Ok(ms(0)));
         // 500 ms d'attente : il faut qu'il reste plus que cela à l'appel.
-        assert_eq!(schedule.plan(s(10), noon(), ms(499)), Err(DoctrineError::Timeout));
-        assert_eq!(schedule.plan(s(10), noon(), ms(500)), Err(DoctrineError::Timeout));
-        assert_eq!((schedule.used, schedule.next_start), (1, ms(10_500)));
-        assert_eq!(schedule.plan(s(10), noon(), ms(501)), Ok(ms(500)));
+        assert_eq!(
+            schedule.plan(&mut counter, s(10), noon(), ms(499)),
+            Err(DoctrineError::Timeout)
+        );
+        assert_eq!(
+            schedule.plan(&mut counter, s(10), noon(), ms(500)),
+            Err(DoctrineError::Timeout)
+        );
+        assert_eq!((counter.used, schedule.next_start), (1, ms(10_500)));
+        assert_eq!(schedule.plan(&mut counter, s(10), noon(), ms(501)), Ok(ms(500)));
         // Un appel sans temps restant ne part pas, même sans attente.
-        assert_eq!(schedule.plan(s(60), noon(), ms(0)), Err(DoctrineError::Timeout));
-        assert_eq!(schedule.plan(s(60), noon(), ms(1)), Ok(ms(0)));
-        assert_eq!(schedule.used, 3);
+        assert_eq!(schedule.plan(&mut counter, s(60), noon(), ms(0)), Err(DoctrineError::Timeout));
+        assert_eq!(schedule.plan(&mut counter, s(60), noon(), ms(1)), Ok(ms(0)));
+        assert_eq!(counter.used, 3);
     }
 
     #[test]
@@ -307,7 +387,7 @@ mod tests {
             (Some(s(0)), s(900)),
         ];
         for (announced, rest) in rows {
-            let mut schedule = Schedule::default();
+            let mut schedule = Schedule::new(START_INTERVAL);
             assert_eq!(schedule.rest(s(50), announced), rest, "{announced:?}");
             assert_eq!(schedule.rest_until, s(50) + rest, "{announced:?}");
         }
@@ -315,48 +395,49 @@ mod tests {
 
     #[test]
     fn during_a_rest_every_start_is_refused_with_the_time_left() {
-        let mut schedule = Schedule::default();
-        assert_eq!(schedule.plan(s(10), noon(), LONG), Ok(ms(0)));
+        let mut schedule = Schedule::new(START_INTERVAL);
+        let mut counter = DayCounter::default();
+        assert_eq!(schedule.plan(&mut counter, s(10), noon(), LONG), Ok(ms(0)));
         assert_eq!(schedule.rest(s(11), Some(s(120))), s(120));
-        assert_eq!(schedule.plan(s(11), noon(), LONG), limited(s(120)));
-        assert_eq!(schedule.plan(s(100), noon(), LONG), limited(s(31)));
-        assert_eq!(schedule.plan(ms(130_999), noon(), LONG), limited(ms(1)));
+        assert_eq!(schedule.plan(&mut counter, s(11), noon(), LONG), limited(s(120)));
+        assert_eq!(schedule.plan(&mut counter, s(100), noon(), LONG), limited(s(31)));
+        assert_eq!(schedule.plan(&mut counter, ms(130_999), noon(), LONG), limited(ms(1)));
         // Un refus pendant le repos ne consomme ni départ ni budget.
-        assert_eq!((schedule.used, schedule.next_start), (1, ms(10_500)));
+        assert_eq!((counter.used, schedule.next_start), (1, ms(10_500)));
         // À la fin du repos, exactement, les départs reprennent.
-        assert_eq!(schedule.plan(s(131), noon(), LONG), Ok(ms(0)));
-        assert_eq!(schedule.used, 2);
+        assert_eq!(schedule.plan(&mut counter, s(131), noon(), LONG), Ok(ms(0)));
+        assert_eq!(counter.used, 2);
     }
 
     #[test]
     fn the_daily_budget_is_per_utc_day() {
-        let mut schedule =
-            Schedule { day: noon().number, used: DAILY_BUDGET - 1, ..Schedule::default() };
-        assert_eq!(schedule.plan(s(10), noon(), LONG), Ok(ms(0)));
-        assert_eq!(schedule.used, DAILY_BUDGET);
+        let mut schedule = Schedule::new(START_INTERVAL);
+        let mut counter = DayCounter { day: noon().number, used: DAILY_BUDGET - 1 };
+        assert_eq!(schedule.plan(&mut counter, s(10), noon(), LONG), Ok(ms(0)));
+        assert_eq!(counter.used, DAILY_BUDGET);
         // Épuisé : refus jusqu'à minuit UTC, sans rien réserver.
-        assert_eq!(schedule.plan(s(20), noon(), LONG), limited(s(43_200)));
+        assert_eq!(schedule.plan(&mut counter, s(20), noon(), LONG), limited(s(43_200)));
         let evening = UtcDay::at(MIDDAY + 43_199);
-        assert_eq!(schedule.plan(s(30), evening, LONG), limited(s(1)));
-        assert_eq!((schedule.used, schedule.next_start), (DAILY_BUDGET, ms(10_500)));
+        assert_eq!(schedule.plan(&mut counter, s(30), evening, LONG), limited(s(1)));
+        assert_eq!((counter.used, schedule.next_start), (DAILY_BUDGET, ms(10_500)));
         // Le jour suivant, le compteur repart de zéro.
         let tomorrow = UtcDay::at(MIDDAY + 43_200);
-        assert_eq!(schedule.plan(s(40), tomorrow, LONG), Ok(ms(0)));
-        assert_eq!((schedule.day, schedule.used), (noon().number + 1, 1));
+        assert_eq!(schedule.plan(&mut counter, s(40), tomorrow, LONG), Ok(ms(0)));
+        assert_eq!((counter.day, counter.used), (noon().number + 1, 1));
         // Un jour différent, même antérieur (horloge reculée), remet aussi le compteur à zéro.
-        schedule.used = DAILY_BUDGET;
-        assert_eq!(schedule.plan(s(50), noon(), LONG), Ok(ms(0)));
-        assert_eq!((schedule.day, schedule.used), (noon().number, 1));
+        counter.used = DAILY_BUDGET;
+        assert_eq!(schedule.plan(&mut counter, s(50), noon(), LONG), Ok(ms(0)));
+        assert_eq!((counter.day, counter.used), (noon().number, 1));
     }
 
     /// Le repos se juge avant le budget : pendant un repos, c'est son reste qui est annoncé.
     #[test]
     fn a_rest_is_announced_before_an_exhausted_budget() {
-        let mut schedule =
-            Schedule { day: noon().number, used: DAILY_BUDGET, ..Schedule::default() };
+        let mut schedule = Schedule::new(START_INTERVAL);
+        let mut counter = DayCounter { day: noon().number, used: DAILY_BUDGET };
         schedule.rest(s(10), Some(s(60)));
-        assert_eq!(schedule.plan(s(20), noon(), LONG), limited(s(50)));
-        assert_eq!(schedule.plan(s(70), noon(), LONG), limited(s(43_200)));
+        assert_eq!(schedule.plan(&mut counter, s(20), noon(), LONG), limited(s(50)));
+        assert_eq!(schedule.plan(&mut counter, s(70), noon(), LONG), limited(s(43_200)));
     }
 
     fn pace() -> (Pace<TestWall, ManualTimer>, ManualTimer, TestWall) {
@@ -386,12 +467,12 @@ mod tests {
         // Aucune place : l'appel attend toute son échéance, puis renonce sans rien réserver.
         assert_eq!(pace.acquire(s(7)).await.err(), Some(DoctrineError::Timeout));
         assert_eq!(timer.sleeps(), [ms(0), ms(500), s(7)]);
-        assert_eq!(pace.schedule().used, 2);
+        assert_eq!(pace.budget.counter().used, 2);
         // Une place rendue : l'appel suivant passe.
         drop(first);
         assert_eq!(pace.in_flight.available_permits(), 1);
         let fourth = pace.acquire(LONG).await.unwrap();
-        assert_eq!(pace.schedule().used, 3);
+        assert_eq!(pace.budget.counter().used, 3);
         drop((second, fourth));
         assert_eq!(pace.in_flight.available_permits(), IN_FLIGHT_MAX);
     }
@@ -462,7 +543,7 @@ mod tests {
         let left = Some(ms(119_500));
         assert_eq!(second.err(), Some(DoctrineError::RateLimited { retry_after: left }));
         // Le départ réservé reste compté au budget ; la place en vol est rendue.
-        assert_eq!(pace.schedule().used, 2);
+        assert_eq!(pace.budget.counter().used, 2);
         drop(first);
         assert_eq!(pace.in_flight.available_permits(), IN_FLIGHT_MAX);
     }
@@ -484,6 +565,35 @@ mod tests {
         // L'horloge murale passe minuit : le budget du jour suivant est entier.
         wall.set(MIDDAY + 43_200);
         assert_eq!(pace.acquire(LONG).await.err(), None);
-        assert_eq!(pace.schedule().used, 1);
+        assert_eq!(pace.budget.counter().used, 1);
+    }
+
+    /// Le limiteur du site `bofip.impots.gouv.fr` impose 1 req/s, 1 en vol, un repos 429 distinct
+    /// de celui du portail, mais partage le même budget journalier (ADR-0042, décision 1).
+    #[tokio::test]
+    async fn site_pace_is_one_per_second_one_in_flight_and_shares_daily_budget() {
+        let (portal, timer, _wall) = pace();
+        let site = Pace::for_site(portal.budget(), timer.clone());
+
+        // 1 en vol au plus sur le site.
+        let held = site.acquire(LONG).await.unwrap();
+        assert_eq!(site.in_flight.available_permits(), 0);
+        assert_eq!(site.acquire(s(2)).await.err(), Some(DoctrineError::Timeout));
+        drop(held);
+        assert_eq!(site.in_flight.available_permits(), SITE_IN_FLIGHT_MAX);
+
+        // Écart d'une seconde entre deux départs du site (le timer est déjà à 2 s après le timeout).
+        drop(site.acquire(LONG).await.unwrap());
+        drop(site.acquire(LONG).await.unwrap());
+        assert_eq!(timer.sleeps(), [ms(0), s(2), ms(0), s(1)]);
+
+        // Un repos sur le site ne bloque pas le portail ; le budget journalier est partagé.
+        assert_eq!(site.rest(Some(s(60))), s(60));
+        assert_eq!(
+            site.acquire(LONG).await.err(),
+            Some(DoctrineError::RateLimited { retry_after: Some(s(60)) })
+        );
+        assert_eq!(portal.acquire(LONG).await.err(), None);
+        assert_eq!(portal.budget.counter().used, 4);
     }
 }
