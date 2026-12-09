@@ -147,6 +147,30 @@ pub(crate) enum GuidanceAuthorityView {
     PublicGuidance,
 }
 
+// Valeurs d'autorité possibles pour `fr_get_eu` (traités UE, droit dérivé, CJUE, CEDH ; ADR-0043).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+#[schemars(inline)]
+pub(crate) enum EuAuthorityView {
+    EuPrimaryLaw,
+    EuLegislation,
+    EuCaseLaw,
+    EchrCaseLaw,
+}
+
+impl EuAuthorityView {
+    /// Convertit une [`SourceAuthority`] du domaine en valeur de schéma de `fr_get_eu`.
+    pub(crate) fn from_source(authority: SourceAuthority) -> Option<Self> {
+        match authority {
+            SourceAuthority::EuPrimaryLaw => Some(Self::EuPrimaryLaw),
+            SourceAuthority::EuLegislation => Some(Self::EuLegislation),
+            SourceAuthority::EuCaseLaw => Some(Self::EuCaseLaw),
+            SourceAuthority::EchrCaseLaw => Some(Self::EchrCaseLaw),
+            _ => None,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use pretty_assertions::assert_eq;
@@ -154,7 +178,7 @@ mod tests {
 
     use super::*;
 
-    const ALL: [SourceAuthority; 11] = [
+    const ALL: [SourceAuthority; 15] = [
         SourceAuthority::ConstitutionalRuling,
         SourceAuthority::Legislation,
         SourceAuthority::Regulation,
@@ -166,6 +190,10 @@ mod tests {
         SourceAuthority::RegulatorDecision,
         SourceAuthority::TaxDoctrine,
         SourceAuthority::PublicGuidance,
+        SourceAuthority::EuPrimaryLaw,
+        SourceAuthority::EuLegislation,
+        SourceAuthority::EuCaseLaw,
+        SourceAuthority::EchrCaseLaw,
     ];
 
     fn json_str<T: Serialize>(value: T) -> String {
@@ -179,6 +207,7 @@ mod tests {
         let mut decision_hits = Vec::new();
         let mut judilibre_hits = Vec::new();
         let mut bofip_hits = Vec::new();
+        let mut eu_hits = Vec::new();
 
         for source in ALL {
             if let Some(view) = TextAuthorityView::from_source(source) {
@@ -200,6 +229,10 @@ mod tests {
             if let Some(view) = BofipAuthorityView::from_source(source) {
                 assert_eq!(json_str(view), source.as_str());
                 bofip_hits.push(source);
+            }
+            if let Some(view) = EuAuthorityView::from_source(source) {
+                assert_eq!(json_str(view), source.as_str());
+                eu_hits.push(source);
             }
         }
 
@@ -226,6 +259,15 @@ mod tests {
         );
         assert_eq!(judilibre_hits, [SourceAuthority::SupremeCourt, SourceAuthority::LowerCourt]);
         assert_eq!(bofip_hits, [SourceAuthority::TaxDoctrine]);
+        assert_eq!(
+            eu_hits,
+            [
+                SourceAuthority::EuPrimaryLaw,
+                SourceAuthority::EuLegislation,
+                SourceAuthority::EuCaseLaw,
+                SourceAuthority::EchrCaseLaw,
+            ]
+        );
 
         assert_eq!(
             serde_json::to_value(DeliberationAuthorityView::RegulatorDecision).unwrap(),

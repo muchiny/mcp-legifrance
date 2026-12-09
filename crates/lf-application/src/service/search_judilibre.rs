@@ -11,15 +11,24 @@ use crate::{
     error::AppError,
     input::{SearchJudilibreInput, ToolCall},
     output::search_judilibre::SearchJudilibreOutput,
-    ports::{AuditLog, Clock, JudicialOpenData, LegalCorpus, PublicGuidance, TaxDoctrine},
+    ports::{
+        AuditLog, Clock, EuropeanLaw, JudicialOpenData, LegalCorpus, PublicGuidance, TaxDoctrine,
+    },
     tools::ToolName,
     usecase::search_judilibre::SearchJudilibreUseCase,
 };
 
 use super::LegalService;
 
-impl<C: LegalCorpus, A: AuditLog, K: Clock, D: TaxDoctrine, G: PublicGuidance, J: JudicialOpenData>
-    LegalService<C, A, K, D, G, J>
+impl<
+    C: LegalCorpus,
+    A: AuditLog,
+    K: Clock,
+    D: TaxDoctrine,
+    G: PublicGuidance,
+    J: JudicialOpenData,
+    E: EuropeanLaw,
+> LegalService<C, A, K, D, G, J, E>
 {
     /// `fr_search_judilibre` : recherche dans Judilibre, la jurisprudence judiciaire en open data
     /// de la Cour de cassation (05 §5.18). Métrique d'audit : le nombre de résultats renvoyés.

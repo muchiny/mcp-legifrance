@@ -51,7 +51,9 @@ impl AuditMetric for CoverageOutput {
 mod tests {
     use super::*;
     use lf_domain::{
-        coverage::{ConfigFacts, DoctrineSource, GuidanceSource, JudilibreSource, coverage},
+        coverage::{
+            ConfigFacts, DoctrineSource, EuLawSource, GuidanceSource, JudilibreSource, coverage,
+        },
         fond::Fond,
     };
     use pretty_assertions::assert_eq;
@@ -65,6 +67,7 @@ mod tests {
             doctrine: DoctrineSource::NotServed,
             guidance: GuidanceSource::NotServed,
             judilibre: JudilibreSource::NotServed,
+            eu_law: EuLawSource::NotServed,
         };
         CoverageOutput {
             coverage: coverage(env, &facts, &Fond::ALL),

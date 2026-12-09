@@ -1641,6 +1641,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "lf-adapter-eu"
+version = "1.9.0"
+dependencies = [
+ "chrono",
+ "flate2",
+ "lf-application",
+ "lf-domain",
+ "pretty_assertions",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
+ "wiremock",
+]
+
+[[package]]
 name = "lf-adapter-mcp"
 version = "1.9.0"
 dependencies = [
@@ -1826,6 +1844,7 @@ dependencies = [
  "lf-adapter-bofip",
  "lf-adapter-cache",
  "lf-adapter-dila",
+ "lf-adapter-eu",
  "lf-adapter-mcp",
  "lf-adapter-piste",
  "lf-adapter-service-public",

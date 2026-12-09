@@ -6,7 +6,7 @@
 
 use std::future::Future;
 
-use crate::ports::JudicialOpenData;
+use crate::ports::{EuropeanLaw, JudicialOpenData};
 use crate::{
     audited::CallMeta,
     error::AppError,
@@ -19,8 +19,15 @@ use crate::{
 
 use super::LegalService;
 
-impl<C: LegalCorpus, A: AuditLog, K: Clock, D: TaxDoctrine, G: PublicGuidance, J: JudicialOpenData>
-    LegalService<C, A, K, D, G, J>
+impl<
+    C: LegalCorpus,
+    A: AuditLog,
+    K: Clock,
+    D: TaxDoctrine,
+    G: PublicGuidance,
+    J: JudicialOpenData,
+    E: EuropeanLaw,
+> LegalService<C, A, K, D, G, J, E>
 {
     /// `fr_resolve` : transforme une citation libre en identifiants Légifrance (05 §5.10), auditée
     /// sous `fr_resolve` (métrique : 1).

@@ -48,6 +48,10 @@ mod budgets {
             Decision, Deliberation, OfficialSummary, ParentText, SearchHit, SearchPage,
             SectionDraft, Snippet, TextBody, Toc, TocDraft,
         },
+        eu::{
+            CelexId, EuDoc, EuDocId, EuLanguage, EuResourceKind, EuSearchHit, EuSearchPage,
+            EuSource, EuSourceUrl,
+        },
         fond::{Fond, PaginationMode},
         guidance::{
             Audience, Block, GuidanceContent, GuidanceDoc, GuidanceHit, GuidanceKind, GuidancePage,
@@ -1612,6 +1616,88 @@ mod budgets {
                     json!({"holidays": holidays})
                 },
             },
+            // ---- fr_search_eu & fr_get_eu (MEU) -----------------------------------------------
+            Case {
+                name: "eu_search_50_hits_with_1000_char_titles",
+                tool: "fr_search_eu",
+                arguments: json!({"query": "données", "page_size": 50}),
+                extreme: Extreme::OverTheCap,
+                setup: |fixture| {
+                    let celex = CelexId::parse("32016R0679").unwrap();
+                    let title = "x".repeat(1_000);
+                    let hits: Vec<EuSearchHit> = (0..50)
+                        .map(|_| EuSearchHit {
+                            id: EuDocId::Celex(celex.clone()),
+                            source: EuSource::EurLex,
+                            kind: EuResourceKind::Regulation,
+                            title: title.clone(),
+                            date: CivilDate::new(2016, 4, 27),
+                            ecli: None,
+                            language: EuLanguage::Fr,
+                            citation: "EUR-Lex, CELEX 32016R0679, 27 avril 2016".to_owned(),
+                            source_url: EuSourceUrl::for_celex(&celex, EuLanguage::Fr),
+                        })
+                        .collect();
+                    let raw = Raw::of(hits.iter().map(|h| h.title.as_str())).with_hits(hits.len());
+                    fixture.eu_law.push_search(Ok(EuSearchPage {
+                        hits,
+                        has_more: true,
+                        total: None,
+                        note: None,
+                    }));
+                    raw
+                },
+                check: |observed| {
+                    let hits = hits_of(observed);
+                    assert_eq!(hits.len(), 50, "aucun résultat n'est retiré");
+                    let shortened = hits
+                        .iter()
+                        .filter(|h| {
+                            let t = h["title"].as_str().unwrap();
+                            t.ends_with('…') && t.chars().count() == 160
+                        })
+                        .count();
+                    assert!((1..=50).contains(&shortened), "{shortened}");
+                    assert!(
+                        observed
+                            .note()
+                            .starts_with(&format!("{shortened} long titles were shortened")),
+                        "{}",
+                        observed.note()
+                    );
+                    assert!(observed.chars <= TARGET, "{}", observed.chars);
+                    json!({"hits": hits.len(), "titles_shortened": shortened})
+                },
+            },
+            Case {
+                name: "eu_get_40000_char_escape_rich_window",
+                tool: "fr_get_eu",
+                arguments: json!({"id": "32016R0679", "detail": "full", "max_chars": 40_000}),
+                extreme: Extreme::OverTheCap,
+                setup: |fixture| {
+                    let celex = CelexId::parse("32016R0679").unwrap();
+                    let text = nasty_paragraphs(6_500);
+                    let raw = Raw::of([window_of(&text, 40_000).as_str()]);
+                    fixture.eu_law.push_get(Ok(EuDoc {
+                        id: EuDocId::Celex(celex.clone()),
+                        source: EuSource::EurLex,
+                        kind: EuResourceKind::Regulation,
+                        title: "RGPD".to_owned(),
+                        date: CivilDate::new(2016, 4, 27),
+                        ecli: None,
+                        celex: Some(celex.clone()),
+                        language: EuLanguage::Fr,
+                        fallback_from: None,
+                        respondent: None,
+                        articles: Vec::new(),
+                        citation: "EUR-Lex, CELEX 32016R0679, 27 avril 2016".to_owned(),
+                        source_url: EuSourceUrl::for_celex(&celex, EuLanguage::Fr),
+                        text: LongText::from_plain(&text).unwrap(),
+                    }));
+                    raw
+                },
+                check: reading_window,
+            },
         ]
     }
 
@@ -2460,18 +2546,127 @@ mod budgets {
     /// champ optionnel `authority` aux neuf outils `fr_get_*` et `ETAT_GLOSSARY_SHORT` sur
     /// `fr_get_convention`, après ML (58 792 octets) : 59 603 octets mesurés, plus 3 % (61 391,09),
     /// soit 61 400. Le jalon MT (ADR-0040, AM-108) ajoute `fr_compute_deadline` (20ᵉ outil,
-    /// `openWorldHint: false`) : 62 843 octets mesurés, plus 3 % (64 728,29), soit 64 800. La même
-    /// valeur est dans `TOOLS_LIST_BUDGETS` de `xtask` (`lock-descriptors`), qui mesure le même
-    /// JSON canonique.
+    /// `openWorldHint: false`) : 62 843 octets mesurés, plus 3 % (64 728,29), soit 64 800. Le jalon
+    /// MEU (ADR-0043) ajoute `fr_search_eu` et `fr_get_eu` (21ᵉ et 22ᵉ outils) : 70 159 octets
+    /// mesurés, plus 3 % (72 263,77), soit 72 300. La même valeur est dans `TOOLS_LIST_BUDGETS` de
+    /// `xtask` (`lock-descriptors`), qui mesure le même JSON canonique.
     #[tokio::test]
     async fn descriptor_size_budget() {
         let client = Fixture::default().connect().await;
         let tools = client.list_all_tools().await.unwrap();
         let bytes = serde_json::to_vec(&tools).unwrap().len();
-        assert!(bytes <= 64_800, "tools/list: {bytes} bytes");
+        assert!(bytes <= 72_300, "tools/list: {bytes} bytes");
         for tool in &tools {
             let description = tool.description.as_deref().unwrap_or("");
             assert!(description.chars().count() <= 1_000, "{}: {description}", tool.name);
         }
+    }
+
+    /// Jalon MEU (ADR-0043) : pires cas `fr_search_eu` (50 résultats à titres longs) et `fr_get_eu`
+    /// (fenêtre riche en échappements JSON) restent sous le plafond dur de 45 000 caractères.
+    #[tokio::test]
+    async fn eu_tools_stay_under_hard_cap() {
+        let celex = CelexId::parse("32016R0679").unwrap();
+        let hits: Vec<EuSearchHit> = (0..50)
+            .map(|n| EuSearchHit {
+                id: EuDocId::Celex(celex.clone()),
+                source: EuSource::EurLex,
+                kind: EuResourceKind::Regulation,
+                title: long_title(n),
+                date: CivilDate::new(2016, 4, 27),
+                ecli: None,
+                language: EuLanguage::Fr,
+                citation: "EUR-Lex, CELEX 32016R0679, 27 avril 2016".to_owned(),
+                source_url: EuSourceUrl::for_celex(&celex, EuLanguage::Fr),
+            })
+            .collect();
+        let fixture = Fixture::default();
+        fixture.eu_law.push_search(Ok(EuSearchPage {
+            hits,
+            has_more: true,
+            total: None,
+            note: None,
+        }));
+        let search = Observed::of(
+            &call(&fixture, "fr_search_eu", &json!({"query": "données", "page_size": 50})).await,
+        );
+        assert!(search.error.is_none(), "{:?}", search.error);
+        assert!(search.chars <= CAP, "fr_search_eu: {} chars", search.chars);
+        assert_eq!(search.value["hits"].as_array().unwrap().len(), 50);
+
+        // Cas extrême CEDH (50 arrêts HUDOC aux titres longs + citation tronquée via `eu_citation`).
+        let hid = lf_domain::eu::HudocId::parse("001-145240").unwrap();
+        let ecli = lf_domain::eu::EuEcli::parse("ECLI:CE:ECHR:2014:0701JUD004383511").unwrap();
+        let cedh_hits: Vec<EuSearchHit> = (0..50)
+            .map(|n| {
+                let title = long_title(n);
+                let id = EuDocId::Hudoc(hid.clone());
+                let citation = lf_domain::eu::eu_citation(
+                    EuSource::Cedh,
+                    &id,
+                    &title,
+                    CivilDate::new(2014, 7, 1),
+                    Some(&ecli),
+                    None,
+                );
+                EuSearchHit {
+                    id,
+                    source: EuSource::Cedh,
+                    kind: EuResourceKind::EchrJudgment,
+                    title,
+                    date: CivilDate::new(2014, 7, 1),
+                    ecli: Some(ecli.clone()),
+                    language: EuLanguage::Fr,
+                    citation,
+                    source_url: EuSourceUrl::for_hudoc(&hid, EuLanguage::Fr),
+                }
+            })
+            .collect();
+        fixture.eu_law.push_search(Ok(EuSearchPage {
+            hits: cedh_hits,
+            has_more: true,
+            total: Some(500),
+            note: None,
+        }));
+        let cedh_search = Observed::of(
+            &call(
+                &fixture,
+                "fr_search_eu",
+                &json!({"query": "propriété", "source": "cedh", "page_size": 50}),
+            )
+            .await,
+        );
+        assert!(cedh_search.error.is_none(), "{:?}", cedh_search.error);
+        assert!(cedh_search.chars <= CAP, "fr_search_eu cedh: {} chars", cedh_search.chars);
+        assert_eq!(cedh_search.value["hits"].as_array().unwrap().len(), 50);
+
+        let doc = EuDoc {
+            id: EuDocId::Celex(celex.clone()),
+            source: EuSource::EurLex,
+            kind: EuResourceKind::Regulation,
+            title: "RGPD".to_owned(),
+            date: CivilDate::new(2016, 4, 27),
+            ecli: None,
+            celex: Some(celex.clone()),
+            language: EuLanguage::Fr,
+            fallback_from: None,
+            respondent: None,
+            articles: Vec::new(),
+            citation: "EUR-Lex, CELEX 32016R0679, 27 avril 2016".to_owned(),
+            source_url: EuSourceUrl::for_celex(&celex, EuLanguage::Fr),
+            text: LongText::from_plain(&nasty_paragraphs(3_000)).unwrap(),
+        };
+        fixture.eu_law.push_get(Ok(doc));
+        let got = Observed::of(
+            &call(
+                &fixture,
+                "fr_get_eu",
+                &json!({"id": "32016R0679", "detail": "full", "max_chars": 40_000}),
+            )
+            .await,
+        );
+        assert!(got.error.is_none(), "{:?}", got.error);
+        assert!(got.chars <= CAP, "fr_get_eu: {} chars", got.chars);
+        assert!(got.value.get("next_offset").is_some());
     }
 }

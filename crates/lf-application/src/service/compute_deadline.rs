@@ -11,15 +11,24 @@ use crate::{
     error::AppError,
     input::{ComputeDeadlineInput, ToolCall},
     output::compute_deadline::ComputeDeadlineOutput,
-    ports::{AuditLog, Clock, JudicialOpenData, LegalCorpus, PublicGuidance, TaxDoctrine},
+    ports::{
+        AuditLog, Clock, EuropeanLaw, JudicialOpenData, LegalCorpus, PublicGuidance, TaxDoctrine,
+    },
     tools::ToolName,
     usecase::compute_deadline::ComputeDeadlineUseCase,
 };
 
 use super::LegalService;
 
-impl<C: LegalCorpus, A: AuditLog, K: Clock, D: TaxDoctrine, G: PublicGuidance, J: JudicialOpenData>
-    LegalService<C, A, K, D, G, J>
+impl<
+    C: LegalCorpus,
+    A: AuditLog,
+    K: Clock,
+    D: TaxDoctrine,
+    G: PublicGuidance,
+    J: JudicialOpenData,
+    E: EuropeanLaw,
+> LegalService<C, A, K, D, G, J, E>
 {
     /// `fr_compute_deadline` : calcule une échéance légale française hors ligne (ADR-0040).
     /// Métrique d'audit : `1` pour un calcul réussi.

@@ -1,0 +1,4 @@
+
+{ "head": { "link": [], "vars": ["celex", "date", "type", "mtype", "item", "title"] },
+  "results": { "distinct": false, "ordered": true, "bindings": [
+    { "date": { "type": "literal", "datatype": "http://www.w3.org/2001/XMLSchema#date", "value": "2025-04-14" }	, "type": { "type": "uri", "value": "http://publications.europa.eu/resource/authority/resource-type/CONS_TEXT" }	, "mtype": { "type": "literal", "datatype": "http://www.w3.org/2001/XMLSchema#string", "value": "xhtml" }	, "item": { "type": "uri", "value": "http://publications.europa.eu/resource/cellar/03c42d77-512a-11f0-a9d0-01aa75ed71a1.0011.02/DOC_1" }	, "title": { "type": "literal", "xml:lang": "fr", "value": "Directive 2006/112/CE du Conseil du 28\u00A0novembre 2006 relative au syst\u00E8me commun de taxe sur la valeur ajout\u00E9e" }} ] } }

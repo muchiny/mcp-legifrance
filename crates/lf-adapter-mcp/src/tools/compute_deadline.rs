@@ -6,7 +6,9 @@
 
 use lf_application::{
     input::ComputeDeadlineInput,
-    ports::{AuditLog, Clock, JudicialOpenData, LegalCorpus, PublicGuidance, TaxDoctrine},
+    ports::{
+        AuditLog, Clock, EuropeanLaw, JudicialOpenData, LegalCorpus, PublicGuidance, TaxDoctrine,
+    },
 };
 use rmcp::{Json, model::JsonObject};
 use rmcp_macros::{tool, tool_router};
@@ -33,8 +35,15 @@ remaining from today in Paris and a computation disclaimer. Pure local computati
 network call.";
 
 #[tool_router(router = compute_deadline_router, vis = "pub(crate)")]
-impl<C: LegalCorpus, A: AuditLog, K: Clock, D: TaxDoctrine, G: PublicGuidance, J: JudicialOpenData>
-    LegifranceServer<C, A, K, D, G, J>
+impl<
+    C: LegalCorpus,
+    A: AuditLog,
+    K: Clock,
+    D: TaxDoctrine,
+    G: PublicGuidance,
+    J: JudicialOpenData,
+    E: EuropeanLaw,
+> LegifranceServer<C, A, K, D, G, J, E>
 {
     #[tool(
         name = "fr_compute_deadline",

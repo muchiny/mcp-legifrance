@@ -6,7 +6,9 @@
 
 use lf_application::{
     input::GetRelatedInput,
-    ports::{AuditLog, Clock, JudicialOpenData, LegalCorpus, PublicGuidance, TaxDoctrine},
+    ports::{
+        AuditLog, Clock, EuropeanLaw, JudicialOpenData, LegalCorpus, PublicGuidance, TaxDoctrine,
+    },
 };
 use rmcp::{Json, model::JsonObject};
 use rmcp_macros::{tool, tool_router};
@@ -32,8 +34,15 @@ as a parameter keeps one kind of link. At most 100 links are returned: `truncate
 are more, and there is no next page.";
 
 #[tool_router(router = get_related_router, vis = "pub(crate)")]
-impl<C: LegalCorpus, A: AuditLog, K: Clock, D: TaxDoctrine, G: PublicGuidance, J: JudicialOpenData>
-    LegifranceServer<C, A, K, D, G, J>
+impl<
+    C: LegalCorpus,
+    A: AuditLog,
+    K: Clock,
+    D: TaxDoctrine,
+    G: PublicGuidance,
+    J: JudicialOpenData,
+    E: EuropeanLaw,
+> LegifranceServer<C, A, K, D, G, J, E>
 {
     #[tool(
         name = "fr_get_related",

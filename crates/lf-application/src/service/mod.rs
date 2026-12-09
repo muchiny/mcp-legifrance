@@ -16,15 +16,15 @@
 //! (non audité, liste vide en cas d'erreur), dans `resource.rs` et `complete.rs`.
 
 use lf_domain::coverage::ConfigFacts;
-pub use lf_domain::coverage::{DoctrineSource, GuidanceSource, JudilibreSource};
+pub use lf_domain::coverage::{DoctrineSource, EuLawSource, GuidanceSource, JudilibreSource};
 
 use crate::{
     audited::{AuditPolicy, Audited},
     budget::ResponseBudget,
     citation::resolve::Proof,
     ports::{
-        AuditLog, Clock, JudicialOpenData, LegalCorpus, NoCaseLaw, NoDoctrine, NoGuidance,
-        PublicGuidance, TaxDoctrine,
+        AuditLog, Clock, EuropeanLaw, JudicialOpenData, LegalCorpus, NoCaseLaw, NoDoctrine,
+        NoEuropeanLaw, NoGuidance, PublicGuidance, TaxDoctrine,
     },
     usecase::complete::CompleteGate,
 };
@@ -39,6 +39,7 @@ mod get_company_agreement;
 mod get_convention;
 mod get_decision;
 mod get_deliberation;
+mod get_eu;
 mod get_judilibre;
 mod get_related;
 mod get_service_public;
@@ -48,6 +49,7 @@ mod resource;
 mod search;
 mod search_all;
 mod search_bofip;
+mod search_eu;
 mod search_judilibre;
 mod search_service_public;
 mod verify_citations;
@@ -81,10 +83,13 @@ pub struct ConfigurationState {
     /// `NotServed`, le défaut, tant que le serveur ne sert pas ses outils. Posé par `lf-app` avec
     /// la source elle-même (`LegalService::with_case_law`).
     pub judilibre: JudilibreSource,
+    /// État de la source droit européen (EUR-Lex, CJUE, CEDH), pour `fr_coverage` : active
+    /// (FR-112), coupée (FR-113), ou `NotServed`. Posé par `lf-app` avec `with_eu_law`.
+    pub eu_law: EuLawSource,
 }
 
 impl ConfigurationState {
-    /// Les sept faits que le domaine lit pour calculer la couverture ; la liste des problèmes
+    /// Les huit faits que le domaine lit pour calculer la couverture ; la liste des problèmes
     /// n'y entre pas.
     #[must_use]
     pub fn facts(&self) -> ConfigFacts {
@@ -96,6 +101,7 @@ impl ConfigurationState {
             doctrine: self.doctrine,
             guidance: self.guidance,
             judilibre: self.judilibre,
+            eu_law: self.eu_law,
         }
     }
 }
@@ -122,14 +128,16 @@ impl ServiceSettings {
 }
 
 /// Façade des cas d'usage, partagée par `Arc` entre les tâches. Elle est `Send + Sync` parce que
-/// `C`, `A`, `K`, `D`, `G` et `J` le sont par les bornes des ports.
+/// `C`, `A`, `K`, `D`, `G`, `J` et `E` le sont par les bornes des ports.
 ///
 /// `D` est la source de doctrine fiscale (BOFiP, ADR-0028). Son défaut, [`NoDoctrine`], est une
 /// source coupée : [`LegalService::new`] assemble une façade sans doctrine, et
 /// [`LegalService::with_doctrine`] pose la source. `G` est la source des fiches de Service-Public
 /// (ADR-0033), sur le même modèle : coupée par défaut ([`NoGuidance`]), posée par
 /// [`LegalService::with_guidance`]. `J` est la source Judilibre (ADR-0035), sur le même modèle :
-/// coupée par défaut ([`NoCaseLaw`]), posée par [`LegalService::with_case_law`].
+/// coupée par défaut ([`NoCaseLaw`]), posée par [`LegalService::with_case_law`]. `E` est la source
+/// de droit européen (CELLAR / HUDOC, ADR-0043), coupée par défaut ([`NoEuropeanLaw`]), posée par
+/// [`LegalService::with_eu_law`].
 pub struct LegalService<
     C: LegalCorpus,
     A: AuditLog,
@@ -137,11 +145,13 @@ pub struct LegalService<
     D: TaxDoctrine = NoDoctrine,
     G: PublicGuidance = NoGuidance,
     J: JudicialOpenData = NoCaseLaw,
+    E: EuropeanLaw = NoEuropeanLaw,
 > {
     corpus: C,
     doctrine: D,
     guidance: G,
     case_law: J,
+    eu_law: E,
     audited: Audited<A>,
     clock: K,
     settings: ServiceSettings,
@@ -151,8 +161,8 @@ pub struct LegalService<
 
 impl<C: LegalCorpus, A: AuditLog, K: Clock> LegalService<C, A, K> {
     /// Assemble la façade, sans source de doctrine ([`NoDoctrine`]), de Service-Public
-    /// ([`NoGuidance`]) ni Judilibre ([`NoCaseLaw`]) ; `audit` est enveloppé dans un [`Audited`]
-    /// qui suit `settings.policy`.
+    /// ([`NoGuidance`]), Judilibre ([`NoCaseLaw`]) ni droit européen ([`NoEuropeanLaw`]) ;
+    /// `audit` est enveloppé dans un [`Audited`] qui suit `settings.policy`.
     #[must_use]
     pub fn new(corpus: C, audit: A, clock: K, settings: ServiceSettings) -> Self {
         let audited = Audited::new(audit, settings.policy);
@@ -161,6 +171,7 @@ impl<C: LegalCorpus, A: AuditLog, K: Clock> LegalService<C, A, K> {
             doctrine: NoDoctrine,
             guidance: NoGuidance,
             case_law: NoCaseLaw,
+            eu_law: NoEuropeanLaw,
             audited,
             clock,
             settings,
@@ -169,18 +180,29 @@ impl<C: LegalCorpus, A: AuditLog, K: Clock> LegalService<C, A, K> {
     }
 }
 
-impl<C: LegalCorpus, A: AuditLog, K: Clock, D: TaxDoctrine, G: PublicGuidance, J: JudicialOpenData>
-    LegalService<C, A, K, D, G, J>
+impl<
+    C: LegalCorpus,
+    A: AuditLog,
+    K: Clock,
+    D: TaxDoctrine,
+    G: PublicGuidance,
+    J: JudicialOpenData,
+    E: EuropeanLaw,
+> LegalService<C, A, K, D, G, J, E>
 {
-    /// La même façade, avec `doctrine` pour source de doctrine fiscale. Le reste (corpus, source
-    /// de Service-Public, audit, horloge, réglages, débit des complétions) est repris tel quel.
+    /// La même façade, avec `doctrine` pour source de doctrine fiscale. Le reste est repris tel
+    /// quel.
     #[must_use]
-    pub fn with_doctrine<D2: TaxDoctrine>(self, doctrine: D2) -> LegalService<C, A, K, D2, G, J> {
+    pub fn with_doctrine<D2: TaxDoctrine>(
+        self,
+        doctrine: D2,
+    ) -> LegalService<C, A, K, D2, G, J, E> {
         LegalService {
             corpus: self.corpus,
             doctrine,
             guidance: self.guidance,
             case_law: self.case_law,
+            eu_law: self.eu_law,
             audited: self.audited,
             clock: self.clock,
             settings: self.settings,
@@ -194,12 +216,13 @@ impl<C: LegalCorpus, A: AuditLog, K: Clock, D: TaxDoctrine, G: PublicGuidance, J
     pub fn with_guidance<G2: PublicGuidance>(
         self,
         guidance: G2,
-    ) -> LegalService<C, A, K, D, G2, J> {
+    ) -> LegalService<C, A, K, D, G2, J, E> {
         LegalService {
             corpus: self.corpus,
             doctrine: self.doctrine,
             guidance,
             case_law: self.case_law,
+            eu_law: self.eu_law,
             audited: self.audited,
             clock: self.clock,
             settings: self.settings,
@@ -212,12 +235,29 @@ impl<C: LegalCorpus, A: AuditLog, K: Clock, D: TaxDoctrine, G: PublicGuidance, J
     pub fn with_case_law<J2: JudicialOpenData>(
         self,
         case_law: J2,
-    ) -> LegalService<C, A, K, D, G, J2> {
+    ) -> LegalService<C, A, K, D, G, J2, E> {
         LegalService {
             corpus: self.corpus,
             doctrine: self.doctrine,
             guidance: self.guidance,
             case_law,
+            eu_law: self.eu_law,
+            audited: self.audited,
+            clock: self.clock,
+            settings: self.settings,
+            complete_gate: self.complete_gate,
+        }
+    }
+
+    /// La même façade, avec `eu_law` pour source de droit européen. Le reste est repris tel quel.
+    #[must_use]
+    pub fn with_eu_law<E2: EuropeanLaw>(self, eu_law: E2) -> LegalService<C, A, K, D, G, J, E2> {
+        LegalService {
+            corpus: self.corpus,
+            doctrine: self.doctrine,
+            guidance: self.guidance,
+            case_law: self.case_law,
+            eu_law,
             audited: self.audited,
             clock: self.clock,
             settings: self.settings,
@@ -247,7 +287,8 @@ pub(crate) mod bofip_fixtures {
         budget::ResponseBudget,
         ports::{AuditError, AuditLog, AuditRecord, NoDoctrine, PisteEnvironment},
         testing::{
-            FakeCaseLaw, FakeCorpus, FakeDoctrine, FakeGuidance, FixedClock, MemoryAuditLog,
+            FakeCaseLaw, FakeCorpus, FakeDoctrine, FakeEuropeanLaw, FakeGuidance, FixedClock,
+            MemoryAuditLog,
         },
     };
 
@@ -320,6 +361,23 @@ pub(crate) mod bofip_fixtures {
         let (service, log) = service_without_doctrine();
         (service.with_case_law(FakeCaseLaw::new()), log)
     }
+
+    /// Façade de test avec une fausse source droit européen.
+    pub(crate) type EuLawService = LegalService<
+        FakeCorpus,
+        SharedAudit,
+        FixedClock,
+        NoDoctrine,
+        crate::ports::NoGuidance,
+        crate::ports::NoCaseLaw,
+        FakeEuropeanLaw,
+    >;
+
+    /// La façade de `LegalService::new`, avec une fausse source droit européen.
+    pub(crate) fn service_with_eu_law() -> (EuLawService, Arc<MemoryAuditLog>) {
+        let (service, log) = service_without_doctrine();
+        (service.with_eu_law(FakeEuropeanLaw::new()), log)
+    }
 }
 
 #[cfg(test)]
@@ -361,6 +419,7 @@ mod tests {
                 doctrine: DoctrineSource::NotServed,
                 guidance: GuidanceSource::NotServed,
                 judilibre: JudilibreSource::NotServed,
+                eu_law: EuLawSource::NotServed,
             }
         );
         let degraded = ConfigurationState {
@@ -371,6 +430,7 @@ mod tests {
             doctrine: DoctrineSource::NotServed,
             guidance: GuidanceSource::NotServed,
             judilibre: JudilibreSource::NotServed,
+            eu_law: EuLawSource::NotServed,
         };
         assert_eq!(
             degraded.facts(),
@@ -382,6 +442,7 @@ mod tests {
                 doctrine: DoctrineSource::NotServed,
                 guidance: GuidanceSource::NotServed,
                 judilibre: JudilibreSource::NotServed,
+                eu_law: EuLawSource::NotServed,
             }
         );
         let snapshot = ConfigurationState { local_snapshot: true, ..Default::default() };
@@ -395,6 +456,7 @@ mod tests {
                 doctrine: DoctrineSource::NotServed,
                 guidance: GuidanceSource::NotServed,
                 judilibre: JudilibreSource::NotServed,
+                eu_law: EuLawSource::NotServed,
             }
         );
         // L'état de la source de doctrine passe tel quel, dans ses trois valeurs.
@@ -413,6 +475,11 @@ mod tests {
             let state = ConfigurationState { judilibre, ..Default::default() };
             assert_eq!(state.facts().judilibre, judilibre);
         }
+        // Et celui de la source droit européen.
+        for eu_law in [EuLawSource::NotServed, EuLawSource::Active, EuLawSource::Off] {
+            let state = ConfigurationState { eu_law, ..Default::default() };
+            assert_eq!(state.facts().eu_law, eu_law);
+        }
         // Une configuration par défaut n'a ni identifiants ni problème, PISTE pour source, et
         // aucun outil du BOFiP servi.
         assert_eq!(
@@ -425,6 +492,7 @@ mod tests {
                 doctrine: DoctrineSource::NotServed,
                 guidance: GuidanceSource::NotServed,
                 judilibre: JudilibreSource::NotServed,
+                eu_law: EuLawSource::NotServed,
             }
         );
     }

@@ -343,6 +343,48 @@ pub enum DomainError {
         "extend_if_non_working=true is not supported for mode=fiscal_year_end (year-end fiscal deadlines expire on 31 December)"
     )]
     FiscalYearEndExtensionNotApplicable,
+    /// Identifiant européen (CELEX, ECLI UE/CEDH ou HUDOC) absent ou malformé
+    /// ([`EuDocId`](crate::eu::EuDocId)).
+    ///
+    /// Ne se construit pas hors du crate :
+    ///
+    /// ```compile_fail
+    /// let _ = lf_domain::DomainError::InvalidEuId { input: "x".repeat(99) };
+    /// ```
+    #[error(
+        "invalid European document id {input:?}: expected CELEX (32016R0679), EU/ECHR ECLI, or HUDOC (001-145240)"
+    )]
+    #[non_exhaustive]
+    InvalidEuId {
+        /// Entrée reçue, tronquée.
+        input: String,
+    },
+    /// Source européenne inconnue ([`EuSourceFilter`](crate::eu::EuSourceFilter)).
+    ///
+    /// Ne se construit pas hors du crate :
+    ///
+    /// ```compile_fail
+    /// let _ = lf_domain::DomainError::InvalidEuSource { input: "x".repeat(99) };
+    /// ```
+    #[error("invalid EU source {input:?}: expected one of all, eurlex, cjue, cedh")]
+    #[non_exhaustive]
+    InvalidEuSource {
+        /// Entrée reçue, tronquée.
+        input: String,
+    },
+    /// Langue européenne non prise en charge ([`EuLanguage`](crate::eu::EuLanguage)).
+    ///
+    /// Ne se construit pas hors du crate :
+    ///
+    /// ```compile_fail
+    /// let _ = lf_domain::DomainError::InvalidEuLanguage { input: "x".repeat(99) };
+    /// ```
+    #[error("invalid EU language {input:?}: expected fr or en")]
+    #[non_exhaustive]
+    InvalidEuLanguage {
+        /// Entrée reçue, tronquée.
+        input: String,
+    },
 }
 
 /// Recopie `input` pour un message d'erreur, tronquée à [`ECHO_MAX_CHARS`] caractères.
@@ -359,6 +401,7 @@ mod tests {
         date::{CivilDate, VersionDate},
         doctrine::{BoiId, Serie},
         ecli::Ecli,
+        eu::{EuDocId, EuLanguage, EuSourceFilter},
         guidance::{ArticleQuery, SheetId},
         id::{AnyId, ArticleId, DecisionId, DocumentId, LegiTextId, SectionId, parse_versioned},
         judilibre::JudilibreId,
@@ -379,6 +422,9 @@ mod tests {
             | DomainError::InvalidSheetId { input }
             | DomainError::InvalidJudilibreId { input }
             | DomainError::InvalidCitedArticle { input }
+            | DomainError::InvalidEuId { input }
+            | DomainError::InvalidEuSource { input }
+            | DomainError::InvalidEuLanguage { input }
             | DomainError::HitKindMismatch { id: input, .. } => input,
             DomainError::EmptyCoverageGaps
             | DomainError::TocTooDeep { .. }
@@ -568,6 +614,19 @@ mod tests {
             DomainError::FiscalYearEndExtensionNotApplicable.to_string(),
             "extend_if_non_working=true is not supported for mode=fiscal_year_end (year-end fiscal deadlines expire on 31 December)"
         );
+        assert_eq!(
+            DomainError::InvalidEuId { input: "BAD".into() }.to_string(),
+            "invalid European document id \"BAD\": expected CELEX (32016R0679), EU/ECHR ECLI, or \
+             HUDOC (001-145240)"
+        );
+        assert_eq!(
+            DomainError::InvalidEuSource { input: "curia".into() }.to_string(),
+            "invalid EU source \"curia\": expected one of all, eurlex, cjue, cedh"
+        );
+        assert_eq!(
+            DomainError::InvalidEuLanguage { input: "de".into() }.to_string(),
+            "invalid EU language \"de\": expected fr or en"
+        );
     }
 
     #[test]
@@ -597,6 +656,9 @@ mod tests {
             SheetId::parse(&long).unwrap_err(),
             JudilibreId::parse(&long).unwrap_err(),
             ArticleQuery::parse(&long).unwrap_err(),
+            EuDocId::parse(&long).unwrap_err(),
+            EuSourceFilter::parse(&long).unwrap_err(),
+            EuLanguage::parse(&long).unwrap_err(),
         ];
         for error in &errors {
             assert_eq!(echoed(error), echo(&long));

@@ -8,7 +8,9 @@
 
 use lf_application::{
     input::SearchServicePublicInput,
-    ports::{AuditLog, Clock, JudicialOpenData, LegalCorpus, PublicGuidance, TaxDoctrine},
+    ports::{
+        AuditLog, Clock, EuropeanLaw, JudicialOpenData, LegalCorpus, PublicGuidance, TaxDoctrine,
+    },
 };
 use rmcp::{Json, model::JsonObject};
 use rmcp_macros::{tool, tool_router};
@@ -28,8 +30,15 @@ use crate::{
 pub(crate) const DESCRIPTION: &str = "Search the practical sheets of Service-Public.gouv.fr, the French administration's plain-language guide to rights and procedures (DILA): what the rules mean for a given situation, not the law itself. Pass `query` (matched locally on titles and summaries, never the full text; accents and case aside; a word also matches the longer words it starts), or pass `legifrance_id` or `cited_article` (for example \"Code civil, article 1240\") to find sheets citing a legal text or code article, optionally narrowed with `query`. `audience` picks particuliers (default), entreprendre (businesses and the self-employed) or all. The first search of the day downloads the day's archive (about 24 MB), and the first reverse lookup indexes it locally with no network call. Returns ids (F for a sheet, N for a folder) to read with fr_get_service_public, never the text.";
 
 #[tool_router(router = search_service_public_router, vis = "pub(crate)")]
-impl<C: LegalCorpus, A: AuditLog, K: Clock, D: TaxDoctrine, G: PublicGuidance, J: JudicialOpenData>
-    LegifranceServer<C, A, K, D, G, J>
+impl<
+    C: LegalCorpus,
+    A: AuditLog,
+    K: Clock,
+    D: TaxDoctrine,
+    G: PublicGuidance,
+    J: JudicialOpenData,
+    E: EuropeanLaw,
+> LegifranceServer<C, A, K, D, G, J, E>
 {
     #[tool(
         name = "fr_search_service_public",
