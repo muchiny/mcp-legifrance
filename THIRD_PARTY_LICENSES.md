@@ -5360,9 +5360,9 @@ Utilisé par :
 - `ref-cast` 1.0.27 : https://github.com/dtolnay/ref-cast
 - `rustix` 1.1.5 : https://github.com/bytecodealliance/rustix
 - `rustversion` 1.0.23 : https://github.com/dtolnay/rustversion
-- `serde` 1.0.229 : https://github.com/serde-rs/serde
-- `serde_core` 1.0.229 : https://github.com/serde-rs/serde
-- `serde_derive` 1.0.229 : https://github.com/serde-rs/serde
+- `serde` 1.0.228 : https://github.com/serde-rs/serde
+- `serde_core` 1.0.228 : https://github.com/serde-rs/serde
+- `serde_derive` 1.0.228 : https://github.com/serde-rs/serde
 - `serde_derive_internals` 0.30.0 : https://github.com/serde-rs/serde
 - `serde_json` 1.0.157 : https://github.com/serde-rs/json
 - `serde_path_to_error` 0.1.20 : https://github.com/dtolnay/path-to-error
