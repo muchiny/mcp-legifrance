@@ -15,7 +15,11 @@ Rubriques (`docs/plan/06-qualite.md` §13.3) : `Added`, `Changed`, `Deprecated`,
 
 ## [Unreleased]
 
-Jalon **MEU** (Droit européen : EUR-Lex, CJUE via CELLAR ; CEDH via HUDOC — ADR-0043, AM-111, Q67, Q70 ; 2 nouveaux outils unifiés `fr_search_eu` et `fr_get_eu`, 0 nouvelle crate externe, 0 appel PISTE) + jalon **MBH** (BOFiP historique et reconnaissance des citations `BOI-…`, annexes CGI, `art. 757 b`, pourvoi et dates à tirets ; ADR-0042, AM-110, Q31, Q69 ; 0 nouvel outil, 0 nouvelle crate externe, 0 appel PISTE). `lock-descriptors --compare v1.9.0` relève **5 ajouts** et **11 reformulations** sans rupture (`0 [breaking]`).
+Rien depuis `1.10.0`.
+
+## [1.10.0] - 2026-12-13
+
+Jalon **MEU** (Droit européen : EUR-Lex, CJUE via CELLAR ; CEDH via HUDOC — ADR-0043, AM-111, Q67, Q70 ; PR #152 ; 2 nouveaux outils unifiés `fr_search_eu` et `fr_get_eu`, 0 nouvelle crate externe, 0 appel PISTE) + jalon **MBH** (BOFiP historique et reconnaissance des citations `BOI-…`, annexes CGI, `art. 757 b`, pourvoi et dates à tirets — ADR-0042, AM-110, Q31, Q69 ; PR #151 ; 0 nouvel outil, 0 nouvelle crate externe, 0 appel PISTE), ainsi que les mises à jour de dépendances `serde_json` `1.0.157` / `url` `2.5.9` (#148) et remplacement des versions retirées `serde` / `serde_core` / `serde_derive` `1.0.229` → `1.0.228` (#159). Le jalon **MJO** (surface JORF, ADR-0041) reste planifié pour une version mineure ultérieure. `lock-descriptors --compare v1.9.0` relève **5 ajouts** et **11 reformulations** sans rupture (`0 [breaking]`), d'où une version mineure.
 
 ### Added
 
@@ -734,7 +738,8 @@ Verrou des descripteurs `tests/tools.lock.json` (format 1, version du serveur `0
 
 - Domaine seulement, visible par un client à partir de M4 : citation du Conseil constitutionnel sans « - objet » (P-035), plus de `eli_uri` (P-031, P-039), sentinelle de date omise (P-030).
 
-[Unreleased]: https://github.com/muchiny/mcp-legifrance/compare/v1.9.0...HEAD
+[Unreleased]: https://github.com/muchiny/mcp-legifrance/compare/v1.10.0...HEAD
+[1.10.0]: https://github.com/muchiny/mcp-legifrance/compare/v1.9.0...v1.10.0
 [1.9.0]: https://github.com/muchiny/mcp-legifrance/compare/v1.7.0...v1.9.0
 [1.8.0]: https://github.com/muchiny/mcp-legifrance/pull/142
 [1.7.0]: https://github.com/muchiny/mcp-legifrance/compare/v1.6.2...v1.7.0
