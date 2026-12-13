@@ -1,0 +1,14 @@
+endpoint = "/search"
+request = "{\"fond\":\"JORF\",\"recherche\":{\"champs\":[{\"typeChamp\":\"ALL\",\"criteres\":[{\"typeRecherche\":\"TOUS_LES_MOTS_DANS_UN_CHAMP\",\"valeur\":\"taux de l'intérêt légal\",\"operateur\":\"ET\"}],\"operateur\":\"ET\"}],\"filtres\":[],\"pageNumber\":1,\"pageSize\":5,\"operateur\":\"ET\",\"sort\":\"PERTINENCE\",\"typePagination\":\"DEFAUT\"}}"
+env = "production"
+captured_at = "2026-12-13T00:15:29Z"
+http_status = 200
+content_type = "application/json"
+elapsed_ms = 100
+bytes_raw = 28082
+sha256_raw = "7db95f38db488b4822d2422d1349e78e02e11e7c97065adbed3b350a6ffecb1b"
+sha256_file = "7db95f38db488b4822d2422d1349e78e02e11e7c97065adbed3b350a6ffecb1b"
+mojibake_detected = false
+redactions = []
+tool = "sondes.sh MJO 1.10.0"
+license = "Licence Ouverte 2.0 — source : Légifrance / DILA"

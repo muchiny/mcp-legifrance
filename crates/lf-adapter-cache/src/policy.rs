@@ -18,7 +18,8 @@ use std::{
 use lf_domain::{
     entity::{
         Act, ArticleText, ArticleVersion, CodeListing, CompanyAgreement, Convention, Decision,
-        Deliberation, RelatedLink, RelatedLinks, SearchHit, SearchPage, Snippet, TextBody, TocNode,
+        Deliberation, JorfAct, RelatedLink, RelatedLinks, SearchHit, SearchPage, Snippet, TextBody,
+        TocNode,
     },
     text::LongText,
 };
@@ -182,6 +183,18 @@ impl Weigh for Act {
     }
 }
 
+impl Weigh for JorfAct {
+    fn weight(&self) -> usize {
+        let articles = size_of_val(self.articles.as_slice())
+            + self
+                .articles
+                .iter()
+                .map(|a| text(a.num.as_ref()) + texts(&a.section_path) + a.text.heap_bytes())
+                .sum::<usize>();
+        size_of::<Self>() + body_heap(&self.body) + articles
+    }
+}
+
 impl Weigh for Convention {
     fn weight(&self) -> usize {
         size_of::<Self>()
@@ -288,8 +301,8 @@ mod tests {
 
     use super::*;
     use crate::fixtures::{
-        act, agreement, article, codes, convention, decision, deliberation, every_op, hit, page,
-        related, search_query, versions,
+        act, agreement, article, codes, convention, decision, deliberation, every_op, hit,
+        jorf_act, page, related, search_query, versions,
     };
 
     const HOUR: Duration = Duration::from_secs(3_600);
@@ -318,7 +331,7 @@ mod tests {
             .collect();
         // search, act, article, decision, deliberation, convention, agreement, find_article,
         // find_by_number, codes, versions, related.
-        let expected = [HOUR, DAY, DAY, DAY, DAY, DAY, DAY, DAY, HOUR, WEEK, DAY, DAY];
+        let expected = [HOUR, DAY, DAY, DAY, DAY, DAY, DAY, DAY, DAY, HOUR, WEEK, DAY, DAY];
         assert_eq!(ttls, expected.map(Some));
     }
 
@@ -349,7 +362,7 @@ mod tests {
             ..CachePolicy::default()
         };
         let secs: Vec<u64> = every_op().iter().map(|op| policy.ttl(op).as_secs()).collect();
-        assert_eq!(secs, [1, 2, 2, 2, 2, 2, 2, 2, 1, 3, 2, 2]);
+        assert_eq!(secs, [1, 2, 2, 2, 2, 2, 2, 2, 2, 1, 3, 2, 2]);
     }
 
     #[test]
@@ -376,6 +389,7 @@ mod tests {
         grows_by(9, |f| page(f, 2).weight());
         grows_by(7, |f| article(f).weight());
         grows_by(10, |f| act(f).weight());
+        grows_by(13, |f| jorf_act(f).weight());
         grows_by(13, |f| convention(f).weight());
         grows_by(16, |f| decision(f).weight());
         grows_by(6, |f| deliberation(f).weight());
@@ -417,7 +431,7 @@ mod tests {
             .map(|op| CacheKey { env: PisteEnvironment::Sandbox, op }.weight() - base)
             .collect();
         // search « bail » (4) et find_article « 9 » (1) ; les autres opérations n'ont que la clé.
-        assert_eq!(weights, [4, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0]);
+        assert_eq!(weights, [4, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0]);
         let long = CacheKey {
             env: PisteEnvironment::Production,
             op: Op::Search(search_query(Fond::Juri, "droit de grève", None)),

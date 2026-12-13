@@ -1,0 +1,14 @@
+endpoint = "/search"
+request = "{\"fond\":\"JORF\",\"recherche\":{\"champs\":[{\"typeChamp\":\"ALL\",\"criteres\":[{\"typeRecherche\":\"TOUS_LES_MOTS_DANS_UN_CHAMP\",\"valeur\":\"taux effectifs moyens usure\",\"operateur\":\"ET\"}],\"operateur\":\"ET\"}],\"filtres\":[{\"facette\":\"DATE_PUBLICATION\",\"dates\":{\"start\":\"2024-01-01\",\"end\":\"2026-12-31\"}}],\"pageNumber\":1,\"pageSize\":5,\"operateur\":\"ET\",\"sort\":\"PUBLICATION_DATE_DESC\",\"typePagination\":\"DEFAUT\"}}"
+env = "production"
+captured_at = "2026-12-13T00:15:29Z"
+http_status = 200
+content_type = "application/json"
+elapsed_ms = 100
+bytes_raw = 16188
+sha256_raw = "12c09adf5ca972032a4affec756b678267c2894025eb11d4cf21c8e177f9cb9c"
+sha256_file = "12c09adf5ca972032a4affec756b678267c2894025eb11d4cf21c8e177f9cb9c"
+mojibake_detected = false
+redactions = []
+tool = "sondes.sh MJO 1.10.0"
+license = "Licence Ouverte 2.0 — source : Légifrance / DILA"

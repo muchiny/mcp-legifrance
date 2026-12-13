@@ -117,8 +117,8 @@ mod tests {
         let line = &records[0];
         assert_eq!(line.tool, ToolName::FR_COVERAGE);
         assert_eq!(line.status, AuditStatus::Ok);
-        // Sandbox avec identifiants : neuf lacunes du catalogue et FR-101.
-        assert_eq!(line.output_count_or_size, 10);
+        // Sandbox avec identifiants (JORF servi, FR-007 levée) : huit lacunes du catalogue et FR-101.
+        assert_eq!(line.output_count_or_size, 9);
         assert_eq!(line.input.as_str(), "{}");
         assert_eq!(line.ts.timestamp(), 1_790_000_000);
         assert_eq!(output.consulted_on, CivilDate::new(2026, 10, 29).unwrap());
@@ -158,7 +158,7 @@ mod tests {
         let records = log.records();
         assert_eq!(records.len(), 1);
         assert_eq!(records[0].status, AuditStatus::Ok);
-        // Sandbox sans identifiants : catalogue, FR-101 et FR-102.
-        assert_eq!(records[0].output_count_or_size, 11);
+        // Sandbox sans identifiants : catalogue (8), FR-101 et FR-102.
+        assert_eq!(records[0].output_count_or_size, 10);
     }
 }

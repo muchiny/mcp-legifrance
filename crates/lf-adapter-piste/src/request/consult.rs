@@ -9,17 +9,19 @@
 
 use lf_domain::{
     date::VersionDate,
-    id::{AccoTextId, ArticleId, CnilTextId, DecisionId, KaliTextId, LegiTextId},
+    id::{AccoTextId, ArticleId, CnilTextId, DecisionId, JorfTextId, KaliTextId, LegiTextId},
 };
 use serde_json::json;
 
-use crate::map::endpoint::{ACCO, CNIL, GET_ARTICLE, JURI, KALI_TEXT, LAW_DECREE};
+use crate::map::endpoint::{ACCO, CNIL, GET_ARTICLE, JORF, JURI, KALI_TEXT, LAW_DECREE};
 
 /// Une consultation et son identifiant, empruntés à l'appelant.
 #[derive(Debug, Clone, Copy)]
 pub(crate) enum Consultation<'a> {
     /// Texte de loi, de décret ou code à une date de version : `textId` et `date`.
     LawDecree(&'a LegiTextId, VersionDate),
+    /// Texte initial du Journal officiel (`/consult/jorf`, ADR-0041) : `textCid`.
+    Jorf(&'a JorfTextId),
     /// Article : `id`.
     Article(&'a ArticleId),
     /// Décision de justice : `textId`.
@@ -37,6 +39,7 @@ impl Consultation<'_> {
     pub(crate) fn endpoint(self) -> &'static str {
         match self {
             Self::LawDecree(..) => LAW_DECREE,
+            Self::Jorf(_) => JORF,
             Self::Article(_) => GET_ARTICLE,
             Self::Decision(_) => JURI,
             Self::Deliberation(_) => CNIL,
@@ -49,6 +52,7 @@ impl Consultation<'_> {
     pub(crate) fn body(self) -> Vec<u8> {
         let body = match self {
             Self::LawDecree(id, date) => json!({ "textId": id.as_str(), "date": date.to_string() }),
+            Self::Jorf(id) => json!({ "textCid": id.as_str() }),
             Self::Article(id) => json!({ "id": id.as_str() }),
             Self::Decision(id) => json!({ "textId": id.as_str() }),
             Self::Deliberation(id) => json!({ "textId": id.as_str() }),
@@ -76,6 +80,7 @@ mod tests {
     #[test]
     fn each_consultation_has_its_endpoint_and_its_body_key() {
         let law = LegiTextId::parse("LEGITEXT000033205014").expect("a LEGITEXT");
+        let jorf = JorfTextId::parse("JORFTEXT000054341315").expect("a JORFTEXT");
         let article = ArticleId::parse("KALIARTI000049886059").expect("an article");
         let decision = DecisionId::parse("CETATEXT000054178503").expect("a decision");
         let cnil = CnilTextId::parse("CNILTEXT000053352643").expect("a CNIL text");
@@ -87,6 +92,11 @@ mod tests {
                 Consultation::LawDecree(&law, date("2026-10-15")),
                 "/consult/lawDecree",
                 json!({"textId": "LEGITEXT000033205014", "date": "2026-10-15"}),
+            ),
+            (
+                Consultation::Jorf(&jorf),
+                "/consult/jorf",
+                json!({"textCid": "JORFTEXT000054341315"}),
             ),
             (
                 Consultation::Article(&article),

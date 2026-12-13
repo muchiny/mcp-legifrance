@@ -1,0 +1,14 @@
+endpoint = "/consult/jorf"
+request = "{\"textCid\":\"JORFTEXT000055064545\"}"
+env = "production"
+captured_at = "2026-12-13T00:15:29Z"
+http_status = 200
+content_type = "application/json"
+elapsed_ms = 100
+bytes_raw = 7579
+sha256_raw = "80c4df977b109bb1e0490d23317d1104fd4e75607db96168ac175dd6fd5d21dd"
+sha256_file = "80c4df977b109bb1e0490d23317d1104fd4e75607db96168ac175dd6fd5d21dd"
+mojibake_detected = false
+redactions = []
+tool = "sondes.sh MJO 1.10.0"
+license = "Licence Ouverte 2.0 — source : Légifrance / DILA"

@@ -40,6 +40,9 @@ expression: schema
       "description": "In force: VIGUEUR, VIGUEUR_ETEN, VIGUEUR_NON_ETEN, ABROGE_DIFF. Not yet: VIGUEUR_DIFF. DENONCE may still apply. Every code is classed in the etat of fr_get_text.",
       "type": "string"
     },
+    "has_consolidated_version": {
+      "type": "boolean"
+    },
     "jo_reference": {
       "type": "string"
     },
@@ -60,7 +63,13 @@ expression: schema
     "num_parution": {
       "type": "string"
     },
+    "restricted_access": {
+      "type": "boolean"
+    },
     "source_url": {
+      "type": "string"
+    },
+    "text": {
       "type": "string"
     },
     "text_id": {

@@ -42,10 +42,10 @@ use lf_domain::{
     date::{CivilDate, DateRange, VersionDate},
     entity::{
         Act, ArticleText, ArticleVersion, CodeArticleRef, CodeListing, CompanyAgreement,
-        Convention, Decision, Deliberation, RelatedLinks, SearchHit, SearchPage,
+        Convention, Decision, Deliberation, JorfAct, RelatedLinks, SearchHit, SearchPage,
     },
     fond::{Fond, PaginationMode},
-    id::{AccoTextId, ArticleId, CnilTextId, DecisionId, KaliTextId, LegiTextId},
+    id::{AccoTextId, ArticleId, CnilTextId, DecisionId, JorfTextId, KaliTextId, LegiTextId},
     search::{NumberKind, NumberQuery, SearchQuery},
 };
 
@@ -174,9 +174,13 @@ fn tree_of(fond: Fond) -> Result<Tree, CorpusError> {
     match fond {
         Fond::Code => Ok(Tree::Code),
         Fond::Loda => Ok(Tree::Tnc),
-        Fond::Juri | Fond::Constit | Fond::Cetat | Fond::Cnil | Fond::Kali | Fond::Acco => {
-            Err(unsupported(&format!("a search in the {} fund", fond.name())))
-        }
+        Fond::Juri
+        | Fond::Constit
+        | Fond::Cetat
+        | Fond::Cnil
+        | Fond::Kali
+        | Fond::Acco
+        | Fond::Jorf => Err(unsupported(&format!("a search in the {} fund", fond.name()))),
     }
 }
 
@@ -426,6 +430,13 @@ impl LegalCorpus for DilaCorpus {
     async fn get_act(&self, id: &LegiTextId, date: VersionDate) -> Result<Act, CorpusError> {
         let id = id.clone();
         self.run(move |view| act(view, &id, date)).await
+    }
+
+    fn get_jorf(
+        &self,
+        _id: &JorfTextId,
+    ) -> impl Future<Output = Result<JorfAct, CorpusError>> + Send {
+        ready(Err(unsupported("a Journal officiel text")))
     }
 
     async fn get_article(&self, id: &ArticleId) -> Result<ArticleText, CorpusError> {
@@ -995,6 +1006,9 @@ mod tests {
             drop(self.fake.get_act(id, date).await);
             self.dila.get_act(id, date).await
         }
+        async fn get_jorf(&self, id: &JorfTextId) -> Result<JorfAct, CorpusError> {
+            self.fake.get_jorf(id).await
+        }
         async fn get_article(&self, id: &ArticleId) -> Result<ArticleText, CorpusError> {
             drop(self.fake.get_article(id).await);
             self.dila.get_article(id).await
@@ -1109,6 +1123,11 @@ mod tests {
         assert_eq!(mixed.list_codes().await.unwrap().len(), 1);
         assert_eq!(mixed.article_versions(&article_id(NINE)).await.unwrap().len(), 2);
         assert_eq!(mixed.related_links(&article_id(NINE)).await.unwrap().cites.len(), 1);
+        mixed.fake.push_get_jorf(Err(unsupported("a Journal officiel text")));
+        assert_eq!(
+            mixed.get_jorf(&"JORFTEXT000054341315".parse().unwrap()).await.unwrap_err(),
+            unsupported("a Journal officiel text")
+        );
     }
 
     #[tokio::test]
@@ -1227,7 +1246,9 @@ mod tests {
     #[tokio::test]
     async fn search_refuses_the_funds_the_dumps_do_not_hold() {
         let corpus = world();
-        for fond in [Fond::Juri, Fond::Constit, Fond::Cetat, Fond::Cnil, Fond::Kali, Fond::Acco] {
+        for fond in
+            [Fond::Juri, Fond::Constit, Fond::Cetat, Fond::Cnil, Fond::Kali, Fond::Acco, Fond::Jorf]
+        {
             let error = corpus.search(&quick(fond, "golden")).await.unwrap_err();
             let fund = format!("a search in the {} fund", fond.name());
             assert_eq!(error, unsupported(&fund));
@@ -1402,6 +1423,7 @@ mod tests {
     async fn the_other_consultations_are_not_in_the_dumps() {
         let corpus = world();
         let errors = [
+            corpus.get_jorf(&"JORFTEXT000054341315".parse().unwrap()).await.unwrap_err(),
             corpus.get_decision(&"JURITEXT000051743650".parse().unwrap()).await.unwrap_err(),
             corpus.get_deliberation(&"CNILTEXT000053352643".parse().unwrap()).await.unwrap_err(),
             corpus.get_convention(&"KALITEXT000049878950".parse().unwrap()).await.unwrap_err(),
@@ -1413,6 +1435,7 @@ mod tests {
         assert_eq!(
             errors,
             [
+                unsupported("a Journal officiel text"),
                 unsupported("a court decision"),
                 unsupported("a CNIL deliberation"),
                 unsupported("a collective agreement"),

@@ -1,10 +1,10 @@
 # ADR-0041 — Surface Journal officiel (`JORF`) : recherche, lecture et résolution des `JORFTEXT`
 
-- **Statut** : **Proposé** (accepté à la fusion de cette PR de documents ; révise `AM-65` sur la surface JORF). Décisions du propriétaire du 2026-12-07 : Q67 (cadencement en 3 jalons `MJO` → `MBH` → `MEU`) et Q68 (script hors dépôt de ~6 sondes PISTE à ≤ 1 req/s lancé par le propriétaire avant le code).
-- **Date** : 2026-12-07
-- **Jalons concernés** : MJO (Surface Journal officiel `JORF`, 07 §2.21), après la levée de **V-280** à **V-284**. Ajouts sur la surface MCP (05 §9.5) : version mineure visée **1.10.0**.
-- **Questions liées** : Q67 (plan en 3 jalons séquentiels), Q68 (script de ~6 sondes PISTE exécuté par le propriétaire dans son terminal), décidées le 2026-12-07.
-- **Vérifications** : **V-280**, **V-281**, **V-282**, **V-283** et **V-284** (09 §2.30), toutes bloquantes avant la fusion du code de `MJO`. Relié à V-180 (`dereferenced` / `inap`).
+- **Statut** : **Accepté et implémenté** (PR de documents #149 fusionnée le 2026-12-08 ; code livré sur `feat/mjo-surface-jorf` le 2026-12-13 ; révise `AM-65` sur la surface JORF). Décisions du propriétaire du 2026-12-07 : Q67 (cadencement en 3 jalons `MJO` → `MBH` → `MEU`, exécuté dans l'ordre `MBH` + `MEU` en `1.10.0`, puis `MJO` en `1.11.0`) et Q68 (script hors dépôt de sondes PISTE à ≤ 1 req/s lancé par le propriétaire avant le code).
+- **Date** : 2026-12-07 (implémenté le 2026-12-13)
+- **Jalons concernés** : MJO (Surface Journal officiel `JORF`, 07 §2.21), après la levée de **V-280** à **V-284** le 2026-12-13. Ajouts sur la surface MCP (05 §9.5) : version mineure visée **1.11.0** (`1.10.0` ayant livré `MBH` + `MEU`).
+- **Questions liées** : Q67 (plan en 3 jalons séquentiels), Q68 (script de sondes PISTE exécuté par le propriétaire dans son terminal), décidées le 2026-12-07.
+- **Vérifications** : **V-280**, **V-281**, **V-282**, **V-283** et **V-284** (09 §2.30), toutes **levées le 2026-12-13**. Relié à V-180 (`dereferenced` / `inap`).
 - **Amendements** : AM-109 (00 §14). Révise [AM-65](../plan/00-decisions.md#14-journal-des-amendements) sur la seule surface JORF et complète [00-decisions.md](../plan/00-decisions.md) §0, §4, §7, §8 et §11.
 
 ## Contexte
@@ -51,11 +51,11 @@
 - Ajoute une 9ᵉ valeur à `Fond` : `fr_search`, `fr_search_all` et `fr_get_act` changent de descripteur (demande de réapprobation sur les clients qui épinglent).
 
 ### À surveiller
-- **NON VÉRIFIÉ** [V-280 · jorf-search-et-facettes] : schéma exact de `POST /search` `fond="JORF"` et facettes de date sur réponses réelles (bloquant).
-- **NON VÉRIFIÉ** [V-281 · jorf-consult-jorf-schema] : schéma exact de `POST /consult/jorf` (`hasLoda`, `articles`, `sections`, `inap`, `dereferenced`, taille) (bloquant).
-- **NON VÉRIFIÉ** [V-282 · jorf-get-jo-with-nor-et-resolve] : comportement de `/consult/getJoWithNor` sur un texte sans version consolidée (bloquant).
-- **NON VÉRIFIÉ** [V-283 · jorf-inap-dereferenced-url] : traitement de `inap`/`dereferenced` (art. R. 221-15/16 CRPA) et URL publique `/jorf/id/JORFTEXT…` (bloquant).
-- **NON VÉRIFIÉ** [V-284 · jorf-semver-budgets-instructions] : verdict `--compare v1.9.0` = Ajout, `INSTRUCTIONS_V03` ≤ 4 000 car. et budget `tools/list` (bloquant).
+- **Levée le 2026-12-13** [V-280 · jorf-search-et-facettes] : `POST /search` `fond="JORF"` vérifié sur 3 sondes PISTE production (`DATE_PUBLICATION`, `typePagination: "DEFAUT"`, `titles[0].id = "JORFTEXT…_01-01-2999"`, `etat: null`).
+- **Levée le 2026-12-13** [V-281 · jorf-consult-jorf-schema] : `POST /consult/jorf` (`{ textCid }`) vérifié sur 3 sondes PISTE production (`hasLoda`, `articles[].content`, `sections`, `inap`, `dereferenced`, `eli`, `jorfText`).
+- **Levée le 2026-12-13** [V-282 · jorf-get-jo-with-nor-et-resolve] : `POST /consult/getJoWithNor` vérifié sur `ECOT2628305V` (`hasLoda: null`, `cid: "JORFTEXT000055064545"`), `jorf_hits` résout désormais en `Fond::Jorf`.
+- **Levée le 2026-12-13** [V-283 · jorf-inap-dereferenced-url] : garde stricte `inap || dereferenced` → `restricted_access: true`, corps omis, note CRPA ; URL canonique `/jorf/id/JORFTEXT…` ; 0 donnée nominative dans les 7 fixtures (`integrity.rs` vert).
+- **Levée le 2026-12-13** [V-284 · jorf-semver-budgets-instructions] : `lock-descriptors --compare v1.10.0` = 6 `[addition]`, 6 `[fix]`, 0 `[breaking]` ; `INSTRUCTIONS_V03` = `3 896 / 4 000` car. (marge 104 car.) ; `tools/list` = `70 304 / 72 300` o (marge 1 996 o).
 
 ### Tests qui la gardent
 - `lf-domain` : `Fond::Jorf`, URL `/jorf/id/JORFTEXT…`, `SourceAuthority` conservatrice, levée de `FR-007` en mode PISTE et maintien hors ligne.

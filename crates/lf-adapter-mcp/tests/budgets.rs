@@ -45,8 +45,8 @@ mod budgets {
         },
         entity::{
             Act, ArticleText, ArticleVersion, CodeArticleRef, CompanyAgreement, Convention,
-            Decision, Deliberation, OfficialSummary, ParentText, SearchHit, SearchPage,
-            SectionDraft, Snippet, TextBody, Toc, TocDraft,
+            Decision, Deliberation, JorfAct, JorfArticle, OfficialSummary, ParentText, SearchHit,
+            SearchPage, SectionDraft, Snippet, TextBody, Toc, TocDraft,
         },
         eu::{
             CelexId, EuDoc, EuDocId, EuLanguage, EuResourceKind, EuSearchHit, EuSearchPage,
@@ -59,8 +59,8 @@ mod budgets {
             ServicePublicUrl, SheetId, legal_references, legal_references_with_complements, render,
         },
         id::{
-            AccoTextId, ArticleId, CnilTextId, DecisionId, DocumentId, KaliTextId, LegiArtiId,
-            LegiTextId,
+            AccoTextId, ArticleId, CnilTextId, DecisionId, DocumentId, JorfTextId, KaliTextId,
+            LegiArtiId, LegiTextId,
         },
         judilibre::{
             CaseLawDoc, CaseLawHit, CaseLawMention, CaseLawPage, Court, DecisionPart, JudilibreId,
@@ -835,7 +835,16 @@ mod budgets {
                 extreme: Extreme::OverTheCap,
                 setup: |fixture| {
                     let mut raw = Raw { chars: 0, bytes: 0 };
-                    for fond in Fond::ALL {
+                    for fond in [
+                        Fond::Loda,
+                        Fond::Code,
+                        Fond::Juri,
+                        Fond::Constit,
+                        Fond::Cetat,
+                        Fond::Cnil,
+                        Fond::Kali,
+                        Fond::Acco,
+                    ] {
                         let hits: Vec<SearchHit> = (1..=10)
                             .map(|n| hit(fond, n, &long_title(n), &"mot ".repeat(70)))
                             .collect();
@@ -864,7 +873,16 @@ mod budgets {
                 extreme: Extreme::OverTheCap,
                 setup: |fixture| {
                     let mut raw = Raw { chars: 0, bytes: 0 };
-                    for fond in Fond::ALL {
+                    for fond in [
+                        Fond::Loda,
+                        Fond::Code,
+                        Fond::Juri,
+                        Fond::Constit,
+                        Fond::Cetat,
+                        Fond::Cnil,
+                        Fond::Kali,
+                        Fond::Acco,
+                    ] {
                         let hits: Vec<SearchHit> =
                             (1..=10).map(|n| hit(fond, n, &nasty(150), &nasty(280))).collect();
                         let part = Raw::of(hits.iter().flat_map(|hit| {
@@ -2203,11 +2221,11 @@ mod budgets {
     async fn search_all_8_fonds_x_10_strips_only_the_last_snippets_and_keeps_etat() {
         let observed = search_all_typical(&Fond::ALL, 10).await;
         let hits = all_hits_of(&observed);
-        assert_eq!(hits.len(), 80);
+        assert_eq!(hits.len(), Fond::ALL.len() * 10);
         assert!(hits.iter().all(|hit| hit["etat"] == "VIGUEUR" && hit.get("date").is_some()));
         assert!(hits.iter().all(|hit| hit.get("nature").is_some()));
         assert!(has_a_snippet(hits[0]), "le premier résultat garde son extrait");
-        assert!(!has_a_snippet(hits[79]), "le dernier perd le sien");
+        assert!(!has_a_snippet(hits[hits.len() - 1]), "le dernier perd le sien");
         assert!(observed.note().starts_with("Snippets were removed from the last "));
         assert!(!observed.note().contains("Article lists"), "{}", observed.note());
         assert!(!observed.note().contains(FURTHER_NOTE), "{}", observed.note());
@@ -2328,7 +2346,7 @@ mod budgets {
         }
         let arguments = json!({
             "query": "bail",
-            "fonds": ["LODA", "CODE", "JURI", "CONSTIT", "CETAT", "CNIL", "KALI", "ACCO"],
+            "fonds": ["LODA", "CODE", "JURI", "CONSTIT", "CETAT", "CNIL", "KALI", "ACCO", "JORF"],
             "per_fond": 10
         });
         let result = call(&fixture, "fr_search_all", &arguments).await;
@@ -2340,7 +2358,7 @@ mod budgets {
             .iter()
             .map(|group| group["hits"].as_array().map_or(0, Vec::len))
             .sum();
-        assert_eq!(hits, 80, "aucun résultat n'est retiré");
+        assert_eq!(hits, Fond::ALL.len() * 10, "aucun résultat n'est retiré");
     }
 
     /// Régression : D-33. La `page_size` proposée par un refus tient : la page ainsi demandée est
@@ -2668,5 +2686,44 @@ mod budgets {
         assert!(got.error.is_none(), "{:?}", got.error);
         assert!(got.chars <= CAP, "fr_get_eu: {} chars", got.chars);
         assert!(got.value.get("next_offset").is_some());
+    }
+
+    /// Jalon MJO (ADR-0041) : un texte JORF riche en échappements JSON reste sous le plafond dur
+    /// de 45 000 caractères sur `fr_get_act`.
+    #[tokio::test]
+    async fn jorf_act_stays_under_hard_cap() {
+        let fixture = Fixture::default();
+        let jorf = JorfAct {
+            text_id: JorfTextId::parse("JORFTEXT000054341315").unwrap(),
+            body: TextBody {
+                title: Some("Arrêté du 26 juin 2026".to_owned()),
+                nature: Some("ARRETE".to_owned()),
+                date_parution: CivilDate::new(2026, 6, 30),
+                ..TextBody::default()
+            },
+            eli: None,
+            has_consolidated_version: Some(true),
+            inap: false,
+            dereferenced: false,
+            articles: vec![
+                JorfArticle {
+                    section_path: Vec::new(),
+                    num: Some("1".to_owned()),
+                    text: LongText::from_plain(&nasty_paragraphs(5_000)).unwrap(),
+                },
+                JorfArticle {
+                    section_path: Vec::new(),
+                    num: Some("2".to_owned()),
+                    text: LongText::from_plain("Second article.").unwrap(),
+                },
+            ],
+        };
+        fixture.corpus.push_get_jorf(Ok(jorf));
+        let got = Observed::of(
+            &call(&fixture, "fr_get_act", &json!({"text_id": "JORFTEXT000054341315"})).await,
+        );
+        assert!(got.error.is_none(), "{:?}", got.error);
+        assert!(got.chars <= CAP, "fr_get_act JORF: {} chars", got.chars);
+        assert_eq!(got.value["next_toc_offset"], 1);
     }
 }

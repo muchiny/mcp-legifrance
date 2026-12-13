@@ -149,9 +149,10 @@ impl<'a, C: LegalCorpus, K: Clock> SearchAllUseCase<'a, C, K> {
 fn fonds_of(value: Option<Vec<String>>) -> Result<Vec<Fond>, AppError> {
     let Some(names) = value else { return Ok(DEFAULT_FONDS.to_vec()) };
     if names.is_empty() {
-        return Err(messages::invalid_argument(
-            "fonds is empty; list 1 to 8 fonds or omit it for the default fonds.",
-        ));
+        return Err(messages::invalid_argument(format!(
+            "fonds is empty; list 1 to {} fonds or omit it for the default fonds.",
+            Fond::ALL.len()
+        )));
     }
     let mut fonds: Vec<Fond> = Vec::with_capacity(names.len());
     for name in &names {
@@ -385,7 +386,7 @@ mod tests {
 
         let output = run(&corpus, named(&names)).await.unwrap();
 
-        assert_eq!(corpus.calls(), 8, "un appel par fond");
+        assert_eq!(corpus.calls(), Fond::ALL.len(), "un appel par fond");
         assert_eq!(corpus.max_concurrency(), CONCURRENCY, "jamais plus de quatre en vol");
         assert_eq!(CONCURRENCY, 4);
         // Les groupes suivent l'ordre demandé, quel que soit l'ordre d'arrivée.
@@ -561,13 +562,13 @@ mod tests {
         input.query = Some("bail".to_owned());
         assert_eq!(
             rejected(input.clone()).await,
-            "fonds is empty; list 1 to 8 fonds or omit it for the default fonds."
+            "fonds is empty; list 1 to 9 fonds or omit it for the default fonds."
         );
         input.fonds = Some(vec!["LODA".to_owned(), "XYZ".to_owned()]);
         assert_eq!(
             rejected(input.clone()).await,
-            "fond='XYZ' must be one of ['ACCO', 'CETAT', 'CNIL', 'CODE', 'CONSTIT', 'JURI', \
-             'KALI', 'LODA']."
+            "fond='XYZ' must be one of ['ACCO', 'CETAT', 'CNIL', 'CODE', 'CONSTIT', 'JORF', \
+             'JURI', 'KALI', 'LODA']."
         );
         input.fonds = Some(vec!["LODA".to_owned(), "code".to_owned(), " loda".to_owned()]);
         assert_eq!(
@@ -793,7 +794,7 @@ mod tests {
         let output = run(&corpus, all_of(Some("bail"), Some(&names), Some(10))).await.unwrap();
 
         let hits = all_hits(&output);
-        assert_eq!(hits.len(), 80);
+        assert_eq!(hits.len(), Fond::ALL.len() * 10);
         assert!(estimate(&output) <= ResponseBudget::ESTIMATE_TARGET_CHARS);
         let note = output.note.as_deref().unwrap();
         assert!(

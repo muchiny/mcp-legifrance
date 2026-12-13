@@ -86,11 +86,11 @@ use lf_domain::{
     doctrine::{BoiId, DoctrineDoc, DoctrinePage, DoctrineQuery},
     entity::{
         Act, ArticleText, ArticleVersion, CodeListing, CompanyAgreement, Convention, Decision,
-        Deliberation, RelatedLinks, SearchHit, SearchPage,
+        Deliberation, JorfAct, RelatedLinks, SearchHit, SearchPage,
     },
     eu::{EuDoc, EuDocId, EuLanguage, EuSearchPage, EuSearchQuery},
     guidance::{Audience, GuidanceQuery, SheetId},
-    id::{AccoTextId, ArticleId, CnilTextId, DecisionId, KaliTextId, LegiTextId},
+    id::{AccoTextId, ArticleId, CnilTextId, DecisionId, JorfTextId, KaliTextId, LegiTextId},
     judilibre::{CaseLawDoc, CaseLawPage, CaseLawQuery, JudilibreId},
     search::{NumberQuery, SearchQuery},
 };
@@ -174,6 +174,10 @@ impl LegalCorpus for AnyCorpus {
 
     async fn get_act(&self, id: &LegiTextId, date: VersionDate) -> Result<Act, CorpusError> {
         dispatch!(self, get_act(id, date))
+    }
+
+    async fn get_jorf(&self, id: &JorfTextId) -> Result<JorfAct, CorpusError> {
+        dispatch!(self, get_jorf(id))
     }
 
     async fn get_article(&self, id: &ArticleId) -> Result<ArticleText, CorpusError> {
@@ -738,6 +742,13 @@ mod tests {
         vec![
             ("search", corpus.search(&search(Fond::Loda)).await.map(drop)),
             ("get_act", corpus.get_act(&text, at).await.map(drop)),
+            (
+                "get_jorf",
+                corpus
+                    .get_jorf(&JorfTextId::parse("JORFTEXT000054341315").unwrap())
+                    .await
+                    .map(drop),
+            ),
             ("get_article", corpus.get_article(&article).await.map(drop)),
             (
                 "get_decision",
@@ -1157,7 +1168,7 @@ mod tests {
         let corpus = corpus_for(&config);
         assert!(matches!(corpus, AnyCorpus::Unavailable(_)));
         let results = every_operation(&corpus).await;
-        assert_eq!(results.len(), 12);
+        assert_eq!(results.len(), 13);
         for (operation, result) in results {
             let error = result.unwrap_err();
             assert_eq!(
@@ -1337,14 +1348,21 @@ mod tests {
         let results = every_operation(&corpus).await;
         let by_name =
             |name: &str| &results.iter().find(|(operation, _)| *operation == name).unwrap().1;
-        // Les consultations des fonds de jurisprudence, CNIL, KALI et ACCO sont refusées.
-        for name in ["get_decision", "get_deliberation", "get_convention", "get_company_agreement"]
-        {
+        // Les consultations des fonds JORF, jurisprudence, CNIL, KALI et ACCO sont refusées.
+        for name in [
+            "get_jorf",
+            "get_decision",
+            "get_deliberation",
+            "get_convention",
+            "get_company_agreement",
+        ] {
             let error = by_name(name).as_ref().unwrap_err();
             assert!(settings_detail(error).contains("LEGI fund only"), "{name}: {error}");
         }
         // Les recherches aussi, fond par fond.
-        for fond in [Fond::Juri, Fond::Constit, Fond::Cetat, Fond::Cnil, Fond::Kali, Fond::Acco] {
+        for fond in
+            [Fond::Juri, Fond::Constit, Fond::Cetat, Fond::Cnil, Fond::Kali, Fond::Acco, Fond::Jorf]
+        {
             let error = corpus.search(&search(fond)).await.unwrap_err();
             assert!(settings_detail(&error).contains("LEGI fund only"), "{}: {error}", fond.name());
         }

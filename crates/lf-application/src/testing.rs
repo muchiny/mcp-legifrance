@@ -29,11 +29,11 @@ use lf_domain::{
     doctrine::{BoiId, DoctrineDoc, DoctrinePage, DoctrineQuery},
     entity::{
         Act, ArticleText, ArticleVersion, CodeListing, CompanyAgreement, Convention, Decision,
-        Deliberation, RelatedLinks, SearchHit, SearchPage,
+        Deliberation, JorfAct, RelatedLinks, SearchHit, SearchPage,
     },
     eu::{EuDoc, EuDocId, EuLanguage, EuSearchPage, EuSearchQuery},
     guidance::{Audience, GuidanceQuery, SheetId},
-    id::{AccoTextId, ArticleId, CnilTextId, DecisionId, KaliTextId, LegiTextId},
+    id::{AccoTextId, ArticleId, CnilTextId, DecisionId, JorfTextId, KaliTextId, LegiTextId},
     judilibre::{CaseLawDoc, CaseLawPage, CaseLawQuery, JudilibreId},
     search::{NumberQuery, SearchQuery},
 };
@@ -81,6 +81,8 @@ pub enum PortRequest {
     Search(SearchQuery),
     /// `get_act(id, date)`.
     GetAct(LegiTextId, VersionDate),
+    /// `get_jorf(id)`.
+    GetJorf(JorfTextId),
     /// `get_article(id)`.
     GetArticle(ArticleId),
     /// `get_decision(id)`.
@@ -111,6 +113,7 @@ impl PortRequest {
         match self {
             Self::Search(_) => "search",
             Self::GetAct(..) => "get_act",
+            Self::GetJorf(_) => "get_jorf",
             Self::GetArticle(_) => "get_article",
             Self::GetDecision(_) => "get_decision",
             Self::GetDeliberation(_) => "get_deliberation",
@@ -145,6 +148,7 @@ impl PortRequest {
 pub struct FakeCorpus {
     search: Responses<SearchPage>,
     get_act: Responses<Act>,
+    get_jorf: Responses<JorfAct>,
     get_article: Responses<ArticleText>,
     get_decision: Responses<Decision>,
     get_deliberation: Responses<Deliberation>,
@@ -188,6 +192,11 @@ impl FakeCorpus {
     /// Programme la réponse suivante de `get_act`.
     pub fn push_get_act(&self, response: Result<Act, CorpusError>) {
         lock(&self.get_act).push_back(response);
+    }
+
+    /// Programme la réponse suivante de `get_jorf`.
+    pub fn push_get_jorf(&self, response: Result<JorfAct, CorpusError>) {
+        lock(&self.get_jorf).push_back(response);
     }
 
     /// Programme la réponse suivante de `get_article`.
@@ -318,6 +327,10 @@ impl LegalCorpus for FakeCorpus {
 
     async fn get_act(&self, id: &LegiTextId, date: VersionDate) -> Result<Act, CorpusError> {
         self.serve(PortRequest::GetAct(id.clone(), date), &self.get_act).await
+    }
+
+    async fn get_jorf(&self, id: &JorfTextId) -> Result<JorfAct, CorpusError> {
+        self.serve(PortRequest::GetJorf(id.clone()), &self.get_jorf).await
     }
 
     async fn get_article(&self, id: &ArticleId) -> Result<ArticleText, CorpusError> {

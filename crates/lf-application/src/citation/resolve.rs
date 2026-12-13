@@ -1240,7 +1240,10 @@ impl<'a, C: LegalCorpus, D: TaxDoctrine> Resolver<'a, C, D> {
         };
         match hits.as_slice() {
             [] => Resolution::unresolvable(Note::CouldNotConfirm { index }),
-            [hit] => verified(ResolvedRecord::of(hit.id.clone(), hit), Confidence::Medium, None),
+            [hit] => {
+                let note = (hit.fond == Fond::Jorf).then_some(Note::JorfInitialText);
+                verified(ResolvedRecord::of(hit.id.clone(), hit), Confidence::Medium, note)
+            }
             many => Resolution::of(candidates_of_hits(many)),
         }
     }
@@ -1329,7 +1332,27 @@ impl<'a, C: LegalCorpus, D: TaxDoctrine> Resolver<'a, C, D> {
                 let agreement = self.corpus.get_company_agreement(text).await?;
                 found_with_text(id, &agreement, "")
             }
-            DocumentId::JorfText(_) => not_supported("JORF"),
+            DocumentId::JorfText(text) => {
+                let jorf = self.corpus.get_jorf(text).await?;
+                let official = if jorf.inap || jorf.dereferenced {
+                    String::new()
+                } else {
+                    jorf.articles
+                        .iter()
+                        .map(|article| article.text.as_str())
+                        .filter(|content| !content.is_empty())
+                        .collect::<Vec<_>>()
+                        .join("\n\n")
+                };
+                Resolution {
+                    official: official_text(&official),
+                    ..verified(
+                        ResolvedRecord::of(id.clone(), &jorf),
+                        Confidence::High,
+                        Some(Note::JorfInitialText),
+                    )
+                }
+            }
         })
     }
 
@@ -3258,7 +3281,6 @@ mod tests {
     async fn identifiers_without_a_consultation_endpoint_are_not_supported() {
         let corpus = FakeCorpus::new();
         for item in [
-            id_citation(IdPrefix::JorfText, 33_202_746, None),
             id_citation(IdPrefix::LegiScta, 6_070_721, None),
             id_citation(IdPrefix::KaliCont, 5_635_096, None),
         ] {
@@ -3267,6 +3289,79 @@ mod tests {
             assert!(note(&resolution).starts_with("Not checkable in this version"));
         }
         assert_eq!(corpus.calls(), 0);
+    }
+
+    #[tokio::test]
+    async fn jorf_identifier_and_jorf_nor_resolve_with_initial_text_note() {
+        use lf_domain::entity::{JorfAct, JorfArticle, TextBody};
+        use lf_domain::id::JorfTextId;
+        use lf_domain::text::LongText;
+
+        let corpus = FakeCorpus::new();
+        let jorf = JorfAct {
+            text_id: JorfTextId::parse("JORFTEXT000054341315").unwrap(),
+            body: TextBody {
+                title: Some("Arrêté du 26 juin 2026".to_owned()),
+                ..TextBody::default()
+            },
+            eli: None,
+            has_consolidated_version: Some(true),
+            inap: false,
+            dereferenced: false,
+            articles: vec![
+                JorfArticle {
+                    num: None,
+                    section_path: vec![],
+                    text: LongText::from_plain("").unwrap(),
+                },
+                JorfArticle {
+                    num: Some("1".to_owned()),
+                    section_path: vec![],
+                    text: LongText::from_plain("Le taux est fixé à 2,62 %.").unwrap(),
+                },
+            ],
+        };
+        corpus.push_get_jorf(Ok(jorf.clone()));
+        let item = id_citation(IdPrefix::JorfText, 54_341_315, None);
+        let resolution = resolve_with(&corpus, &codes(), &item, None).await;
+        assert_eq!(status(&resolution), CheckStatus::Verified);
+        assert_eq!(
+            resolution.outcome.record().unwrap().source_url,
+            "https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000054341315"
+        );
+        assert_eq!(resolution.official.as_deref(), Some("Le taux est fixé à 2,62 %."));
+        assert_eq!(note(&resolution), Note::JorfInitialText.text());
+
+        // Texte protégé (inap ou dereferenced) : corps omis de `official`, statut verified conservé.
+        for (inap, dereferenced) in [(true, false), (false, true)] {
+            let corpus = FakeCorpus::new();
+            corpus.push_get_jorf(Ok(JorfAct { inap, dereferenced, ..jorf.clone() }));
+            let resolution = resolve_with(&corpus, &codes(), &item, None).await;
+            assert_eq!(status(&resolution), CheckStatus::Verified);
+            assert_eq!(resolution.official, None);
+        }
+
+        // JORFTEXT introuvable : `NotFound` remonte en `not_found`.
+        let corpus = FakeCorpus::new();
+        corpus.push_get_jorf(Err(CorpusError::NotFound { what: "/consult/jorf".to_owned() }));
+        let resolution = resolve_with(&corpus, &codes(), &item, None).await;
+        assert_eq!(status(&resolution), CheckStatus::NotFound);
+
+        // NOR sans LODA (hit de fond JORF) : résolu avec la note JORF initiale.
+        let corpus = FakeCorpus::new();
+        let mut jorf_hit =
+            SearchHit::new(Fond::Jorf, DocumentId::parse("JORFTEXT000055064545").unwrap(), None)
+                .unwrap();
+        jorf_hit.title = Some("Avis relatif aux nouvelles catégories du seuil de l'usure".into());
+        corpus.push_find_by_number(Ok(vec![jorf_hit]));
+        let parsed = lf_domain::citation::parse("NOR ECOT2628305V");
+        let resolution = resolve_with(&corpus, &codes(), &parsed[0], None).await;
+        assert_eq!(status(&resolution), CheckStatus::Verified);
+        assert_eq!(
+            resolution.outcome.record().unwrap().source_url,
+            "https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000055064545"
+        );
+        assert_eq!(note(&resolution), Note::JorfInitialText.text());
     }
 
     const LAW: &str = "article 6 de la loi n° 2016-1321 du 7 octobre 2016";

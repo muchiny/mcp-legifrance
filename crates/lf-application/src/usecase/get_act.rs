@@ -20,10 +20,12 @@
 use std::num::NonZeroU32;
 
 use lf_domain::{
+    DomainError,
     date::{CivilDate, VersionDate, open_ended},
-    entity::{Act, Toc, TocEntry, TocEntryRef},
-    id::{LegiTextId, VersionedId, parse_versioned},
+    entity::{Act, JorfAct, JorfArticle, Toc, TocEntry, TocEntryRef},
+    id::{ActId, JorfTextId, LegiTextId, VersionedId},
     status::LegalStatus,
+    text::window,
 };
 
 use crate::{
@@ -32,7 +34,7 @@ use crate::{
     failure::port_failure,
     input::GetActInput,
     messages,
-    output::get_act::{GetActOutput, TocLine},
+    output::get_act::{ActDocument, GetActOutput, TocLine},
     ports::{Clock, CorpusError, LegalCorpus},
     tools::ToolName,
 };
@@ -54,6 +56,27 @@ date_fin_version); the current text may differ: call without date.";
 const CODE_PAST_VERSION_NOTE: &str = "This is a whole code: its table of contents can be very \
 long. Page it with toc_offset/toc_limit, or find an article with fr_search fond=CODE. This is a \
 past version of the text (see date_fin_version); the current text may differ: call without date.";
+
+/// `note` d'un texte JORF disposant d'une version consolidée dans LODA (ADR-0041).
+pub(crate) const JORF_CONSOLIDATED_NOTE: &str = "Initial Journal officiel publication (not \
+consolidated). A consolidated version exists in LODA: use fr_search fond=LODA to find its \
+LEGITEXT identifier.";
+
+/// `note` d'un texte JORF sans version consolidée LODA (avis, décret individuel, etc.).
+pub(crate) const JORF_NO_LODA_NOTE: &str = "Initial Journal officiel publication (not \
+consolidated; no consolidated LODA version exists).";
+
+/// `note` d'un texte JORF dont l'existence d'une version consolidée n'est pas renseignée.
+pub(crate) const JORF_NOTE: &str = "Initial Journal officiel publication (not consolidated); \
+verify current force in LODA or CODE.";
+
+/// `note` d'un texte JORF protégé contre l'indexation ou la reproduction (CRPA art. R. 221-15 /
+/// R. 221-16, V-283) : le corps est omis.
+pub(crate) const JORF_RESTRICTED_NOTE: &str = "Protected Journal officiel publication (CRPA art. \
+R. 221-15 / R. 221-16): full text is omitted; consult source_url on legifrance.gouv.fr.";
+
+/// Marge réservée aux métadonnées et clés JSON d'un `JORFTEXT` dans le calcul de la fenêtre texte.
+const JORF_JSON_OVERHEAD: usize = 512;
 
 /// Champs de la réponse hors table des matières, pour l'estimation (`text_id`, dates, `citation`,
 /// `source_url`, `toc`, `toc_total`...).
@@ -81,7 +104,18 @@ impl<'a, C: LegalCorpus, K: Clock> GetActUseCase<'a, C, K> {
     /// `invalid_arg` pour un argument refusé (sans appel au port), l'erreur du port traduite par
     /// [`port_failure`] sinon, `invalid_arg` pour un `toc_offset` au-delà de la fin de la table.
     pub(crate) async fn execute(&self, input: GetActInput) -> Result<GetActOutput, AppError> {
-        let wanted = text_id(input.text_id.as_deref())?;
+        match text_id(input.text_id.as_deref())? {
+            ActId::Legi(wanted) => self.execute_legi(wanted, input).await,
+            ActId::Jorf(id) => self.execute_jorf(id, input).await,
+        }
+    }
+
+    /// Lecture d'un texte consolidé (`LEGITEXT`) et d'une page de sa table des matières.
+    async fn execute_legi(
+        &self,
+        wanted: VersionedId,
+        input: GetActInput,
+    ) -> Result<GetActOutput, AppError> {
         let date = self.version_date(&wanted, input.date.as_deref())?;
         let request = TocRequest::parse(input.toc_offset, input.toc_limit)?;
         let dated = input.date.is_some() || wanted.version_start.is_some();
@@ -111,12 +145,72 @@ impl<'a, C: LegalCorpus, K: Clock> GetActUseCase<'a, C, K> {
         };
         let window = request.window(TOOL, &toc, metadata_cost(&act, note))?;
         Ok(GetActOutput {
-            act,
+            document: ActDocument::Consolidated(act),
             date,
             toc: window.lines,
             toc_total: window.total,
             next_toc_offset: window.next_offset,
+            text: None,
+            restricted_access: false,
             note,
+        })
+    }
+
+    /// Lecture d'un texte initial du Journal officiel (`JORFTEXT`, ADR-0041) : `date` refusée,
+    /// garde `inap`/`dereferenced` (CRPA art. R. 221-15 / R. 221-16), pagination par articles
+    /// sous le budget de réponse.
+    async fn execute_jorf(
+        &self,
+        id: JorfTextId,
+        input: GetActInput,
+    ) -> Result<GetActOutput, AppError> {
+        if input.date.is_some() {
+            return Err(messages::invalid_argument(
+                "date is not supported for a JORFTEXT identifier (a Journal officiel publication \
+                 has a single initial text); omit date.",
+            ));
+        }
+        let request = TocRequest::parse(input.toc_offset, input.toc_limit)?;
+        let mut jorf = self
+            .corpus
+            .get_jorf(&id)
+            .await
+            .map_err(|error| port_failure(TOOL, id.as_str(), &error))?;
+        let date = match jorf.body.date_parution.and_then(|day| VersionDate::try_from(day).ok()) {
+            Some(day) => day,
+            None => VersionDate::try_from(self.clock.today_paris())
+                .map_err(|error| messages::domain(TOOL, &error))?,
+        };
+        if jorf.inap || jorf.dereferenced {
+            jorf.articles.clear();
+            return Ok(GetActOutput {
+                document: ActDocument::Jorf(jorf),
+                date,
+                toc: Vec::new(),
+                toc_total: 0,
+                next_toc_offset: None,
+                text: None,
+                restricted_access: true,
+                note: Some(JORF_RESTRICTED_NOTE),
+            });
+        }
+        let articles = std::mem::take(&mut jorf.articles);
+        let note = match jorf.has_consolidated_version {
+            Some(true) => JORF_CONSOLIDATED_NOTE,
+            Some(false) => JORF_NO_LODA_NOTE,
+            None => JORF_NOTE,
+        };
+        let fixed = jorf_metadata_cost(&jorf, note);
+        let page = paginate_jorf_articles(&articles, &request, fixed)?;
+        Ok(GetActOutput {
+            document: ActDocument::Jorf(jorf),
+            date,
+            toc: Vec::new(),
+            toc_total: page.total,
+            next_toc_offset: page.next_offset,
+            text: page.text,
+            restricted_access: false,
+            note: Some(note),
         })
     }
 
@@ -137,11 +231,12 @@ impl<'a, C: LegalCorpus, K: Clock> GetActUseCase<'a, C, K> {
     }
 }
 
-/// `text_id` : absent ou blanc, `required` ; sinon un `LEGITEXT`, suffixe de version gardé.
-fn text_id(raw: Option<&str>) -> Result<VersionedId, AppError> {
+/// `text_id` : absent ou blanc, `required` ; sinon un `LEGITEXT` (suffixe de version gardé) ou un
+/// `JORFTEXT` (suffixe éventuel retiré).
+fn text_id(raw: Option<&str>) -> Result<ActId, AppError> {
     let raw =
         raw.filter(|raw| !raw.trim().is_empty()).ok_or_else(|| messages::required("text_id"))?;
-    parse_versioned(raw).map_err(|error| messages::domain(TOOL, &error))
+    ActId::parse(raw).map_err(|error| messages::domain(TOOL, &error))
 }
 
 /// `not_found` d'un texte demandé à une date choisie par l'appelant (date explicite ou suffixe).
@@ -160,6 +255,92 @@ fn suffix_out_of_range(start: CivilDate) -> AppError {
         VersionDate::MIN,
         VersionDate::MAX
     ))
+}
+
+/// Page d'articles d'un texte JORF rendue sous le budget de réponse.
+struct JorfPage {
+    text: Option<String>,
+    total: u32,
+    next_offset: Option<u32>,
+}
+
+/// Estimation des champs de métadonnées d'un `JorfAct` (hors texte des articles).
+#[expect(
+    clippy::arithmetic_side_effects,
+    reason = "estimation de taille : sommes de longueurs déjà en mémoire, donc sous `usize::MAX`"
+)]
+fn jorf_metadata_cost(jorf: &JorfAct, note: &str) -> usize {
+    let texts = [
+        jorf.body.title.as_deref(),
+        jorf.body.nature.as_deref(),
+        jorf.body.num_parution.as_deref(),
+        jorf.body.jo_reference.as_deref(),
+        jorf.body.nor.as_ref().map(lf_domain::contract::Nor::as_str),
+        jorf.eli.as_ref().map(lf_domain::contract::Eli::as_str),
+        Some(note),
+    ];
+    estimate_chars(ACT_FIELDS, ACT_FIXED_CHARS + JORF_JSON_OVERHEAD + text_chars(texts))
+}
+
+/// Formate un article JORF en texte brut : en-tête `Article <num>` s'il est numéroté, puis corps.
+fn format_jorf_article(article: &JorfArticle) -> String {
+    let body = article.text.as_str().trim();
+    match (article.num.as_deref().map(str::trim).filter(|n| !n.is_empty()), body.is_empty()) {
+        (Some(num), false) => format!("Article {num}\n{body}"),
+        (Some(num), true) => format!("Article {num}"),
+        (None, false) => body.to_owned(),
+        (None, true) => String::new(),
+    }
+}
+
+/// Pagine `articles` selon `request` et borne le texte assemblé sous la cible du budget (au moins
+/// un article conservé si la tranche n'est pas vide, tronqué proprement s'il dépasse seul le
+/// budget).
+fn paginate_jorf_articles(
+    articles: &[JorfArticle],
+    request: &TocRequest,
+    fixed: usize,
+) -> Result<JorfPage, AppError> {
+    let total = u32::try_from(articles.len()).unwrap_or(u32::MAX);
+    if request.offset > 0 && request.offset >= total {
+        return Err(messages::domain(
+            TOOL,
+            &DomainError::TocOffsetPastEnd { offset: request.offset, total },
+        ));
+    }
+    let start = usize::try_from(request.offset).unwrap_or(articles.len());
+    let limit = usize::try_from(request.limit.get()).unwrap_or(usize::MAX);
+    let slice = articles.get(start..start.saturating_add(limit).min(articles.len())).unwrap_or(&[]);
+    if slice.is_empty() {
+        return Ok(JorfPage { text: None, total, next_offset: None });
+    }
+    let room = ResponseBudget::ESTIMATE_TARGET_CHARS.saturating_sub(fixed).max(1);
+    let mut rendered = String::new();
+    let mut used_chars = 0_usize;
+    let mut kept = 0_usize;
+    for article in slice {
+        let formatted = format_jorf_article(article);
+        let sep: usize = if rendered.is_empty() || formatted.is_empty() { 0 } else { 2 };
+        let add = sep.saturating_add(formatted.chars().count());
+        if kept > 0 && used_chars.saturating_add(add) > room {
+            break;
+        }
+        if kept == 0 && add > room {
+            window(&formatted, 0, room).text.trim_end().clone_into(&mut rendered);
+            kept = 1;
+            break;
+        }
+        if sep == 2 {
+            rendered.push_str("\n\n");
+        }
+        rendered.push_str(&formatted);
+        used_chars = used_chars.saturating_add(add);
+        kept = kept.saturating_add(1);
+    }
+    let end = request.offset.saturating_add(u32::try_from(kept).unwrap_or(u32::MAX));
+    let next_offset = (end < total).then_some(end);
+    let text = (!rendered.is_empty()).then_some(rendered);
+    Ok(JorfPage { text, total, next_offset })
 }
 
 /// Estimation des champs de la réponse hors table des matières (05 §6.4).
@@ -480,8 +661,8 @@ mod tests {
             (input("  "), "text_id is required."),
             (
                 input("JURITEXT000037999394"),
-                "text_id='JURITEXT000037999394' must be a Legifrance LEGITEXT... identifier. \
-                 JURITEXT... identifies a court decision: use fr_get_decision.",
+                "text_id='JURITEXT000037999394' must be a Legifrance LEGITEXT... or JORFTEXT... \
+                 identifier. JURITEXT... identifies a court decision: use fr_get_decision.",
             ),
             (
                 input("LEGITEXT000033205014_31-02-2023"),
@@ -990,5 +1171,282 @@ mod tests {
 
         assert_eq!(error.code(), Some(ErrorCode::UpstreamError));
         assert!(error.message().starts_with("this text is too large for fr_get_act"));
+    }
+
+    // ---- JORF (ADR-0041) --------------------------------------------------------------------
+
+    fn jorf_act(
+        has_consolidated_version: Option<bool>,
+        inap: bool,
+        dereferenced: bool,
+        articles: Vec<JorfArticle>,
+    ) -> JorfAct {
+        use lf_domain::{
+            contract::{Eli, Nor},
+            entity::TextBody,
+        };
+        JorfAct {
+            text_id: JorfTextId::parse("JORFTEXT000054341315").unwrap(),
+            body: TextBody {
+                title: Some(
+                    "Arrêté du 26 juin 2026 relatif à la fixation du taux de l'intérêt légal"
+                        .to_owned(),
+                ),
+                nature: Some("ARRETE".to_owned()),
+                nor: Some(Nor::parse("ECOT2616798A").unwrap()),
+                date_parution: Some(day(2026, 6, 30)),
+                num_parution: Some("0151".to_owned()),
+                jo_reference: Some("JORF n°0151 du 30 juin 2026".to_owned()),
+                ..TextBody::default()
+            },
+            eli: Some(Eli::parse("/eli/arrete/2026/6/26/ECOT2616798A/jo/texte").unwrap()),
+            has_consolidated_version,
+            inap,
+            dereferenced,
+            articles,
+        }
+    }
+
+    fn jorf_article(num: Option<&str>, text: &str) -> JorfArticle {
+        use lf_domain::text::LongText;
+        JorfArticle {
+            num: num.map(str::to_owned),
+            section_path: Vec::new(),
+            text: LongText::from_plain(text).unwrap(),
+        }
+    }
+
+    #[tokio::test]
+    async fn get_act_on_jorf_renders_articles_notes_and_strips_suffix() {
+        use crate::audited::AuditMetric;
+        let articles = vec![
+            jorf_article(Some("1"), "Premier article."),
+            jorf_article(None, "Bloc non numéroté."),
+            jorf_article(Some("3"), ""),
+            jorf_article(None, ""),
+        ];
+        for (has_loda, expected_note) in [
+            (Some(true), JORF_CONSOLIDATED_NOTE),
+            (Some(false), JORF_NO_LODA_NOTE),
+            (None, JORF_NOTE),
+        ] {
+            let corpus = FakeCorpus::new();
+            corpus.push_get_jorf(Ok(jorf_act(has_loda, false, false, articles.clone())));
+            let output =
+                run(&corpus, &clock(), input("JORFTEXT000054341315_01-01-2999")).await.unwrap();
+            assert_eq!(
+                corpus.seen_requests(),
+                [PortRequest::GetJorf(JorfTextId::parse("JORFTEXT000054341315").unwrap())]
+            );
+            assert_eq!(output.date, version("2026-06-30"));
+            assert_eq!(output.toc, []);
+            assert_eq!(output.toc_total, 4);
+            assert_eq!(output.next_toc_offset, None);
+            assert!(!output.restricted_access);
+            assert_eq!(output.note, Some(expected_note));
+            assert_eq!(
+                output.text.as_deref(),
+                Some("Article 1\nPremier article.\n\nBloc non numéroté.\n\nArticle 3")
+            );
+            assert_eq!(
+                output.output_count_or_size(),
+                u64::try_from(output.text.as_deref().unwrap().chars().count()).unwrap()
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn get_act_on_jorf_rejects_date_and_invalid_offset() {
+        let corpus = FakeCorpus::new();
+        let dated_jorf =
+            GetActInput { date: Some("2026-06-30".to_owned()), ..input("JORFTEXT000054341315") };
+        let error = run(&corpus, &clock(), dated_jorf).await.unwrap_err();
+        assert_eq!(error.code(), Some(ErrorCode::InvalidArg));
+        assert!(error.message().contains("date is not supported for a JORFTEXT"));
+        assert_eq!(corpus.calls(), 0);
+
+        let bad_limit = GetActInput { toc_limit: Some(0), ..input("JORFTEXT000054341315") };
+        let error = run(&corpus, &clock(), bad_limit).await.unwrap_err();
+        assert_eq!(error.code(), Some(ErrorCode::InvalidArg));
+        assert_eq!(corpus.calls(), 0);
+
+        // Offset au-delà du total des articles : `invalid_arg` (égal ou strictement supérieur).
+        for offset in [1, 2] {
+            let corpus = FakeCorpus::new();
+            corpus.push_get_jorf(Ok(jorf_act(
+                Some(false),
+                false,
+                false,
+                vec![jorf_article(Some("1"), "Seul.")],
+            )));
+            let past = GetActInput { toc_offset: Some(offset), ..input("JORFTEXT000054341315") };
+            let error = run(&corpus, &clock(), past).await.unwrap_err();
+            assert_eq!(error.code(), Some(ErrorCode::InvalidArg));
+            assert!(error.message().contains("toc_total=1"));
+        }
+
+        // Estimation des métadonnées et bornes exactes de `paginate_jorf_articles`.
+        let sample = jorf_act(Some(true), false, false, Vec::new());
+        let expected_cost = estimate_chars(
+            ACT_FIELDS,
+            ACT_FIXED_CHARS
+                + JORF_JSON_OVERHEAD
+                + text_chars([
+                    sample.body.title.as_deref(),
+                    sample.body.nature.as_deref(),
+                    sample.body.num_parution.as_deref(),
+                    sample.body.jo_reference.as_deref(),
+                    sample.body.nor.as_ref().map(lf_domain::contract::Nor::as_str),
+                    sample.eli.as_ref().map(lf_domain::contract::Eli::as_str),
+                    Some(JORF_CONSOLIDATED_NOTE),
+                ]),
+        );
+        assert_eq!(jorf_metadata_cost(&sample, JORF_CONSOLIDATED_NOTE), expected_cost);
+
+        // Bornes exactes : 1 article qui tient pile dans `room`, puis `room + 1` (tronqué),
+        // puis 2 articles qui tiennent pile vs un 3e qui fait déborder `room`.
+        let fixed = ResponseBudget::ESTIMATE_TARGET_CHARS - 20;
+        let req = TocRequest::parse(Some(0), Some(10)).unwrap();
+        let exact_one = paginate_jorf_articles(
+            &[jorf_article(None, &"a".repeat(20)), jorf_article(None, "")],
+            &req,
+            fixed,
+        )
+        .unwrap();
+        assert_eq!(exact_one.text.as_deref(), Some("a".repeat(20).as_str()));
+        assert_eq!(exact_one.next_offset, None);
+
+        let over_one =
+            paginate_jorf_articles(&[jorf_article(None, &"a".repeat(21))], &req, fixed).unwrap();
+        assert!(over_one.text.as_deref().unwrap().chars().count() <= 20);
+        assert_eq!(over_one.next_offset, None);
+
+        let two_exact = paginate_jorf_articles(
+            &[
+                jorf_article(None, &"a".repeat(9)),
+                jorf_article(None, &"b".repeat(9)),
+                jorf_article(None, "c"),
+            ],
+            &req,
+            fixed,
+        )
+        .unwrap();
+        assert_eq!(two_exact.text.as_deref(), Some("aaaaaaaaa\n\nbbbbbbbbb"));
+        assert_eq!(two_exact.next_offset, Some(2));
+
+        let empty_only = paginate_jorf_articles(&[jorf_article(None, "")], &req, fixed).unwrap();
+        assert_eq!(empty_only.text, None);
+        assert_eq!(empty_only.next_offset, None);
+    }
+
+    #[tokio::test]
+    async fn get_act_on_jorf_protects_inap_and_dereferenced_texts() {
+        use crate::audited::AuditMetric;
+        for (inap, dereferenced) in [(true, false), (false, true), (true, true)] {
+            let corpus = FakeCorpus::new();
+            corpus.push_get_jorf(Ok(jorf_act(
+                Some(false),
+                inap,
+                dereferenced,
+                vec![jorf_article(Some("1"), "Nom personnel sensible.")],
+            )));
+            let output = run(&corpus, &clock(), input("JORFTEXT000054341315")).await.unwrap();
+            assert!(output.restricted_access);
+            assert_eq!(output.text, None);
+            assert_eq!(output.toc_total, 0);
+            assert_eq!(output.next_toc_offset, None);
+            assert_eq!(output.note, Some(JORF_RESTRICTED_NOTE));
+            assert_eq!(output.output_count_or_size(), 0);
+        }
+    }
+
+    #[tokio::test]
+    async fn get_act_on_jorf_paginates_and_caps_oversized_articles() {
+        // Pagination classique par toc_offset / toc_limit.
+        let corpus = FakeCorpus::new();
+        corpus.push_get_jorf(Ok(jorf_act(
+            Some(true),
+            false,
+            false,
+            vec![
+                jorf_article(Some("1"), "Un."),
+                jorf_article(Some("2"), "Deux."),
+                jorf_article(Some("3"), "Trois."),
+            ],
+        )));
+        let page = GetActInput {
+            toc_offset: Some(1),
+            toc_limit: Some(1),
+            ..input("JORFTEXT000054341315")
+        };
+        let output = run(&corpus, &clock(), page).await.unwrap();
+        assert_eq!(output.text.as_deref(), Some("Article 2\nDeux."));
+        assert_eq!(output.toc_total, 3);
+        assert_eq!(output.next_toc_offset, Some(2));
+
+        // Plusieurs gros articles : la coupe se fait entre articles sous la cible.
+        let big = "Phrase de texte officiel. ".repeat(1_000);
+        let corpus = FakeCorpus::new();
+        corpus.push_get_jorf(Ok(jorf_act(
+            Some(true),
+            false,
+            false,
+            vec![
+                jorf_article(Some("1"), &big),
+                jorf_article(Some("2"), &big),
+                jorf_article(Some("3"), &big),
+            ],
+        )));
+        let output = run(&corpus, &clock(), input("JORFTEXT000054341315")).await.unwrap();
+        assert_eq!(output.next_toc_offset, Some(1));
+        assert!(output.text.as_deref().unwrap().starts_with("Article 1\n"));
+
+        // Un seul article démesuré : gardé (next_toc_offset avance) et tronqué proprement.
+        let huge = "Mot ".repeat(15_000);
+        let corpus = FakeCorpus::new();
+        corpus.push_get_jorf(Ok(jorf_act(
+            Some(true),
+            false,
+            false,
+            vec![jorf_article(Some("1"), &huge), jorf_article(Some("2"), "Fin.")],
+        )));
+        let output = run(&corpus, &clock(), input("JORFTEXT000054341315")).await.unwrap();
+        assert_eq!(output.next_toc_offset, Some(1));
+        assert!(
+            output.text.as_deref().unwrap().chars().count() < ResponseBudget::ESTIMATE_TARGET_CHARS
+        );
+
+        // Date de parution absente : repli sur l'horloge ; 0 article : text None.
+        let mut empty = jorf_act(Some(false), false, false, Vec::new());
+        empty.body.date_parution = None;
+        let corpus = FakeCorpus::new();
+        corpus.push_get_jorf(Ok(empty));
+        let output = run(&corpus, &clock(), input("JORFTEXT000054341315")).await.unwrap();
+        assert_eq!(output.date, version("2026-10-29"));
+        assert_eq!(output.text, None);
+        assert_eq!(output.toc_total, 0);
+        assert_eq!(output.next_toc_offset, None);
+
+        // Port error sur JORFTEXT.
+        let corpus = FakeCorpus::new();
+        corpus.push_get_jorf(Err(CorpusError::NotFound { what: "/consult/jorf".to_owned() }));
+        let error = run(&corpus, &clock(), input("JORFTEXT000054341315")).await.unwrap_err();
+        assert_eq!(
+            failure(&error),
+            (
+                Some(ErrorCode::NotFound),
+                "No Journal officiel text found for JORFTEXT000054341315. Check the id, or \
+                 search with fr_search fond=JORF."
+            )
+        );
+
+        // Horloge hors plage sans date_parution : rejeté avant tout.
+        let mut no_date = jorf_act(Some(false), false, false, Vec::new());
+        no_date.body.date_parution = None;
+        let corpus = FakeCorpus::new();
+        corpus.push_get_jorf(Ok(no_date));
+        let broken = FixedClock::new(DateTime::UNIX_EPOCH, day(2999, 1, 1));
+        let error = run(&corpus, &broken, input("JORFTEXT000054341315")).await.unwrap_err();
+        assert_eq!(error.code(), Some(ErrorCode::InvalidArg));
     }
 }

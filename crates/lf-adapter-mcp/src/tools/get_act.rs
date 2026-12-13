@@ -20,8 +20,15 @@ use crate::{
     views::get_act::ActView,
 };
 
-/// Description du descripteur, mot pour mot (05 §5.2, 630 caractères).
-const DESCRIPTION: &str = "Read a consolidated law, decree or code by its LEGITEXT id (from fr_search on LODA or CODE): metadata, citation, source_url and a table of contents of sections and articles with their `article_id`. Returns the version in force on `date` (YYYY-MM-DD; default: the version named by a suffixed text_id, else today in Paris); without `date_fin_version` that version has no end date. The table of contents is paged: up to `toc_limit` entries (default 100) from `toc_offset`; continue with `next_toc_offset`. It does not return article text: read an article with fr_get_text. For a collective agreement (KALITEXT) use fr_get_convention.";
+/// Description du descripteur, mot pour mot (05 §5.2, ADR-0041, 685 caractères).
+const DESCRIPTION: &str = "Read a consolidated law, decree or code by its LEGITEXT id \
+(LODA/CODE), or an initial Journal officiel text by its JORFTEXT id (JORF): metadata, citation, \
+source_url, and either a paged table of contents (LEGITEXT, with `article_id` for fr_get_text) \
+or inline `text` (JORFTEXT, non-consolidated, paged by `toc_offset`/`toc_limit`). For LEGITEXT, \
+returns the version in force on `date` (YYYY-MM-DD; default: suffixed text_id, else today in \
+Paris); without `date_fin_version` that version has no end date. For JORFTEXT, `date` is \
+rejected and `has_consolidated_version` indicates whether a consolidated version exists in \
+LODA. For a collective agreement (KALITEXT) use fr_get_convention.";
 
 #[tool_router(router = get_act_router, vis = "pub(crate)")]
 impl<
@@ -64,17 +71,18 @@ mod tests {
     use crate::testing::Fixture;
     use lf_application::{ports::AuditStatus, testing::PortRequest, tools::ToolName};
     use lf_domain::{
-        date::VersionDate,
-        entity::{Act, ArticleDraft, SectionDraft, TextBody, Toc, TocDraft},
-        id::LegiTextId,
+        date::{CivilDate, VersionDate},
+        entity::{Act, ArticleDraft, JorfAct, JorfArticle, SectionDraft, TextBody, Toc, TocDraft},
+        id::{JorfTextId, LegiTextId},
         status::LegalStatus,
+        text::LongText,
     };
     use pretty_assertions::assert_eq;
     use rmcp::model::{CallToolRequestParams, CallToolResult};
     use serde_json::{Value, json};
 
     const ID: &str = "LEGITEXT000033205014";
-    const DESCRIPTION: &str = "Read a consolidated law, decree or code by its LEGITEXT id (from fr_search on LODA or CODE): metadata, citation, source_url and a table of contents of sections and articles with their `article_id`. Returns the version in force on `date` (YYYY-MM-DD; default: the version named by a suffixed text_id, else today in Paris); without `date_fin_version` that version has no end date. The table of contents is paged: up to `toc_limit` entries (default 100) from `toc_offset`; continue with `next_toc_offset`. It does not return article text: read an article with fr_get_text. For a collective agreement (KALITEXT) use fr_get_convention.";
+    const DESCRIPTION: &str = super::DESCRIPTION;
 
     fn toc(sections: u32) -> Toc {
         let sections = (1..=sections)
@@ -126,7 +134,7 @@ mod tests {
         let tool = tools.iter().find(|tool| tool.name == "fr_get_act").expect("fr_get_act");
         assert_eq!(tool.title.as_deref(), Some("Read a law, decree or code"));
         assert_eq!(tool.description.as_deref(), Some(DESCRIPTION));
-        assert_eq!(DESCRIPTION.chars().count(), 630);
+        assert_eq!(DESCRIPTION.chars().count(), 685);
         let hints = tool.annotations.as_ref().unwrap();
         assert_eq!(hints.title.as_deref(), Some("Read a law, decree or code"));
         assert_eq!(
@@ -251,5 +259,48 @@ mod tests {
                  fond=LODA or CODE."
             )
         );
+    }
+
+    #[tokio::test]
+    async fn jorf_call_returns_inline_text_and_respects_restricted_access() {
+        let fixture = Fixture::default();
+        let jorf_id = "JORFTEXT000054341315";
+        let jorf = JorfAct {
+            text_id: JorfTextId::parse(jorf_id).unwrap(),
+            body: TextBody {
+                title: Some("Arrêté du 26 juin 2026".to_owned()),
+                nature: Some("ARRETE".to_owned()),
+                date_parution: CivilDate::new(2026, 6, 30),
+                ..TextBody::default()
+            },
+            eli: None,
+            has_consolidated_version: Some(true),
+            inap: false,
+            dereferenced: false,
+            articles: vec![JorfArticle {
+                section_path: Vec::new(),
+                num: Some("1".to_owned()),
+                text: LongText::from_plain("Taux légal.").unwrap(),
+            }],
+        };
+        fixture.corpus.push_get_jorf(Ok(jorf.clone()));
+
+        let result = call(&fixture, &json!({"text_id": jorf_id})).await;
+        assert_eq!(result.is_error, Some(false));
+        let view = result.structured_content.unwrap();
+        assert_eq!(view["text_id"], jorf_id);
+        assert_eq!(view["has_consolidated_version"], true);
+        assert_eq!(view["text"], "Article 1\nTaux légal.");
+        assert_eq!(
+            view["source_url"],
+            "https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000054341315"
+        );
+
+        fixture.corpus.push_get_jorf(Ok(JorfAct { inap: true, ..jorf }));
+        let restricted = call(&fixture, &json!({"text_id": jorf_id})).await;
+        assert_eq!(restricted.is_error, Some(false));
+        let restricted_view = restricted.structured_content.unwrap();
+        assert_eq!(restricted_view["restricted_access"], true);
+        assert!(restricted_view.get("text").is_none());
     }
 }

@@ -90,6 +90,9 @@ mod parity {
             Fond::Cnil => reference!("search_cnil"),
             Fond::Kali => reference!("search_kali"),
             Fond::Acco => reference!("search_acco"),
+            Fond::Jorf => include_bytes!(
+                "../../lf-adapter-piste/tests/fixtures/recorded/search/mjo/search-jorf-taux-interet-legal.json"
+            ),
         }
     }
 

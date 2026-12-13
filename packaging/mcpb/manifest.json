@@ -72,7 +72,7 @@
       "name": "fr_diff_article"
     },
     {
-      "description": "Read a consolidated law, decree or code by its LEGITEXT id (from fr_search on LODA or CODE): metadata, citation, source_url and a table of contents of sections and articles with their `article_id`. Returns the version in force on `date` (YYYY-MM-DD; default: the version named by a suffixed text_id, else today in Paris); without `date_fin_version` that version has no end date. The table of contents is paged: up to `toc_limit` entries (default 100) from `toc_offset`; continue with `next_toc_offset`. It does not return article text: read an article with fr_get_text. For a collective agreement (KALITEXT) use fr_get_convention.",
+      "description": "Read a consolidated law, decree or code by its LEGITEXT id (LODA/CODE), or an initial Journal officiel text by its JORFTEXT id (JORF): metadata, citation, source_url, and either a paged table of contents (LEGITEXT, with `article_id` for fr_get_text) or inline `text` (JORFTEXT, non-consolidated, paged by `toc_offset`/`toc_limit`). For LEGITEXT, returns the version in force on `date` (YYYY-MM-DD; default: suffixed text_id, else today in Paris); without `date_fin_version` that version has no end date. For JORFTEXT, `date` is rejected and `has_consolidated_version` indicates whether a consolidated version exists in LODA. For a collective agreement (KALITEXT) use fr_get_convention.",
       "name": "fr_get_act"
     },
     {
@@ -120,7 +120,7 @@
       "name": "fr_resolve"
     },
     {
-      "description": "Keyword search in one Légifrance fond (default LODA): laws and decrees (LODA), codes (CODE), case law (JURI, CONSTIT, CETAT), CNIL deliberations (CNIL), collective agreements (KALI) or company agreements (ACCO). Returns one page of hits (default 10) with id, title, snippet, citation and source_url; ask for the next `page` while `has_more`. `match` defaults to any word: use `all` for several words, `exact` for a phrase, fr_resolve for one known article. `date_from`/`date_to` filter by date; for KALI, `in_force_only` keeps the texts in force (not their articles' status). LODA and CODE hits are the versions in force on `version_date` (default: today in Paris); a hit `date` is the date Légifrance gives for that fond, not always the act date. Open a hit with the fr_get_* tool for its id prefix (LEGITEXT: fr_get_act, JURITEXT/CONSTEXT/CETATEXT: fr_get_decision, CNILTEXT: fr_get_deliberation, KALITEXT: fr_get_convention, ACCOTEXT: fr_get_company_agreement); CODE hits list `articles`.",
+      "description": "Keyword search in one Légifrance fond (default LODA): laws and decrees (LODA), codes (CODE), Journal officiel (JORF), case law (JURI, CONSTIT, CETAT), CNIL (CNIL), collective (KALI) or company agreements (ACCO). Returns one page of hits (default 10) with id, title, snippet, citation and source_url; ask for next `page` while `has_more`. `match` defaults to any word: use `all` for several words, `exact` for a phrase, fr_resolve for one known article. `date_from`/`date_to` filter by date; for KALI, `in_force_only` keeps texts in force (not their articles' status). LODA/CODE hits are versions in force on `version_date` (default today, Paris); a hit `date` is the date Légifrance gives for that fond, not always the act date. Open a hit by id prefix (LEGITEXT/JORFTEXT: fr_get_act, JURITEXT/CONSTEXT/CETATEXT: fr_get_decision, CNILTEXT: fr_get_deliberation, KALITEXT: fr_get_convention, ACCOTEXT: fr_get_company_agreement); CODE lists `articles`.",
       "name": "fr_search"
     },
     {

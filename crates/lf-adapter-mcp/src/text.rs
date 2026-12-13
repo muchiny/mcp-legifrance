@@ -64,6 +64,22 @@ macro_rules! head {
     };
 }
 
+/// Présentation du serveur et titre « Workflow » en v0.3 (inclut `JORF`, ADR-0041).
+macro_rules! head_v03 {
+    () => {
+        concat!(
+            "French law from Légifrance through the official PISTE API (read-only): consolidated \
+             laws and decrees (LODA), codes (CODE), Journal officiel (JORF), Cour de cassation \
+             and courts of appeal (JURI), Conseil constitutionnel (CONSTIT), Conseil d'État and \
+             administrative courts (CETAT), CNIL deliberations (CNIL), collective labour agreements \
+             (KALI) and company agreements (ACCO). Use them for any question on French law or case \
+             law.\n",
+            "\n",
+            "## Workflow\n"
+        )
+    };
+}
+
 /// Ligne 1 de « Workflow » en v0.1 et v0.2.
 macro_rules! find {
     () => {
@@ -83,6 +99,17 @@ macro_rules! resolve {
 macro_rules! read_by_prefix {
     () => {
         "2. Read by id prefix: LEGITEXT -> `fr_get_act` (metadata and table of contents); \
+         LEGIARTI or KALIARTI -> `fr_get_text`; JURITEXT, CONSTEXT or CETATEXT -> \
+         `fr_get_decision`; CNILTEXT -> `fr_get_deliberation`; KALITEXT -> \
+         `fr_get_convention`; ACCOTEXT -> `fr_get_company_agreement` (metadata only: the \
+         full text is a .docx on Légifrance).\n"
+    };
+}
+
+/// Ligne 2 de « Workflow » en v0.3 : inclut `JORFTEXT` sur `fr_get_act` (ADR-0041).
+macro_rules! read_by_prefix_v03 {
+    () => {
+        "2. Read by id prefix: LEGITEXT or JORFTEXT -> `fr_get_act` (metadata, toc or JO text); \
          LEGIARTI or KALIARTI -> `fr_get_text`; JURITEXT, CONSTEXT or CETATEXT -> \
          `fr_get_decision`; CNILTEXT -> `fr_get_deliberation`; KALITEXT -> \
          `fr_get_convention`; ACCOTEXT -> `fr_get_company_agreement` (metadata only: the \
@@ -239,10 +266,10 @@ pub(crate) const INSTRUCTIONS_V02: &str = concat!(
 /// Ligne 9 ajoutée au jalon MEU (droit européen EUR-Lex/CJUE/CEDH), avec compression ciblée des
 /// lignes Workflow sous 4 000 caractères (V-293) ; les textes des v0.1 et v0.2 n'ont pas bougé.
 pub(crate) const INSTRUCTIONS_V03: &str = concat!(
-    head!(),
+    head_v03!(),
     "1. Find: `fr_search` searches one fond (`page`, `has_more`); `fr_search_all` samples fonds; \
      `fr_resolve` turns a citation into official ids.\n",
-    read_by_prefix!(),
+    read_by_prefix_v03!(),
     check_v03!(),
     "\n4. ",
     limits_v03!(),
@@ -342,10 +369,10 @@ mod tests {
             let text = surface.instructions();
             (text.chars().count(), text.len())
         });
-        // Jalon MEU (ADR-0043, V-293) : compression ciblée des lignes Workflow et ajout de la
-        // ligne 9 (`fr_search_eu` / `fr_get_eu`) : 3 865 caractères / 3 873 octets, marge de
-        // 135 caractères sous 4 000 ; v0.1 et v0.2 identiques à l'octet (G1 bis).
-        assert_eq!(measured, [(3_100, 3_108), (3_301, 3_309), (3_865, 3_873)]);
+        // Jalon MJO (ADR-0041, V-284) : ajout de `JORF` et `JORFTEXT` en v0.3 seule (3 896
+        // caractères / 3 904 octets, 104 car. de marge sous 4 000) ; v0.1 et v0.2 identiques à
+        // l'octet (G1 bis).
+        assert_eq!(measured, [(3_100, 3_108), (3_301, 3_309), (3_896, 3_904)]);
     }
 
     /// D-12 : glossaire de `etat`, résumé jamais complet, nuance de « verbatim » pour les tableaux.
@@ -461,12 +488,16 @@ mod tests {
         let sets = SURFACES.map(cited_tools);
         assert!(sets[0].is_subset(&sets[1]));
         assert!(sets[1].is_subset(&sets[2]));
-        // Les sections communes restent identiques : seules les lignes de « Workflow » changent.
+        // Les sections communes restent identiques : seules les lignes de « Workflow » changent
+        // (v0.3 étend l'en-tête et le préfixe `JORFTEXT`, v0.1 et v0.2 restent intacts).
         for surface in SURFACES {
             let text = surface.instructions();
-            assert!(text.starts_with(head!()), "{surface:?}");
+            let expected_head = if surface == Surface::V03 { head_v03!() } else { head!() };
+            let expected_prefix_line =
+                if surface == Surface::V03 { read_by_prefix_v03!() } else { read_by_prefix!() };
+            assert!(text.starts_with(expected_head), "{surface:?}");
             assert!(text.ends_with(tail!()), "{surface:?}");
-            assert!(text.contains(read_by_prefix!()), "{surface:?}");
+            assert!(text.contains(expected_prefix_line), "{surface:?}");
         }
     }
 

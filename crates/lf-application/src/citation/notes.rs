@@ -362,6 +362,9 @@ pub enum Note {
     },
     /// Citation BOFiP avec paragraphe (`§ N`) : seule la publication a été vérifiée (ADR-0042).
     BofipParagraphNotChecked,
+    /// Enregistrement résolu dans le Journal officiel initial (`JORFTEXT`), non consolidé
+    /// (ADR-0041) : avertit de vérifier l'état en vigueur dans LODA ou CODE.
+    JorfInitialText,
 }
 
 /// Sens des sigles ambigus (annexe B §5.3), vocabulaire fermé.
@@ -765,6 +768,9 @@ impl Note {
             Self::BofipParagraphNotChecked => {
                 "The BOFiP paragraph was not checked, only the publication.".to_owned()
             }
+            Self::JorfInitialText => "Initial Journal officiel publication (not consolidated); \
+                                      verify current force in LODA or CODE."
+                .to_owned(),
         };
         messages::clip(&text, NOTE_MAX_CHARS)
     }
@@ -990,6 +996,10 @@ mod tests {
             (
                 Note::BofipParagraphNotChecked,
                 "The BOFiP paragraph was not checked, only the publication.",
+            ),
+            (
+                Note::JorfInitialText,
+                "Initial Journal officiel publication (not consolidated); verify current force in LODA or CODE.",
             ),
             (
                 Note::Mismatches(vec![

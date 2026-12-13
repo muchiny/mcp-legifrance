@@ -607,8 +607,8 @@ mod tests {
         // Chaque étape corrige l'argument qui vient d'être refusé : le suivant parle alors.
         assert_eq!(
             rejected(input.clone()).await,
-            "fond='XYZ' must be one of ['ACCO', 'CETAT', 'CNIL', 'CODE', 'CONSTIT', 'JURI', \
-             'KALI', 'LODA']."
+            "fond='XYZ' must be one of ['ACCO', 'CETAT', 'CNIL', 'CODE', 'CONSTIT', 'JORF', \
+             'JURI', 'KALI', 'LODA']."
         );
         input.fond = None;
         assert_eq!(rejected(input.clone()).await, "query is required.");
@@ -637,7 +637,7 @@ mod tests {
 
     #[tokio::test]
     async fn an_invalid_fond_is_reported_before_everything_else_even_when_blank() {
-        for fond in ["", " ", "loda!", "JORF"] {
+        for fond in ["", " ", "loda!", "JO"] {
             let input = SearchInput { fond: Some(fond.to_owned()), ..SearchInput::default() };
             assert!(rejected(input).await.starts_with(&format!("fond='{fond}' must be one of [")));
         }
@@ -2287,6 +2287,7 @@ mod tests {
                         Note::BofipParagraphNotChecked,
                         "BofipParagraphNotChecked"
                     ),
+                    (Note::JorfInitialText, Note::JorfInitialText, "JorfInitialText"),
                 ]
             );
             pin!(

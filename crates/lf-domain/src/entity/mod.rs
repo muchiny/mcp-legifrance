@@ -32,7 +32,7 @@ mod summary;
 mod toc;
 mod versions;
 
-pub use act::{Act, Convention, TextBody};
+pub use act::{Act, Convention, JorfAct, JorfArticle, TextBody};
 pub use agreement::{ATTACHMENT_NOTE, CompanyAgreement};
 pub(crate) use article::fold_label;
 pub use article::{ArticleText, ParentNature, ParentText};

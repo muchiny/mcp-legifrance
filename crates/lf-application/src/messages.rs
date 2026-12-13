@@ -226,6 +226,10 @@ fn decode() -> AppError {
 /// recevoir (04 §11.2) : repli défensif sur le message de `Decode`, jamais une panique.
 fn not_found(tool: ToolName, subject: &str) -> AppError {
     let message = match tool {
+        ToolName::FR_GET_ACT if subject.starts_with("JORFTEXT") => format!(
+            "No Journal officiel text found for {subject}. Check the id, or search with fr_search \
+             fond=JORF."
+        ),
         ToolName::FR_GET_ACT => format!(
             "No text found for {subject}. Check the id, or search with fr_search fond=LODA or \
              CODE."
@@ -996,9 +1000,9 @@ pub fn id_field(tool: ToolName) -> &'static str {
 }
 
 /// Ce que désigne un préfixe d'identifiant et l'outil qui le lit (table d'aide de 03 §2.7).
-/// `JORFTEXT` a sa propre phrase (`jorf_hint`) : aucun outil ne le lit.
-const PREFIX_HELP: [(&str, &str, &str); 9] = [
+const PREFIX_HELP: [(&str, &str, &str); 10] = [
     ("LEGITEXT", "a whole text", ToolName::FR_GET_ACT.as_str()),
+    ("JORFTEXT", "a Journal officiel text", ToolName::FR_GET_ACT.as_str()),
     ("LEGIARTI", "an article", ToolName::FR_GET_TEXT.as_str()),
     ("KALIARTI", "an article", ToolName::FR_GET_TEXT.as_str()),
     ("JURITEXT", "a court decision", ToolName::FR_GET_DECISION.as_str()),
@@ -1009,13 +1013,10 @@ const PREFIX_HELP: [(&str, &str, &str); 9] = [
     ("ACCOTEXT", "a company agreement", ToolName::FR_GET_COMPANY_AGREEMENT.as_str()),
 ];
 
-/// Phrase d'aide pour un `JORFTEXT...` : texte d'origine du Journal officiel, que rien ne lit.
-const JORF_HINT: &str = " JORFTEXT... is the original Journal officiel text: search it with \
-                         fr_search fond=LODA and use the LEGITEXT id of the hit.";
-
 /// Identifiant bien formé d'un exemple, par préfixe (`e.g.` des messages de chiffres).
-const EXAMPLE_IDS: [(&str, &str); 7] = [
+const EXAMPLE_IDS: [(&str, &str); 8] = [
     ("LEGITEXT", "LEGITEXT000006070721"),
+    ("JORFTEXT", "JORFTEXT000054341315"),
     ("LEGIARTI", "LEGIARTI000006419288"),
     ("JURITEXT", "JURITEXT000037999394"),
     ("CNILTEXT", "CNILTEXT000053352643"),
@@ -1078,22 +1079,18 @@ fn invalid_id(field: &str, input: &str, expected: &str) -> String {
         [one] => format!("be a Legifrance {one}... identifier"),
         [first, second] => format!("be a Legifrance {first}... or {second}... identifier"),
     };
-    let help = if head == "JORFTEXT" {
-        JORF_HINT.to_owned()
-    } else {
-        PREFIX_HELP
-            .iter()
-            .find(|(prefix, ..)| *prefix == head)
-            .map(|(_, what, tool)| {
-                let then = if head == "LEGITEXT" && field == "article_id" {
-                    ", then pick an article_id from its table of contents"
-                } else {
-                    ""
-                };
-                format!(" {head}... identifies {what}: use {tool}{then}.")
-            })
-            .unwrap_or_default()
-    };
+    let help = PREFIX_HELP
+        .iter()
+        .find(|(prefix, ..)| *prefix == head)
+        .map(|(_, what, tool)| {
+            let then = if head == "LEGITEXT" && field == "article_id" {
+                ", then pick an article_id from its table of contents"
+            } else {
+                ""
+            };
+            format!(" {head}... identifies {what}: use {tool}{then}.")
+        })
+        .unwrap_or_default();
     format!("{field}='{value}' must {wanted}.{help}")
 }
 
@@ -2148,13 +2145,24 @@ mod tests {
             domain_text(ToolName::FR_GET_CONVENTION, &unknown),
             "convention_id='KALICONT000005635096' must be a Legifrance KALITEXT... identifier."
         );
-        // Journal officiel : aucun outil ne le lit.
+        // Journal officiel : lu par fr_get_act (ADR-0041).
         let jorf = LegiTextId::parse("JORFTEXT000033202746").unwrap_err();
         assert_eq!(
             domain_text(act, &jorf),
             "text_id='JORFTEXT000033202746' must be a Legifrance LEGITEXT... identifier. \
-             JORFTEXT... is the original Journal officiel text: search it with fr_search \
-             fond=LODA and use the LEGITEXT id of the hit."
+             JORFTEXT... identifies a Journal officiel text: use fr_get_act."
+        );
+        // NotFound sur un JORFTEXT oriente vers fond=JORF.
+        assert_eq!(
+            corpus_error(
+                ToolName::FR_GET_ACT,
+                "JORFTEXT000054341315",
+                &CorpusError::NotFound { what: "/consult/jorf".into() }
+            ),
+            AppError::not_found(
+                "No Journal officiel text found for JORFTEXT000054341315. Check the id, or \
+                 search with fr_search fond=JORF."
+            )
         );
     }
 
@@ -2282,8 +2290,8 @@ mod tests {
         let rows = [
             (
                 Fond::parse("XYZ").unwrap_err(),
-                "fond='XYZ' must be one of ['ACCO', 'CETAT', 'CNIL', 'CODE', 'CONSTIT', 'JURI', \
-                 'KALI', 'LODA'].",
+                "fond='XYZ' must be one of ['ACCO', 'CETAT', 'CNIL', 'CODE', 'CONSTIT', 'JORF', \
+                 'JURI', 'KALI', 'LODA'].",
             ),
             (DomainError::EmptyQuery, "query is required."),
             (

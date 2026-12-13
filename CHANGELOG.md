@@ -15,7 +15,27 @@ Rubriques (`docs/plan/06-qualite.md` §13.3) : `Added`, `Changed`, `Deprecated`,
 
 ## [Unreleased]
 
-Rien depuis `1.10.0`.
+Jalon **MJO** (Surface Journal officiel `JORF` — ADR-0041, AM-109, Q67, Q68 ; 0 nouvel outil, 0 nouvelle crate externe, 0 nouvel hôte). `lock-descriptors --compare v1.10.0` relève **6 ajouts** (`[addition]`) et **6 reformulations** (`[fix]`), **0 rupture** (`[breaking]`) — version mineure visée `1.11.0`.
+
+### Added
+
+- **Surface Journal officiel (`JORF` — jalon MJO, ADR-0041)** :
+  - `lf-domain` : 9ᵉ valeur `Fond::Jorf` (`Fond::ALL` à 9 fonds), URL canonique `https://www.legifrance.gouv.fr/jorf/id/JORFTEXT…`, `ActId::{Legi, Jorf}`, entités `JorfAct` et `JorfArticle` (`Citable`), autorité conservatrice `authority::for_jorf_act`, levée de `FR-007` en mode PISTE (`fr007_jorf_not_served` conservée en mode hors ligne `LF_DILA_DIR` et sur v0.1/v0.2) ;
+  - `lf-application` : `LegalCorpus::get_jorf`, `ActDocument::{Consolidated, Jorf}` dans `fr_get_act` (lecture du texte initial JO dans `text?` paginé par `toc_offset`/`toc_limit`, refus de `date` sur `JORFTEXT`, garde CRPA `inap || dereferenced` → `restricted_access: true` sans corps de texte, notes explicites non consolidées selon `has_consolidated_version`), résolution `JORFTEXT` et repli NOR/ELI sur `Fond::Jorf` dans `fr_resolve` / `fr_verify_citations` avec `Note::JorfInitialText` ;
+  - `lf-adapter-piste`, `lf-adapter-cache`, `lf-adapter-dila`, `lf-app` : mapping `/search` `fond="JORF"` (`DATE_PUBLICATION`), `/consult/jorf` (`hasLoda`, `inap`, `dereferenced`, `eli`, articles et sections bornées), `jorf_hits` résolu en `Fond::Jorf` sans `LEGITEXT`, cache `Op::Jorf`, refus explicite hors ligne dans `DilaCorpus`, 7 fixtures réelles PISTE production dans `crates/lf-adapter-piste/tests/fixtures/recorded/{search,consult/jorf,consult/getJoWithNor}/mjo/` (`RECORDED = 228`), test `#[ignore]` `live_jorf_search_and_consult`.
+
+### Changed
+
+- `fr_coverage` et `legifrance://coverage` : en v0.3 seulement, ajout de la famille `JORF` (`["fr_get_act"]`) et levée de `FR-007` quand PISTE est actif (`FR-007` conservée sous `LF_DILA_DIR` ; v0.1 et v0.2 inchangées à l'octet).
+- Skill `verifier-une-regle-de-droit` : mention de `fond: "JORF"` dans `fr_search` et de la lecture directe de `JORFTEXT` via `fr_get_act` (frontmatter `description` inchangé).
+
+### Tool surface
+
+- `fr_search` : ajout de `"JORF"` à `fond.enum` (`inputSchema`), description mise à jour (`949 / 1 000` caractères, 6 phrases).
+- `fr_search_all` : ajout de `"JORF"` à `fonds.items.enum` et `fonds.maxItems` 8 → 9 (fonds par défaut inchangés : `LODA`, `CODE`, `JURI`, `CETAT`, `CONSTIT`).
+- `fr_get_act` : accepte `LEGITEXT…` ou `JORFTEXT…`, ajout des champs de sortie optionnels `has_consolidated_version?`, `text?` et `restricted_access?` (`outputSchema`), description mise à jour (`685 / 1 000` caractères, 4 phrases).
+- `INSTRUCTIONS_V03` : mention de `Journal officiel (JORF)` et `JORFTEXT -> fr_get_act` en v0.3 seule (`v0.1` à 3 100 car. et `v0.2` à 3 301 car. inchangées à l'octet) : **3 896 / 4 000 caractères** (`3 904` octets, marge **104 car.**).
+- `lock-descriptors --compare v1.10.0` : **6 ajouts** (`[addition]`), **6 reformulations** (`[fix]`), **0 rupture** (`[breaking]`) ; `tools/list` passe de `70 159` à **70 304 octets** (22 outils), toujours sous le plafond de **72 300 octets** (marge `1 996` octets).
 
 ## [1.10.0] - 2026-12-13
 

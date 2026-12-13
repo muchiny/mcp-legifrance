@@ -26,6 +26,7 @@ pub(crate) mod decision;
 pub(crate) mod deliberation;
 #[cfg(test)]
 pub(crate) mod fixtures;
+pub(crate) mod jorf;
 pub(crate) mod judilibre;
 pub(crate) mod m6;
 pub(crate) mod m7;
@@ -41,6 +42,8 @@ pub(crate) mod endpoint {
     pub(crate) const SEARCH: &str = "/search";
     /// Texte de loi ou de décret, et code.
     pub(crate) const LAW_DECREE: &str = "/consult/lawDecree";
+    /// Texte initial du Journal officiel (ADR-0041).
+    pub(crate) const JORF: &str = "/consult/jorf";
     /// Convention collective.
     pub(crate) const KALI_TEXT: &str = "/consult/kaliText";
     /// Article.
@@ -340,6 +343,7 @@ mod tests {
             [
                 endpoint::SEARCH,
                 endpoint::LAW_DECREE,
+                endpoint::JORF,
                 endpoint::KALI_TEXT,
                 endpoint::GET_ARTICLE,
                 endpoint::JURI,
@@ -349,6 +353,7 @@ mod tests {
             [
                 "/search",
                 "/consult/lawDecree",
+                "/consult/jorf",
                 "/consult/kaliText",
                 "/consult/getArticle",
                 "/consult/juri",

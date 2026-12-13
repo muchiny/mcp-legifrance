@@ -23,19 +23,19 @@ use crate::{
     views::search::SearchView,
 };
 
-/// Description de l'outil (05 §5.1, 6 phrases, 991 caractères sur 1 000). Source unique : elle ne
-/// cite que des outils de la surface v0.1 et `fr_resolve` (D-12, Q21).
+/// Description de l'outil (05 §5.1, 6 phrases, 949 caractères sur 1 000). Source unique : elle ne
+/// cite que des outils de la surface v0.1 et `fr_resolve` (D-12, Q21, ADR-0041).
 const DESCRIPTION: &str = "Keyword search in one Légifrance fond (default LODA): laws and \
-decrees (LODA), codes (CODE), case law (JURI, CONSTIT, CETAT), CNIL deliberations (CNIL), \
-collective agreements (KALI) or company agreements (ACCO). Returns one page of hits (default \
-10) with id, title, snippet, citation and source_url; ask for the next `page` while `has_more`. \
+decrees (LODA), codes (CODE), Journal officiel (JORF), case law (JURI, CONSTIT, CETAT), CNIL \
+(CNIL), collective (KALI) or company agreements (ACCO). Returns one page of hits (default 10) \
+with id, title, snippet, citation and source_url; ask for next `page` while `has_more`. \
 `match` defaults to any word: use `all` for several words, `exact` for a phrase, fr_resolve for \
-one known article. `date_from`/`date_to` filter by date; for KALI, `in_force_only` keeps the \
-texts in force (not their articles' status). LODA and CODE hits are the versions in force \
-on `version_date` (default: today in Paris); a hit `date` is the date Légifrance gives for that \
-fond, not always the act date. Open a hit with the fr_get_* tool for its id prefix (LEGITEXT: \
-fr_get_act, JURITEXT/CONSTEXT/CETATEXT: fr_get_decision, CNILTEXT: fr_get_deliberation, \
-KALITEXT: fr_get_convention, ACCOTEXT: fr_get_company_agreement); CODE hits list `articles`.";
+one known article. `date_from`/`date_to` filter by date; for KALI, `in_force_only` keeps texts \
+in force (not their articles' status). LODA/CODE hits are versions in force on `version_date` \
+(default today, Paris); a hit `date` is the date Légifrance gives for that fond, not always the \
+act date. Open a hit by id prefix (LEGITEXT/JORFTEXT: fr_get_act, JURITEXT/CONSTEXT/CETATEXT: \
+fr_get_decision, CNILTEXT: fr_get_deliberation, KALITEXT: fr_get_convention, ACCOTEXT: \
+fr_get_company_agreement); CODE lists `articles`.";
 
 #[tool_router(router = search_router, vis = "pub(crate)")]
 impl<
@@ -316,7 +316,7 @@ mod tests {
         let props = &input["properties"];
         assert_eq!(
             props["fond"]["enum"],
-            json!(["LODA", "CODE", "JURI", "CONSTIT", "CETAT", "CNIL", "KALI", "ACCO"])
+            json!(["LODA", "CODE", "JURI", "CONSTIT", "CETAT", "CNIL", "KALI", "ACCO", "JORF"])
         );
         assert_eq!(props["match"]["enum"], json!(["any", "all", "exact"]));
         assert_eq!(props["page_size"]["minimum"], 1);
@@ -339,7 +339,7 @@ mod tests {
         assert_eq!(description, DESCRIPTION);
         let length = description.chars().count();
         // Les mesures citées en 05 §5.1, §6.6 et dans le CHANGELOG : à changer avec elles.
-        assert_eq!(length, 991);
+        assert_eq!(length, 949);
         assert!(length <= 1_000, "{length}");
         let sentences = description.split(". ").count();
         assert!((3..=6).contains(&sentences), "{sentences} phrases");

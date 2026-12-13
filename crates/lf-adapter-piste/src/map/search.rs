@@ -709,7 +709,11 @@ mod tests {
             hit.cid = Some(doc_id(&cid));
             let url_uses_cid = hit.contract().source_url.as_str().ends_with(&cid);
             assert_eq!(cid_keys_the_url(fond), url_uses_cid, "{fond:?}");
-            let foreign = doc_id("JORFTEXT000033202746");
+            let foreign = if fond == Fond::Jorf {
+                doc_id("LEGITEXT000006070721")
+            } else {
+                doc_id("JORFTEXT000033202746")
+            };
             assert_eq!(cid_fits(fond, &id, &foreign), !url_uses_cid, "{fond:?}");
             assert!(cid_fits(fond, &id, &doc_id(&cid)), "{fond:?}");
         }
@@ -889,6 +893,36 @@ mod tests {
         )
         .unwrap();
         assert_eq!((page.fond, page.query.as_str()), (Fond::Juri, "responsabilité civile"));
+    }
+
+    #[test]
+    fn recorded_jorf_search_fixtures_map_with_dates_and_urls() {
+        use lf_domain::contract::Citable;
+        const TAUX: &str = include_str!(
+            "../../tests/fixtures/recorded/search/mjo/search-jorf-taux-interet-legal.json"
+        );
+        const LOI: &str = include_str!(
+            "../../tests/fixtures/recorded/search/mjo/search-jorf-loi-finances-2025.json"
+        );
+        const AVIS: &str =
+            include_str!("../../tests/fixtures/recorded/search/mjo/search-jorf-avis-usure.json");
+
+        for (name, raw) in [("taux", TAUX), ("loi", LOI), ("avis", AVIS)] {
+            let (page, diags) = page_of(Fond::Jorf, raw);
+            assert_eq!(page.fond, Fond::Jorf, "{name}");
+            assert!(!page.hits.is_empty(), "{name}");
+            assert_eq!(page.dropped, 0, "{name}");
+            assert_eq!(diags.dropped_hits, 0, "{name}");
+            for hit in &page.hits {
+                let url = hit.contract().source_url;
+                assert!(hit.id.as_str().starts_with("JORFTEXT"), "{name}: {}", hit.id);
+                assert!(hit.date.is_some(), "{name}: datePublication should map");
+                assert!(
+                    url.as_str().starts_with("https://www.legifrance.gouv.fr/jorf/id/JORFTEXT"),
+                    "{name}: {url}"
+                );
+            }
+        }
     }
 
     /// Date lue de `result` par `hit_date`, avec ses compteurs.

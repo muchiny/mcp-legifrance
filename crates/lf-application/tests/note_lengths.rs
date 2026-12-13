@@ -119,6 +119,7 @@ mod note_lengths {
         BofipDisabled,
         BofipNotFound,
         BofipParagraphNotChecked,
+        JorfInitialText,
     );
 
     /// La variante de `note`. Aucun bras joker : une variante de plus dans `Note` ne compile pas.
@@ -173,6 +174,7 @@ mod note_lengths {
             Note::BofipDisabled => Kind::BofipDisabled,
             Note::BofipNotFound { .. } => Kind::BofipNotFound,
             Note::BofipParagraphNotChecked => Kind::BofipParagraphNotChecked,
+            Note::JorfInitialText => Kind::JorfInitialText,
         }
     }
 
@@ -630,6 +632,7 @@ mod note_lengths {
                     .collect()
             }
             Kind::BofipParagraphNotChecked => vec![Note::BofipParagraphNotChecked],
+            Kind::JorfInitialText => vec![Note::JorfInitialText],
         }
     }
 

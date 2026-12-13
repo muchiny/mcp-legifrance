@@ -23,11 +23,12 @@ expression: schema()
           "CETAT",
           "CNIL",
           "KALI",
-          "ACCO"
+          "ACCO",
+          "JORF"
         ],
         "type": "string"
       },
-      "maxItems": 8,
+      "maxItems": 9,
       "minItems": 1,
       "type": "array",
       "uniqueItems": true

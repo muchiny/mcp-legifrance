@@ -16,8 +16,10 @@ use crate::{
     audited::AuditMetric,
     budget::ResponseBudget,
     output::{
-        coverage::CoverageOutput, get_act::GetActOutput, get_act::TocLine,
-        get_decision::GetDecisionOutput, get_text::GetTextOutput,
+        coverage::CoverageOutput,
+        get_act::{ActDocument, GetActOutput, TocLine},
+        get_decision::GetDecisionOutput,
+        get_text::GetTextOutput,
     },
     tools::ToolName,
 };
@@ -169,41 +171,82 @@ impl ResourceOutput {
         Self { kind: ResourceKind::Decision, content: ResourceContent::Markdown(md) }
     }
 
-    /// Un texte consolidé, en Markdown (05 §8.3) : métadonnées puis table des matières imbriquée.
+    /// Un texte consolidé (`LEGITEXT`) ou initial du Journal officiel (`JORFTEXT`), en Markdown
+    /// (05 §8.3, ADR-0041).
     pub(crate) fn act(output: &GetActOutput) -> Self {
-        let act = &output.act;
-        let contract = act.contract();
-        let body = &act.body;
-        let mut md = header(contract.citation.as_str(), contract.source_url.as_str());
-        let mut id_line = format!("- Id: {}", act.text_id);
-        if let Some(etat) = &body.etat {
-            let _ = write!(id_line, " · Status: {}", etat.as_api_code());
+        match &output.document {
+            ActDocument::Consolidated(act) => {
+                let contract = act.contract();
+                let body = &act.body;
+                let mut md = header(contract.citation.as_str(), contract.source_url.as_str());
+                let mut id_line = format!("- Id: {}", act.text_id);
+                if let Some(etat) = &body.etat {
+                    let _ = write!(id_line, " · Status: {}", etat.as_api_code());
+                }
+                let _ = write!(id_line, " · Version of {}", output.date);
+                md.push_str(&id_line);
+                md.push('\n');
+                if let Some(nature) = &body.nature {
+                    let _ = writeln!(md, "- Nature: {nature}");
+                }
+                if let Some(reference) = &body.jo_reference {
+                    let _ = writeln!(md, "- Official journal: {reference}");
+                }
+                md.push_str("\n## Table of contents\n\n");
+                if output.toc.is_empty() {
+                    md.push_str("No table of contents is available from Légifrance for this text.");
+                }
+                for line in &output.toc {
+                    toc_line(&mut md, line);
+                }
+                if let Some(next) = output.next_toc_offset {
+                    let shown = output.toc.len();
+                    let _ = write!(
+                        md,
+                        "\nTable of contents truncated at {shown} entries: use fr_get_act with \
+                         toc_offset={next}."
+                    );
+                }
+                Self { kind: ResourceKind::Act, content: ResourceContent::Markdown(md) }
+            }
+            ActDocument::Jorf(jorf) => {
+                let contract = jorf.contract();
+                let mut md = header(contract.citation.as_str(), contract.source_url.as_str());
+                let mut id_line = format!("- Id: {}", jorf.text_id);
+                if let Some(published) = jorf.body.date_parution {
+                    let _ = write!(id_line, " · Published {published}");
+                }
+                md.push_str(&id_line);
+                md.push('\n');
+                if let Some(nature) = &jorf.body.nature {
+                    let _ = writeln!(md, "- Nature: {nature}");
+                }
+                if let Some(nor) = &jorf.body.nor {
+                    let _ = writeln!(md, "- NOR: {nor}");
+                }
+                if let Some(reference) = &jorf.body.jo_reference {
+                    let _ = writeln!(md, "- Official journal: {reference}");
+                }
+                if let Some(note) = output.note {
+                    let _ = writeln!(md, "\n> {note}");
+                }
+                if !output.restricted_access {
+                    md.push_str("\n## Text\n\n");
+                    match output.text.as_deref() {
+                        Some(text) => md.push_str(text),
+                        None => md
+                            .push_str("No text is available from Légifrance for this publication."),
+                    }
+                    if let Some(next) = output.next_toc_offset {
+                        let _ = write!(
+                            md,
+                            "\n\nText truncated: use fr_get_act with toc_offset={next}."
+                        );
+                    }
+                }
+                Self { kind: ResourceKind::Act, content: ResourceContent::Markdown(md) }
+            }
         }
-        let _ = write!(id_line, " · Version of {}", output.date);
-        md.push_str(&id_line);
-        md.push('\n');
-        if let Some(nature) = &body.nature {
-            let _ = writeln!(md, "- Nature: {nature}");
-        }
-        if let Some(reference) = &body.jo_reference {
-            let _ = writeln!(md, "- Official journal: {reference}");
-        }
-        md.push_str("\n## Table of contents\n\n");
-        if output.toc.is_empty() {
-            md.push_str("No table of contents is available from Légifrance for this text.");
-        }
-        for line in &output.toc {
-            toc_line(&mut md, line);
-        }
-        if let Some(next) = output.next_toc_offset {
-            let shown = output.toc.len();
-            let _ = write!(
-                md,
-                "\nTable of contents truncated at {shown} entries: use fr_get_act with \
-                 toc_offset={next}."
-            );
-        }
-        Self { kind: ResourceKind::Act, content: ResourceContent::Markdown(md) }
     }
 }
 
@@ -573,7 +616,7 @@ mod tests {
 
     fn act_output(toc: Vec<TocLine>, next_toc_offset: Option<u32>) -> GetActOutput {
         GetActOutput {
-            act: Act {
+            document: ActDocument::Consolidated(Act {
                 text_id: LegiTextId::parse(TEXT_ID).unwrap(),
                 body: TextBody {
                     title: Some("Code civil".to_owned()),
@@ -582,11 +625,13 @@ mod tests {
                     jo_reference: Some("JORF n°0235 du 8 octobre 2016".to_owned()),
                     ..TextBody::default()
                 },
-            },
+            }),
             date: VersionDate::parse("2026-10-29").unwrap(),
             toc_total: u32::try_from(toc.len()).unwrap(),
             toc,
             next_toc_offset,
+            text: None,
+            restricted_access: false,
             note: None,
         }
     }
@@ -633,14 +678,22 @@ mod tests {
 
     #[test]
     fn a_cut_table_of_contents_says_where_to_resume() {
-        let mut act = act_output(
-            vec![TocLine::Section { depth: 1, title: "Titre Ier".to_owned() }],
-            Some(500),
-        );
-        act.act.body.etat = None;
-        act.act.body.nature = None;
-        act.act.body.jo_reference = None;
-        act.toc_total = 900;
+        let act = GetActOutput {
+            document: ActDocument::Consolidated(Act {
+                text_id: LegiTextId::parse(TEXT_ID).unwrap(),
+                body: TextBody {
+                    title: Some("LOI n° 2016-1321 du 7 octobre 2016".to_owned()),
+                    ..TextBody::default()
+                },
+            }),
+            date: VersionDate::parse("2026-10-29").unwrap(),
+            toc: vec![TocLine::Section { depth: 1, title: "Titre Ier".to_owned() }],
+            toc_total: 900,
+            next_toc_offset: Some(500),
+            text: None,
+            restricted_access: false,
+            note: None,
+        };
 
         let text = markdown(&ResourceOutput::act(&act)).to_owned();
 
@@ -665,6 +718,79 @@ mod tests {
             ),
             "{text}"
         );
+    }
+
+    #[test]
+    fn a_jorf_act_renders_metadata_note_and_text_or_restricted() {
+        use lf_domain::{contract::Nor, entity::JorfAct, id::JorfTextId};
+        let jorf = JorfAct {
+            text_id: JorfTextId::parse("JORFTEXT000054341315").unwrap(),
+            body: TextBody {
+                title: Some("Arrêté du 26 juin 2026".to_owned()),
+                nature: Some("ARRETE".to_owned()),
+                nor: Some(Nor::parse("ECOT2616798A").unwrap()),
+                date_parution: CivilDate::new(2026, 6, 30),
+                jo_reference: Some("JORF n°0151 du 30 juin 2026".to_owned()),
+                ..TextBody::default()
+            },
+            eli: None,
+            has_consolidated_version: Some(true),
+            inap: false,
+            dereferenced: false,
+            articles: Vec::new(),
+        };
+        let full = GetActOutput {
+            document: ActDocument::Jorf(jorf.clone()),
+            date: VersionDate::parse("2026-06-30").unwrap(),
+            toc: Vec::new(),
+            toc_total: 3,
+            next_toc_offset: Some(2),
+            text: Some("Article 1\nTaux fixé.".to_owned()),
+            restricted_access: false,
+            note: Some("Initial Journal officiel publication."),
+        };
+        let md = markdown(&ResourceOutput::act(&full)).to_owned();
+        assert!(
+            md.contains("- Source: https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000054341315\n"),
+            "{md}"
+        );
+        assert!(md.contains("- Id: JORFTEXT000054341315 · Published 2026-06-30\n"), "{md}");
+        assert!(md.contains("- Nature: ARRETE\n- NOR: ECOT2616798A\n"), "{md}");
+        assert!(md.contains("> Initial Journal officiel publication.\n"), "{md}");
+        assert!(md.contains("## Text\n\nArticle 1\nTaux fixé.\n\nText truncated: use fr_get_act with toc_offset=2."), "{md}");
+
+        // Texte vide sans champs optionnels.
+        let bare = GetActOutput {
+            document: ActDocument::Jorf(JorfAct { body: TextBody::default(), ..jorf.clone() }),
+            date: VersionDate::parse("2026-06-30").unwrap(),
+            toc: Vec::new(),
+            toc_total: 0,
+            next_toc_offset: None,
+            text: None,
+            restricted_access: false,
+            note: None,
+        };
+        let md_bare = markdown(&ResourceOutput::act(&bare)).to_owned();
+        assert!(
+            md_bare
+                .contains("## Text\n\nNo text is available from Légifrance for this publication."),
+            "{md_bare}"
+        );
+
+        // Accès restreint (`inap`/`dereferenced`) : pas de section `## Text`.
+        let restricted = GetActOutput {
+            document: ActDocument::Jorf(jorf),
+            date: VersionDate::parse("2026-06-30").unwrap(),
+            toc: Vec::new(),
+            toc_total: 0,
+            next_toc_offset: None,
+            text: None,
+            restricted_access: true,
+            note: Some("Protected publication."),
+        };
+        let md_restricted = markdown(&ResourceOutput::act(&restricted)).to_owned();
+        assert!(md_restricted.contains("> Protected publication.\n"), "{md_restricted}");
+        assert!(!md_restricted.contains("## Text"), "{md_restricted}");
     }
 
     // ---- couverture et métrique -------------------------------------------------------------
@@ -697,7 +823,7 @@ mod tests {
 
         assert_eq!(output.kind, ResourceKind::Coverage);
         assert_eq!(output.content, ResourceContent::Coverage(coverage_output));
-        assert_eq!(output.output_count_or_size(), 10);
+        assert_eq!(output.output_count_or_size(), 9);
         // Une couverture n'est pas du Markdown : l'adapter la met en JSON.
         assert_eq!(markdown(&output), "<not Markdown>");
     }

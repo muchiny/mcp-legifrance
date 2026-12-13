@@ -30,11 +30,11 @@ pub(crate) struct SearchAllParams {
     #[schemars(
         with = "Vec<String>",
         description = "Fonds to search (default LODA, CODE, JURI, CETAT, CONSTIT).",
-        length(min = 1, max = 8),
+        length(min = 1, max = 9),
         extend(
             "items" = {
                 "type": "string",
-                "enum": ["LODA", "CODE", "JURI", "CONSTIT", "CETAT", "CNIL", "KALI", "ACCO"]
+                "enum": ["LODA", "CODE", "JURI", "CONSTIT", "CETAT", "CNIL", "KALI", "ACCO", "JORF"]
             },
             "uniqueItems" = true,
             "default" = ["LODA", "CODE", "JURI", "CETAT", "CONSTIT"]
@@ -138,11 +138,11 @@ mod tests {
         let fonds = &properties["fonds"];
         assert_eq!(fonds["type"], "array");
         assert_eq!(fonds["minItems"], 1);
-        assert_eq!(fonds["maxItems"], 8);
+        assert_eq!(fonds["maxItems"], 9);
         assert_eq!(fonds["uniqueItems"], true);
         assert_eq!(
             fonds["items"]["enum"],
-            json!(["LODA", "CODE", "JURI", "CONSTIT", "CETAT", "CNIL", "KALI", "ACCO"])
+            json!(["LODA", "CODE", "JURI", "CONSTIT", "CETAT", "CNIL", "KALI", "ACCO", "JORF"])
         );
         assert_eq!(fonds["default"], json!(["LODA", "CODE", "JURI", "CETAT", "CONSTIT"]));
         assert_eq!(properties["per_fond"]["minimum"], 1);

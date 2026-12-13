@@ -2287,7 +2287,7 @@ mod tests {
     // ---- find_by_number : consultations -----------------------------------------------------
 
     #[tokio::test]
-    async fn a_nor_is_looked_up_by_get_jo_with_nor_and_a_journal_only_text_gives_no_hit() {
+    async fn a_nor_is_looked_up_by_get_jo_with_nor_and_a_journal_only_text_gives_a_jorf_hit() {
         let rig = Rig::new().await;
         token_mock(&rig.server, "tok-1", 1).await;
         let request = json!({"nor": "AGRX2502679L"});
@@ -2300,8 +2300,8 @@ mod tests {
             .await
             .unwrap();
 
-        // `JORFTEXT…` : pas encore de surface JORF (M7), donc pas de hit LODA possible.
-        assert_eq!(hits, Vec::new());
+        assert_eq!(hits.len(), 1);
+        assert_eq!((hits[0].fond, hits[0].id.as_str()), (Fond::Jorf, "JORFTEXT000052075814"));
     }
 
     #[tokio::test]

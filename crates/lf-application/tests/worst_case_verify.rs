@@ -118,11 +118,14 @@ mod worst_case {
         date::{CivilDate, VersionDate},
         entity::{
             Act, ArticleDraft, ArticleText, ArticleVersion, CodeListing, CompanyAgreement,
-            Convention, Decision, Deliberation, OfficialSummary, RelatedLinks, SearchHit,
+            Convention, Decision, Deliberation, JorfAct, OfficialSummary, RelatedLinks, SearchHit,
             SearchPage, TextBody, Toc, TocDraft,
         },
         fond::{Fond, PaginationMode},
-        id::{AccoTextId, ArticleId, CnilTextId, DecisionId, DocumentId, KaliTextId, LegiTextId},
+        id::{
+            AccoTextId, ArticleId, CnilTextId, DecisionId, DocumentId, JorfTextId, KaliTextId,
+            LegiTextId,
+        },
         search::{NumberQuery, SearchQuery},
         status::LegalStatus,
         text::LongText,
@@ -327,6 +330,11 @@ mod worst_case {
             self.answer("get_act", &self.get_act, &key)
         }
 
+        async fn get_jorf(&self, id: &JorfTextId) -> Result<JorfAct, CorpusError> {
+            let _slot = self.enter("get_jorf", id.as_str()).await;
+            self.missing("get_jorf", id.as_str())
+        }
+
         async fn get_article(&self, id: &ArticleId) -> Result<ArticleText, CorpusError> {
             let _slot = self.enter("get_article", id.as_str()).await;
             self.answer("get_article", &self.get_article, id.as_str())
@@ -400,6 +408,9 @@ mod worst_case {
         }
         async fn get_act(&self, id: &LegiTextId, date: VersionDate) -> Result<Act, CorpusError> {
             self.0.get_act(id, date).await
+        }
+        async fn get_jorf(&self, id: &JorfTextId) -> Result<JorfAct, CorpusError> {
+            self.0.get_jorf(id).await
         }
         async fn get_article(&self, id: &ArticleId) -> Result<ArticleText, CorpusError> {
             self.0.get_article(id).await

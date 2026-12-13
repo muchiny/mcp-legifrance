@@ -6,7 +6,7 @@
 //! `fr_get_convention` ([`TocView`]), aplatie dans la vue. Les commentaires des champs sont des
 //! `//` : un doc comment partirait dans l'`outputSchema`, dont la taille compte (05 §3.4).
 
-use lf_application::output::get_act::GetActOutput;
+use lf_application::output::get_act::{ActDocument, GetActOutput};
 use lf_domain::{
     authority,
     contract::{Citable, Eli, Nor},
@@ -59,6 +59,15 @@ pub(crate) struct ActView {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(with = "ActAuthorityView")]
     authority: Option<ActAuthorityView>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "bool")]
+    has_consolidated_version: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "String")]
+    text: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "bool")]
+    restricted_access: Option<bool>,
     citation: String,
     source_url: String,
     #[serde(flatten)]
@@ -67,35 +76,83 @@ pub(crate) struct ActView {
     note: Option<&'static str>,
 }
 
+/// Raccourcit `text` d'un dixième de ses caractères (au moins un) quand des échappements JSON
+/// font déborder une page JORF du plafond dur.
+fn shrink_text(text: &mut Option<String>) -> bool {
+    let Some(current) = text.as_mut() else {
+        return false;
+    };
+    let chars = current.chars().count();
+    let keep = chars.saturating_sub((chars / 10).max(1));
+    if keep == 0 {
+        return false;
+    }
+    *current = current.chars().take(keep).collect();
+    true
+}
+
 impl From<GetActOutput> for ActView {
     fn from(output: GetActOutput) -> Self {
-        let GetActOutput { act, date, toc, toc_total, next_toc_offset, note } = output;
-        let contract = act.contract();
+        let GetActOutput {
+            document,
+            date,
+            toc,
+            toc_total,
+            next_toc_offset,
+            text,
+            restricted_access,
+            note,
+        } = output;
+        let (text_id, body, contract, authority, has_consolidated_version, restricted_access) =
+            match document {
+                ActDocument::Consolidated(act) => {
+                    let contract = act.contract();
+                    let authority =
+                        authority::for_act(&act).and_then(ActAuthorityView::from_source);
+                    (act.text_id.as_str().to_owned(), act.body, contract, authority, None, None)
+                }
+                ActDocument::Jorf(jorf) => {
+                    let contract = jorf.contract();
+                    let authority =
+                        authority::for_jorf_act(&jorf).and_then(ActAuthorityView::from_source);
+                    let has_consolidated = jorf.has_consolidated_version;
+                    (
+                        jorf.text_id.as_str().to_owned(),
+                        jorf.body,
+                        contract,
+                        authority,
+                        has_consolidated,
+                        restricted_access.then_some(true),
+                    )
+                }
+            };
         let citation = contract.citation.as_str();
-        let body = &act.body;
         let mut view = Self {
-            text_id: act.text_id.as_str().to_owned(),
+            text_id,
             title: title_unless_in_citation(body.title.as_deref(), citation),
-            nature: body.nature.clone(),
+            nature: body.nature,
             etat: etat_code(body.etat.as_ref()),
             nor: body.nor.as_ref().map(Nor::as_str).map(str::to_owned),
             date_parution: date_unless_sentinel(body.date_parution),
-            num_parution: body.num_parution.clone(),
-            jo_reference: body.jo_reference.clone(),
-            aliases: body.aliases.clone(),
+            num_parution: body.num_parution,
+            jo_reference: body.jo_reference,
+            aliases: body.aliases,
             date_debut_version: date_unless_sentinel(body.date_debut_version),
             date_fin_version: date_unless_sentinel(body.date_fin_version),
             date: date.to_string(),
             eli: contract.eli.as_ref().map(Eli::as_str).map(str::to_owned),
-            authority: authority::for_act(&act).and_then(ActAuthorityView::from_source),
+            authority,
+            has_consolidated_version,
+            text,
+            restricted_access,
             citation: citation.to_owned(),
             source_url: contract.source_url.to_string(),
             toc: TocView::new(&toc, toc_total, next_toc_offset, body.etat.as_ref()),
             note,
         };
         // L'estimation du cas d'usage ignore les échappements JSON : la mesure exacte tranche, et
-        // la page raccourcie repousse `next_toc_offset` d'autant.
-        fit_under_cap(&mut view, |view| view.toc.drop_last());
+        // la page raccourcie repousse `next_toc_offset` d'autant (ou raccourcit le texte JORF).
+        fit_under_cap(&mut view, |view| view.toc.drop_last() || shrink_text(&mut view.text));
         view
     }
 }
@@ -116,8 +173,8 @@ mod tests {
     use lf_application::{budget::ResponseBudget, output::get_act::TocLine};
     use lf_domain::{
         date::{CivilDate, VersionDate},
-        entity::{Act, TextBody, Toc},
-        id::{ArticleId, LegiTextId},
+        entity::{Act, JorfAct, TextBody, Toc},
+        id::{ArticleId, JorfTextId, LegiTextId},
         status::LegalStatus,
     };
     use pretty_assertions::assert_eq;
@@ -171,7 +228,7 @@ mod tests {
     /// Les huit premières entrées de l'exemple de 05 §5.2 (la table en compte 88).
     fn example_output() -> GetActOutput {
         GetActOutput {
-            act: act(),
+            document: ActDocument::Consolidated(act()),
             date: VersionDate::parse("2026-10-15").unwrap(),
             toc: vec![
                 section(1, "Titre Ier : LA CIRCULATION DES DONNÉES ET DU SAVOIR"),
@@ -185,7 +242,16 @@ mod tests {
             ],
             toc_total: 88,
             next_toc_offset: Some(8),
+            text: None,
+            restricted_access: false,
             note: None,
+        }
+    }
+
+    fn consolidated_body_mut(output: &mut GetActOutput) -> &mut TextBody {
+        match &mut output.document {
+            ActDocument::Consolidated(act) => &mut act.body,
+            ActDocument::Jorf(jorf) => &mut jorf.body,
         }
     }
 
@@ -231,14 +297,16 @@ mod tests {
     #[test]
     fn act_view_without_optional_data_keeps_only_the_contract_and_the_toc() {
         let bare = GetActOutput {
-            act: Act {
+            document: ActDocument::Consolidated(Act {
                 text_id: LegiTextId::parse("LEGITEXT000006070721").unwrap(),
                 body: TextBody::default(),
-            },
+            }),
             date: VersionDate::parse("2026-10-29").unwrap(),
             toc: Vec::new(),
             toc_total: 0,
             next_toc_offset: None,
+            text: None,
+            restricted_access: false,
             note: None,
         };
 
@@ -258,8 +326,8 @@ mod tests {
     #[test]
     fn dates_in_the_sentinel_zone_are_omitted() {
         let mut output = example_output();
-        output.act.body.date_debut_version = Some(day(2222, 2, 22));
-        output.act.body.date_parution = Some(day(2222, 1, 1));
+        consolidated_body_mut(&mut output).date_debut_version = Some(day(2222, 2, 22));
+        consolidated_body_mut(&mut output).date_parution = Some(day(2222, 1, 1));
 
         let view = view_json(output);
 
@@ -276,7 +344,7 @@ mod tests {
         // Un titre de 1 199 caractères : la citation est coupée (`…`), le titre complet est rendu.
         let long = "mot ".repeat(300);
         let mut output = example_output();
-        output.act.body.title = Some(long.clone());
+        consolidated_body_mut(&mut output).title = Some(long.clone());
         output.toc = Vec::new();
         output.toc_total = 0;
         output.next_toc_offset = None;
@@ -298,7 +366,7 @@ mod tests {
     #[test]
     fn a_code_is_cited_with_its_code_url() {
         let mut output = example_output();
-        output.act.body.nature = Some("CODE".to_owned());
+        consolidated_body_mut(&mut output).nature = Some("CODE".to_owned());
 
         let view = view_json(output);
         assert_eq!(
@@ -311,12 +379,102 @@ mod tests {
     #[test]
     fn authority_distinguishes_ordinance_and_regulation() {
         let mut ord = example_output();
-        ord.act.body.nature = Some("ORDONNANCE".to_owned());
+        consolidated_body_mut(&mut ord).nature = Some("ORDONNANCE".to_owned());
         assert_eq!(view_json(ord)["authority"], "ordinance");
 
         let mut decree = example_output();
-        decree.act.body.nature = Some("DECRET".to_owned());
+        consolidated_body_mut(&mut decree).nature = Some("DECRET".to_owned());
         assert_eq!(view_json(decree)["authority"], "regulation");
+    }
+
+    #[test]
+    fn jorf_view_renders_inline_text_authority_and_restricted_access_and_shrinks_if_needed() {
+        let jorf = JorfAct {
+            text_id: JorfTextId::parse("JORFTEXT000054341315").unwrap(),
+            body: TextBody {
+                nor: Nor::parse("ECOT2616798A"),
+                title: Some("Arrêté du 26 juin 2026".to_owned()),
+                nature: Some("ARRETE".to_owned()),
+                date_parution: Some(day(2026, 6, 30)),
+                num_parution: Some("0151".to_owned()),
+                jo_reference: Some("JORF n°0151 du 30 juin 2026".to_owned()),
+                ..TextBody::default()
+            },
+            eli: Eli::parse("/eli/arrete/2026/6/26/ECOT2616798A/jo/texte"),
+            has_consolidated_version: Some(true),
+            inap: false,
+            dereferenced: false,
+            articles: Vec::new(),
+        };
+        let out = GetActOutput {
+            document: ActDocument::Jorf(jorf.clone()),
+            date: VersionDate::parse("2026-06-30").unwrap(),
+            toc: Vec::new(),
+            toc_total: 2,
+            next_toc_offset: Some(1),
+            text: Some("Article 1\nTaux fixé.".to_owned()),
+            restricted_access: false,
+            note: Some("JO note"),
+        };
+        let view = view_json(out);
+        assert_eq!(view["text_id"], "JORFTEXT000054341315");
+        assert_eq!(
+            view["source_url"],
+            "https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000054341315"
+        );
+        assert_eq!(view["authority"], "regulation");
+        assert_eq!(view["has_consolidated_version"], true);
+        assert_eq!(view["text"], "Article 1\nTaux fixé.");
+        assert!(view.get("restricted_access").is_none());
+
+        // Texte protégé : `restricted_access: true`, `text` absent.
+        let mut restricted = GetActOutput {
+            document: ActDocument::Jorf(JorfAct { inap: true, ..jorf.clone() }),
+            date: VersionDate::parse("2026-06-30").unwrap(),
+            toc: Vec::new(),
+            toc_total: 0,
+            next_toc_offset: None,
+            text: None,
+            restricted_access: true,
+            note: Some("Restricted note"),
+        };
+        consolidated_body_mut(&mut restricted).num_parution = Some("0151".to_owned());
+        let restricted_view = view_json(restricted);
+        assert_eq!(restricted_view["restricted_access"], true);
+        assert!(restricted_view.get("text").is_none());
+
+        // Texte riche en échappements qui déborde le plafond dur : raccourci sous le plafond.
+        let huge = GetActOutput {
+            document: ActDocument::Jorf(jorf),
+            date: VersionDate::parse("2026-06-30").unwrap(),
+            toc: Vec::new(),
+            toc_total: 1,
+            next_toc_offset: None,
+            text: Some("\"".repeat(30_000)),
+            restricted_access: false,
+            note: Some("JO note"),
+        };
+        let huge_view = view_json(huge);
+        assert!(huge_view.to_string().chars().count() <= ResponseBudget::HARD_CAP_CHARS);
+        let kept = huge_view["text"].as_str().unwrap().chars().count();
+        assert!(0 < kept && kept < 30_000, "{kept}");
+    }
+
+    /// Test rapide hors `fit_under_cap` : une mutation `shrink_text -> true` ferait boucler
+    /// `fit_under_cap` sans fin ; ce test l'arrête immédiatement.
+    #[test]
+    fn shrink_text_stops_when_none_or_one_char() {
+        let mut none: Option<String> = None;
+        assert!(!shrink_text(&mut none));
+        let mut one = Some("x".to_owned());
+        assert!(!shrink_text(&mut one));
+        assert_eq!(one.as_deref(), Some("x"));
+        let mut ten = Some("abcdefghij".to_owned());
+        assert!(shrink_text(&mut ten));
+        assert_eq!(ten.as_deref(), Some("abcdefghi"));
+        let mut two = Some("ab".to_owned());
+        assert!(shrink_text(&mut two));
+        assert_eq!(two.as_deref(), Some("a"));
     }
 
     #[test]
@@ -346,7 +504,7 @@ mod tests {
         // Exemple complet, puis vue réduite au contrat (toutes les listes omissibles vides).
         assert!(validator.is_valid(&view_json(example_output())));
         let mut bare = example_output();
-        bare.act.body = TextBody::default();
+        *consolidated_body_mut(&mut bare) = TextBody::default();
         bare.toc = Vec::new();
         bare.toc_total = 0;
         bare.next_toc_offset = None;
@@ -374,8 +532,18 @@ mod tests {
                 "{required}"
             );
         }
-        for optional in ["title", "etat", "next_toc_offset", "note", "aliases", "eli", "authority"]
-        {
+        for optional in [
+            "title",
+            "etat",
+            "next_toc_offset",
+            "note",
+            "aliases",
+            "eli",
+            "authority",
+            "has_consolidated_version",
+            "text",
+            "restricted_access",
+        ] {
             assert!(
                 !schema["required"].as_array().unwrap().contains(&json!(optional)),
                 "{optional}"

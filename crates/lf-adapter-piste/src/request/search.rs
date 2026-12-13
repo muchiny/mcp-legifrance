@@ -337,6 +337,7 @@ fn date_facet(fond: Fond) -> Option<&'static str> {
         Fond::Loda | Fond::Kali | Fond::Acco => Some("DATE_SIGNATURE"),
         Fond::Juri | Fond::Constit | Fond::Cetat => Some("DATE_DECISION"),
         Fond::Cnil => Some("DATE_DELIB"),
+        Fond::Jorf => Some("DATE_PUBLICATION"),
         Fond::Code => None,
     }
 }
@@ -476,6 +477,7 @@ mod tests {
             (Fond::Cnil, "DATE_DELIB"),
             (Fond::Kali, "DATE_SIGNATURE"),
             (Fond::Acco, "DATE_SIGNATURE"),
+            (Fond::Jorf, "DATE_PUBLICATION"),
         ];
         for (fond, facette) in cases {
             let with_range =
@@ -739,6 +741,7 @@ mod tests {
             (Fond::Cnil, Some("DATE_DELIB")),
             (Fond::Kali, Some("DATE_SIGNATURE")),
             (Fond::Acco, Some("DATE_SIGNATURE")),
+            (Fond::Jorf, Some("DATE_PUBLICATION")),
         ];
         assert_eq!(table.len(), Fond::ALL.len());
         for (fond, want) in table {

@@ -18,10 +18,12 @@ use lf_application::ports::{ArticleAt, CorpusError, LegalCorpus};
 use lf_domain::date::VersionDate;
 use lf_domain::entity::{
     Act, ArticleText, ArticleVersion, CodeListing, CompanyAgreement, Convention, Decision,
-    Deliberation, RelatedLinks, SearchHit, SearchPage,
+    Deliberation, JorfAct, RelatedLinks, SearchHit, SearchPage,
 };
 use lf_domain::fond::{Fond, PaginationMode};
-use lf_domain::id::{AccoTextId, ArticleId, CnilTextId, DecisionId, KaliTextId, LegiTextId};
+use lf_domain::id::{
+    AccoTextId, ArticleId, CnilTextId, DecisionId, JorfTextId, KaliTextId, LegiTextId,
+};
 use lf_domain::search::{NumberQuery, SearchQuery};
 use serde::de::DeserializeOwned;
 
@@ -30,7 +32,7 @@ use crate::classify::EndpointKind;
 use crate::dto::search::SearchResponseDto;
 use crate::map::endpoint;
 use crate::map::search::search_page_with_mode;
-use crate::map::{Diagnostics, act, agreement, article, convention, decision, deliberation};
+use crate::map::{Diagnostics, act, agreement, article, convention, decision, deliberation, jorf};
 use crate::request::consult::Consultation;
 use crate::request::search::{search_body, wire_page_for};
 use crate::time::{MonoClock, Sleeper};
@@ -118,6 +120,10 @@ impl<K: MonoClock + Clone, S: Sleeper + Clone> LegalCorpus for PisteCorpus<K, S>
     /// variante.
     async fn get_act(&self, id: &LegiTextId, date: VersionDate) -> Result<Act, CorpusError> {
         self.consult(Consultation::LawDecree(id, date), |dto, diags| act::act(dto, id, diags)).await
+    }
+
+    async fn get_jorf(&self, id: &JorfTextId) -> Result<JorfAct, CorpusError> {
+        self.consult(Consultation::Jorf(id), |dto, diags| jorf::jorf(dto, id, diags)).await
     }
 
     async fn get_article(&self, id: &ArticleId) -> Result<ArticleText, CorpusError> {
@@ -437,6 +443,28 @@ mod tests {
         let agreement = rig.corpus.get_company_agreement(&id).await.unwrap();
         assert_eq!(view(&Mapped::Agreement(agreement)), expected(name, requested));
         assert_eq!(rig.corpus.stats(), stats_after(name, 0));
+    }
+
+    #[tokio::test]
+    async fn consult_jorf_recorded_fixture_maps() {
+        const RAW: &str = include_str!(
+            "../../tests/fixtures/recorded/consult/jorf/mjo/consult-jorf-arrete-taux.json"
+        );
+        let rig = Rig::new().await;
+        token_mock(&rig.server, "tok-1", 1).await;
+        Mock::given(method("POST"))
+            .and(path(format!("{API_BASE}{}", endpoint::JORF)))
+            .and(body_json(json!({"textCid": "JORFTEXT000054341315"})))
+            .respond_with(ResponseTemplate::new(200).set_body_raw(RAW, "application/json"))
+            .up_to_n_times(1)
+            .expect(1)
+            .mount(&rig.server)
+            .await;
+        let id = lf_domain::id::JorfTextId::parse("JORFTEXT000054341315").unwrap();
+        let jorf = rig.corpus.get_jorf(&id).await.unwrap();
+        assert_eq!(jorf.text_id, id);
+        assert_eq!(jorf.has_consolidated_version, Some(true));
+        assert_eq!(jorf.articles.len(), 3);
     }
 
     // ---- /search par le port : pagination, mémo (R12, R13), facettes, gardes, page pleine ------

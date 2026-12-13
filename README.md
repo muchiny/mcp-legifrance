@@ -54,8 +54,8 @@ Vingt-deux outils, tous en lecture seule (`readOnlyHint`) : vingt-et-un interrog
 
 | Outil | Rôle |
 |---|---|
-| `fr_search` | Recherche par mots-clés dans un fonds : LODA (lois et décrets), CODE, JURI (Cour de cassation et cours d'appel), CONSTIT, CETAT, CNIL, KALI (conventions collectives) ou ACCO (accords d'entreprise). Pagination, filtres de dates, version en vigueur à une date. |
-| `fr_get_act` | Table des matières d'un texte (loi, décret, code) à une date donnée. |
+| `fr_search` | Recherche par mots-clés dans un fonds : LODA (lois et décrets), CODE, JORF (Journal officiel, textes initiaux non consolidés), JURI (Cour de cassation et cours d'appel), CONSTIT, CETAT, CNIL, KALI (conventions collectives) ou ACCO (accords d'entreprise). Pagination, filtres de dates, version en vigueur à une date. |
+| `fr_get_act` | Table des matières d'un texte consolidé (`LEGITEXT` : loi, décret, code) à une date donnée, ou texte initial non consolidé d'une publication au Journal officiel (`JORFTEXT`, avec `has_consolidated_version` et garde CRPA `restricted_access`). |
 | `fr_get_text` | Texte d'un article, avec lecture progressive (voir ci-dessous). |
 | `fr_get_decision` | Décision de justice (Cour de cassation, Conseil constitutionnel, Conseil d'État, cours d'appel, tribunaux administratifs). |
 | `fr_get_deliberation` | Délibération de la CNIL. |

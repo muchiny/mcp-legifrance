@@ -6,12 +6,12 @@ expression: schema
   "additionalProperties": false,
   "properties": {
     "date": {
-      "description": "Version date YYYY-MM-DD (default: the version named by a suffixed text_id, else today in Paris).",
+      "description": "LEGITEXT only: version date YYYY-MM-DD (default: suffixed text_id, else today in Paris).",
       "format": "date",
       "type": "string"
     },
     "text_id": {
-      "description": "A LEGITEXT... id (from fr_search on LODA or CODE).",
+      "description": "A LEGITEXT... (consolidated) or JORFTEXT... (Journal officiel) id.",
       "type": "string"
     },
     "toc_limit": {

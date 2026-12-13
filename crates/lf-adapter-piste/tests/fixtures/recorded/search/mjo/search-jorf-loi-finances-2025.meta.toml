@@ -1,0 +1,14 @@
+endpoint = "/search"
+request = "{\"fond\":\"JORF\",\"recherche\":{\"champs\":[{\"typeChamp\":\"ALL\",\"criteres\":[{\"typeRecherche\":\"TOUS_LES_MOTS_DANS_UN_CHAMP\",\"valeur\":\"loi de finances\",\"operateur\":\"ET\"}],\"operateur\":\"ET\"}],\"filtres\":[{\"facette\":\"DATE_PUBLICATION\",\"dates\":{\"start\":\"2025-01-01\",\"end\":\"2025-12-31\"}}],\"pageNumber\":1,\"pageSize\":5,\"operateur\":\"ET\",\"sort\":\"PERTINENCE\",\"typePagination\":\"DEFAUT\"}}"
+env = "production"
+captured_at = "2026-12-13T00:15:29Z"
+http_status = 200
+content_type = "application/json"
+elapsed_ms = 100
+bytes_raw = 22977
+sha256_raw = "1fad03eb2a3101f831bde5cb9a298683bf0c7a018cdb01a8317af2167c16d440"
+sha256_file = "1fad03eb2a3101f831bde5cb9a298683bf0c7a018cdb01a8317af2167c16d440"
+mojibake_detected = false
+redactions = []
+tool = "sondes.sh MJO 1.10.0"
+license = "Licence Ouverte 2.0 — source : Légifrance / DILA"
