@@ -40,7 +40,7 @@ use crate::{
     input::ResolveInput,
     messages,
     output::resolve::ResolveOutput,
-    ports::{Clock, LegalCorpus, TaxDoctrine},
+    ports::{Clock, EuropeanLaw, LegalCorpus, TaxDoctrine},
     tools::ToolName,
 };
 
@@ -50,18 +50,25 @@ const TOOL: ToolName = ToolName::FR_RESOLVE;
 pub(crate) const CITATION_MAX_CHARS: usize = 1_000;
 
 /// Cas d'usage `fr_resolve`.
-pub(crate) struct ResolveUseCase<'a, C: LegalCorpus, D: TaxDoctrine, K: Clock> {
+pub(crate) struct ResolveUseCase<'a, C: LegalCorpus, D: TaxDoctrine, E: EuropeanLaw, K: Clock> {
     corpus: &'a C,
     doctrine: &'a D,
+    eu_law: &'a E,
     clock: &'a K,
     proof: Proof,
 }
 
-impl<'a, C: LegalCorpus, D: TaxDoctrine, K: Clock> ResolveUseCase<'a, C, D, K> {
+impl<'a, C: LegalCorpus, D: TaxDoctrine, E: EuropeanLaw, K: Clock> ResolveUseCase<'a, C, D, E, K> {
     /// `proof` est ce que prouve l'absence dans la source interrogée : dans le bac à sable de PISTE
     /// ou dans l'instantané local, l'absence d'un enregistrement a la note de cette source.
-    pub(crate) const fn new(corpus: &'a C, doctrine: &'a D, clock: &'a K, proof: Proof) -> Self {
-        Self { corpus, doctrine, clock, proof }
+    pub(crate) const fn new(
+        corpus: &'a C,
+        doctrine: &'a D,
+        eu_law: &'a E,
+        clock: &'a K,
+        proof: Proof,
+    ) -> Self {
+        Self { corpus, doctrine, eu_law, clock, proof }
     }
 
     /// Résout la première citation de `input.citation`.
@@ -143,7 +150,7 @@ impl<'a, C: LegalCorpus, D: TaxDoctrine, K: Clock> ResolveUseCase<'a, C, D, K> {
         } else {
             CodeTable::empty()
         };
-        Resolver::with_doctrine(self.corpus, self.doctrine, today, &codes)
+        Resolver::with_sources(self.corpus, self.doctrine, self.eu_law, today, &codes)
             .resolve_ref(item, date)
             .await
             .outcome
@@ -268,7 +275,15 @@ mod tests {
         input: ResolveInput,
     ) -> Result<ResolveOutput, AppError> {
         let clock = clock();
-        ResolveUseCase::new(corpus, &crate::ports::NoDoctrine, &clock, proof).execute(input).await
+        ResolveUseCase::new(
+            corpus,
+            &crate::ports::NoDoctrine,
+            &crate::ports::NoEuropeanLaw,
+            &clock,
+            proof,
+        )
+        .execute(input)
+        .await
     }
 
     async fn resolve(corpus: &FakeCorpus, citation: &str) -> ResolveOutput {
@@ -623,8 +638,13 @@ mod tests {
             Utc.with_ymd_and_hms(1400, 1, 1, 0, 0, 0).unwrap(),
             CivilDate::new(1400, 1, 1).unwrap(),
         );
-        let usecase =
-            ResolveUseCase::new(&corpus, &crate::ports::NoDoctrine, &clock, Proof::Production);
+        let usecase = ResolveUseCase::new(
+            &corpus,
+            &crate::ports::NoDoctrine,
+            &crate::ports::NoEuropeanLaw,
+            &clock,
+            Proof::Production,
+        );
         let error = usecase.execute(input("art. 9 c. civ.", None)).await.unwrap_err();
         assert_eq!(error.message(), "the clock is outside the supported date range.");
         assert_eq!(error.code(), Some(ErrorCode::ConfigError));
@@ -797,10 +817,16 @@ mod tests {
         let doctrine = FakeDoctrine::new();
         doctrine.push_get(Ok(vec![bofip::doc(3369, "Doctrine fiscale.")]));
         let clock = clock();
-        let out = ResolveUseCase::new(&corpus, &doctrine, &clock, Proof::Production)
-            .execute(input("BOI-ENR-DMTG-10-50-20", None))
-            .await
-            .unwrap();
+        let out = ResolveUseCase::new(
+            &corpus,
+            &doctrine,
+            &crate::ports::NoEuropeanLaw,
+            &clock,
+            Proof::Production,
+        )
+        .execute(input("BOI-ENR-DMTG-10-50-20", None))
+        .await
+        .unwrap();
         assert_eq!(out.interpreted_as.as_deref(), Some("BOI-ENR-DMTG-10-50-20"));
         assert_eq!(out.candidates.len(), 1);
         assert_eq!(out.candidates[0].kind, CandidateKind::Bofip);
@@ -812,6 +838,73 @@ mod tests {
         assert_eq!(off.interpreted_as.as_deref(), Some("BOI-ENR-DMTG-10-50-20"));
         assert_eq!(off.candidates, []);
         assert_eq!(off.notes, [Note::BofipDisabled]);
+        assert_eq!(corpus.calls(), 0);
+    }
+
+    #[tokio::test]
+    async fn eu_citation_resolves_without_piste_and_degrades_when_off() {
+        use crate::ports::EuLawError;
+        use crate::testing::{FakeEuropeanLaw, fixtures::eu};
+
+        let corpus = FakeCorpus::new();
+        let eu_law = FakeEuropeanLaw::new();
+        eu_law.push_get(Ok(eu::doc("Article 17 — Droit à l'effacement.")));
+        let clock = clock();
+        let out = ResolveUseCase::new(
+            &corpus,
+            &crate::ports::NoDoctrine,
+            &eu_law,
+            &clock,
+            Proof::Production,
+        )
+        .execute(input("Le règlement (UE) 2016/679 du 27 avril 2016 (RGPD), art. 17", None))
+        .await
+        .unwrap();
+        assert_eq!(out.interpreted_as.as_deref(), Some("CELEX:32016R0679"));
+        assert_eq!(out.candidates.len(), 1);
+        assert_eq!(out.candidates[0].kind, CandidateKind::Eu);
+        assert_eq!(out.candidates[0].record.id.as_str(), "CELEX:32016R0679");
+        assert_eq!(out.notes, [Note::EuActOnly]);
+        assert_eq!(corpus.calls(), 0);
+
+        // NotFound -> unresolvable avec Note::EuNotFound.
+        eu_law.push_get(Err(EuLawError::NotFound));
+        let missing = ResolveUseCase::new(
+            &corpus,
+            &crate::ports::NoDoctrine,
+            &eu_law,
+            &clock,
+            Proof::Production,
+        )
+        .execute(input("ECLI:EU:C:2020:559", None))
+        .await
+        .unwrap();
+        assert_eq!(missing.candidates, []);
+        assert_eq!(missing.notes, [Note::EuNotFound { id: "ECLI:EU:C:2020:559".to_owned() }]);
+
+        // Erreur amont -> unresolvable avec Note::NotChecked(Upstream).
+        eu_law.push_get(Err(EuLawError::Timeout));
+        let err = ResolveUseCase::new(
+            &corpus,
+            &crate::ports::NoDoctrine,
+            &eu_law,
+            &clock,
+            Proof::Production,
+        )
+        .execute(input("HUDOC:001-145240", None))
+        .await
+        .unwrap();
+        assert_eq!(err.candidates, []);
+        assert_eq!(
+            err.notes,
+            [Note::NotChecked { reason: crate::citation::NotCheckedReason::Upstream }]
+        );
+
+        // Source coupée : aucun candidat, Note::EuDisabled, 0 appel PISTE.
+        let off = resolve(&corpus, "CELEX:32016R0679").await;
+        assert_eq!(off.interpreted_as.as_deref(), Some("CELEX:32016R0679"));
+        assert_eq!(off.candidates, []);
+        assert_eq!(off.notes, [Note::EuDisabled]);
         assert_eq!(corpus.calls(), 0);
     }
 

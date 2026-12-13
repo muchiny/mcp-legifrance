@@ -284,7 +284,7 @@ mod tests {
                     },
                     {
                         "relation": "applies_text",
-                        "kind": "unsupported",
+                        "kind": "eu",
                         "citation": "directive 85/374/CEE du Conseil du 25 juillet 1985"
                     },
                     {

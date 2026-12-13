@@ -53,6 +53,7 @@ impl<
                 ResolveUseCase::new(
                     &self.corpus,
                     &self.doctrine,
+                    &self.eu_law,
                     &self.clock,
                     self.settings.proof(),
                 )

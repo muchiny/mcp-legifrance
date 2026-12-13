@@ -15,8 +15,11 @@
 use crate::citation::dict::courts::{CcType, CeFormation};
 use crate::citation::normalize::Normalized;
 use crate::citation::scan::{Anchor, AnchorClass};
-use crate::citation::types::{CitationRef, EcliFamily, Flag, UnsupportedCite, UnsupportedFamily};
+use crate::citation::types::{
+    CitationRef, EcliFamily, EuCite, Flag, UnsupportedCite, UnsupportedFamily,
+};
 use crate::ecli::Ecli;
+use crate::eu::{EuDocId, EuEcli};
 
 use super::Candidate;
 use super::cassation::lex::{self, Cur, Hit};
@@ -130,6 +133,8 @@ fn ecli(c: &Cur<'_>, s: usize) -> Option<Hit> {
     let text = c.text(s, end).to_uppercase();
     let value = if c.text(p, p + 2).eq_ignore_ascii_case("FR") {
         CitationRef::Ecli(Ecli::parse(&text).ok()?)
+    } else if let Ok(eu_ecli) = EuEcli::parse(&text) {
+        CitationRef::Eu(EuCite { id: EuDocId::Ecli(eu_ecli), article_mentioned: false })
     } else {
         CitationRef::Unsupported(UnsupportedCite {
             family: UnsupportedFamily::ForeignEcli,
@@ -254,15 +259,33 @@ mod tests {
     }
 
     #[test]
-    fn foreign_ecli_p159_is_unsupported() {
+    fn eu_ecli_is_resolvable_and_national_foreign_ecli_stays_unsupported() {
         let input = "ECLI:EU:C:2024:216";
         let got = only(run(scan, input, &[(EcliA, "ECLI")]));
         assert_eq!(matched(input, &got), input);
         assert_eq!(
             got.value,
+            CitationRef::Eu(EuCite {
+                id: EuDocId::parse("ECLI:EU:C:2024:216").unwrap(),
+                article_mentioned: false,
+            })
+        );
+        assert_eq!(got.flags.list, []);
+
+        let echr = "ECLI:CE:ECHR:2014:0701JUD004383511";
+        let got_echr = only(run(scan, echr, &[(EcliA, "ECLI")]));
+        assert_eq!(
+            got_echr.value,
+            CitationRef::Eu(EuCite { id: EuDocId::parse(echr).unwrap(), article_mentioned: false })
+        );
+
+        let german = "ECLI:DE:BGH:2020:040320BIZR123.19.0";
+        let got_de = only(run(scan, german, &[(EcliA, "ECLI")]));
+        assert_eq!(
+            got_de.value,
             CitationRef::Unsupported(UnsupportedCite {
                 family: UnsupportedFamily::ForeignEcli,
-                key: Some("ECLI:EU:C:2024:216".into()),
+                key: Some(german.into()),
             })
         );
     }

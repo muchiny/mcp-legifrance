@@ -1103,7 +1103,7 @@ mod worst_case {
                 0,
             ),
             case(
-                "directive 85/374/CEE du Conseil du 25 juillet 1985",
+                "Art. 267 TFUE",
                 Unresolvable,
                 "EU law is not on Légifrance (see EUR-Lex / HUDOC).",
                 0,

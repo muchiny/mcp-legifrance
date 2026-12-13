@@ -28,7 +28,7 @@ use crate::{
 /// Description de l'outil (4 phrases ; 05 §5.10, ADR-0042). « for example » et non « e.g. » :
 /// le contrôle de `xtask` compte chaque point suivi d'une espace pour une fin de phrase. Elle cite
 /// `fr_verify_citations`, pour le texte entier, et le motif `fr_get_*` des outils de lecture.
-pub(crate) const DESCRIPTION: &str = "Turn one free-text legal citation into Légifrance or BOFiP ids, for example \"article 1240 du code civil\", \"loi n° 78-17 du 6 janvier 1978\", \"Cass. civ. 1re, 4 juin 2025, n° 24-13.470\", an ECLI or \"BOI-ENR-DMTG-10-50-20\". Returns `candidates` (id, kind, citation, source_url, confidence high/medium/low), best first; nothing is guessed or fabricated, and an empty list comes with a `note` saying why. Pass `date` (YYYY-MM-DD, default: today in Paris) for the article or BOFiP version in force on that day. Then open a candidate with the fr_get_* tool for its kind; to check all citations of a text at once use fr_verify_citations.";
+pub(crate) const DESCRIPTION: &str = "Turn one free-text legal citation into Légifrance, BOFiP or EU/ECHR ids, for example \"article 1240 du code civil\", \"loi n° 78-17 du 6 janvier 1978\", \"Cass. civ. 1re, 4 juin 2025, n° 24-13.470\", an ECLI, \"BOI-ENR-DMTG-10-50-20\" or \"règlement (UE) 2016/679\". Returns `candidates` (id, kind, citation, source_url, confidence high/medium/low), best first; nothing is guessed or fabricated, and an empty list comes with a `note` saying why. Pass `date` (YYYY-MM-DD, default: today in Paris) for the article or BOFiP version in force on that day. Then open a candidate with the fr_get_* tool for its kind; to check all citations of a text at once use fr_verify_citations.";
 
 #[tool_router(router = resolve_router, vis = "pub(crate)")]
 impl<
@@ -320,7 +320,7 @@ mod tests {
 
         let description = tool.description.as_deref().unwrap();
         assert_eq!(description, DESCRIPTION);
-        assert_eq!(description.chars().count(), 629, "05 §5.10, ADR-0042");
+        assert_eq!(description.chars().count(), 665, "05 §5.10, ADR-0042 + EU");
         // Une phrase finit par un point suivi d'une espace et d'une majuscule (« Cass. civ. » non).
         let chars: Vec<char> = description.chars().collect();
         let boundaries =
@@ -372,6 +372,43 @@ mod tests {
         assert_eq!(content["interpreted_as"], "BOI-ENR-DMTG-10-50-20");
         assert_eq!(content["candidates"][0]["id"], "BOI-ENR-DMTG-10-50-20");
         assert_eq!(content["candidates"][0]["kind"], "bofip");
+        assert_eq!(content["candidates"][0]["confidence"], "high");
+        assert_eq!(fixture.corpus.calls(), 0);
+    }
+
+    #[tokio::test]
+    async fn resolves_eu_citation_over_the_wire_without_piste_calls() {
+        use lf_domain::eu::{
+            CelexId, EuDoc, EuDocId, EuLanguage, EuResourceKind, EuSource, EuSourceUrl, eu_citation,
+        };
+
+        let fixture = Fixture::default();
+        let celex = CelexId::parse("32016R0679").unwrap();
+        let id = EuDocId::Celex(celex.clone());
+        let date = CivilDate::new(2016, 4, 27);
+        let title = "Règlement (UE) 2016/679 (RGPD)".to_owned();
+        fixture.eu_law.push_get(Ok(EuDoc {
+            citation: eu_citation(EuSource::EurLex, &id, &title, date, None, Some(&celex)),
+            source_url: EuSourceUrl::for_celex(&celex, EuLanguage::Fr),
+            id,
+            source: EuSource::EurLex,
+            kind: EuResourceKind::Regulation,
+            title,
+            date,
+            ecli: None,
+            celex: Some(celex),
+            language: EuLanguage::Fr,
+            fallback_from: None,
+            respondent: None,
+            articles: Vec::new(),
+            text: LongText::from_plain("Article 17 : Droit à l'effacement.").unwrap(),
+        }));
+        let result = call(&fixture, &json!({"citation": "règlement (UE) 2016/679"})).await;
+        assert_eq!(result.is_error, Some(false));
+        let content = result.structured_content.unwrap();
+        assert_eq!(content["interpreted_as"], "CELEX:32016R0679");
+        assert_eq!(content["candidates"][0]["id"], "CELEX:32016R0679");
+        assert_eq!(content["candidates"][0]["kind"], "eu");
         assert_eq!(content["candidates"][0]["confidence"], "high");
         assert_eq!(fixture.corpus.calls(), 0);
     }

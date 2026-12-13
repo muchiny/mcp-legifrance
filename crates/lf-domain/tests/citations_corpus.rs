@@ -422,6 +422,10 @@ fn project(c: &Spanned<CitationRef>) -> Value {
             "id": b.id.as_str(), "version_date": iso(b.version_date),
             "paragraph": opt(b.paragraph),
         }),
+        CitationRef::Eu(e) => json!({
+            "id": e.id.canonical(),
+            "article_mentioned": e.article_mentioned,
+        }),
         CitationRef::Unsupported(u) => {
             json!({"family": u.family.code(), "key": opt(u.key.clone())})
         }
@@ -1023,8 +1027,15 @@ fn ecli_forms_of_annex_b_4_10() {
         ),
         // Casse indifférente en entrée.
         row("ecli:fr:cc:2025:2025.1173.qpc", json!({"kind": "Ecli", "country": "FR"})),
-        // Un autre pays est hors périmètre (P159).
-        row("ECLI:EU:C:2024:216", json!({"kind": "Unsupported", "family": "ecli_etranger"})),
+        // Un ECLI européen (CJUE/CEDH) est résoluble (P159) ; un ECLI national étranger reste hors périmètre.
+        row(
+            "ECLI:EU:C:2024:216",
+            json!({"kind": "Eu", "id": "ECLI:EU:C:2024:216", "article_mentioned": false}),
+        ),
+        row(
+            "ECLI:DE:BGH:2020:040320BIZR123.19.0",
+            json!({"kind": "Unsupported", "family": "ecli_etranger"}),
+        ),
         // N10 : ECLI tronqué.
         nothing("ECLI:FR:CCASS:2025"),
         // N11 à N13 : drapeaux.
@@ -1569,18 +1580,28 @@ fn official_journal_nor_eli_and_ids_of_annex_b_4_13() {
 fn sinks_of_annex_b_4_14() {
     let unsupported = |family: &str| json!({"kind": "Unsupported", "family": family});
     let table = vec![
-        row("directive 85/374/CEE du Conseil du 25 juillet 1985", unsupported("UE")),
-        row("Règlement (UE) 2016/679", unsupported("UE")),
+        row(
+            "directive 85/374/CEE du Conseil du 25 juillet 1985",
+            json!({"kind": "Eu", "id": "CELEX:31985L0374", "article_mentioned": false}),
+        ),
+        row(
+            "Règlement (UE) 2016/679",
+            json!({"kind": "Eu", "id": "CELEX:32016R0679", "article_mentioned": false}),
+        ),
         row("CJUE, 4 octobre 2024, C-740/22", unsupported("CJUE")),
         row("CEDH, 4 octobre 2024, req. n° 12345/20", unsupported("CEDH")),
         // N33 : le Recueil Dalloz n'est pas un article.
         row("D. 2016, p. 1234", unsupported("doctrine")),
         row("JCP G 2016, 1234", unsupported("doctrine")),
-        row("ECLI:EU:C:2024:216", unsupported("ecli_etranger")),
-        // Un article cité d'une directive est englobé dans le puits.
+        row(
+            "ECLI:EU:C:2024:216",
+            json!({"kind": "Eu", "id": "ECLI:EU:C:2024:216", "article_mentioned": false}),
+        ),
+        row("ECLI:DE:BGH:2020:040320BIZR123.19.0", unsupported("ecli_etranger")),
+        // Un article cité d'une directive est englobé dans l'acte européen résoluble.
         row(
             "Article 10 de la directive 85/374/CEE du Conseil du 25 juillet 1985",
-            unsupported("UE"),
+            json!({"kind": "Eu", "id": "CELEX:31985L0374", "article_mentioned": true}),
         ),
     ];
     run_table("§4.14 puits", &table);

@@ -330,7 +330,11 @@ fn article_only(raw: &str) -> Option<String> {
 /// (balises et entités retirées), sur une ligne et borné. `None` si ce texte est vide une fois
 /// nettoyé.
 fn shown(value: &CitationRef, raw: &str) -> Option<String> {
-    canonical(value).or_else(|| clean_field(Some(raw))).and_then(|text| one_line(&text))
+    let text = match value {
+        CitationRef::Eu(_) => clean_field(Some(raw)),
+        _ => canonical(value).or_else(|| clean_field(Some(raw))),
+    };
+    text.and_then(|text| one_line(&text))
 }
 
 /// L'acte visé par la citation et l'article de cet acte, s'il est désigné.
@@ -346,6 +350,9 @@ fn identity(value: &CitationRef, citation: &str) -> (String, Option<String>) {
             let act = canonical(&CitationRef::Text(text.clone()));
             let act = act.map_or(lower.clone(), |form| form.to_lowercase());
             (format!("text:{act}"), Some(lower))
+        }
+        CitationRef::Eu(eu) => {
+            (format!("eu:{}", eu.id.canonical().to_lowercase()), leading_article(citation))
         }
         CitationRef::Unsupported(unsupported) => {
             let key = unsupported.key.as_deref().map_or(lower.clone(), str::to_lowercase);
@@ -692,12 +699,24 @@ mod tests {
                 ("cites_case_law", "decision", "Cass. 1re civ., 25 mai 2023, n° 21-23.174"),
                 (
                     "applies_text",
-                    "unsupported",
+                    "eu",
                     "Article 10 de la directive 85/374/CEE du Conseil, du 25 juillet 1985"
                 ),
             ]
         );
         assert!(out.iter().all(|link| link.id.is_none() && link.source_url.is_none()));
+        // Un puits `Unsupported` (avec et sans clé) est aussi dédoublonné proprement.
+        let unsupported = links_of(
+            Some("CJUE, 6 octobre 2015, Schrems, C-362/14 ; Art. 267 TFUE"),
+            &["Art. 267 TFUE".to_owned()],
+        );
+        assert_eq!(
+            shape(&unsupported),
+            [
+                ("applies_text", "unsupported", "CJUE, 6 octobre 2015, Schrems, C-362/14"),
+                ("applies_text", "unsupported", "Art. 267 TFUE"),
+            ]
+        );
     }
 
     /// ADR-0042 (révision d'U03) : sans code reconnu (ou lettre collée), un suffixe minuscule reste
@@ -1223,13 +1242,13 @@ mod tests {
                 ("applies_text", "code_article", "Code de procédure civile, art. 16"),
                 (
                     "applies_text",
-                    "unsupported",
+                    "eu",
                     "article 19 du règlement n° 861/2007 du Parlement européen et du Conseil du 11 \
                      juillet 2007"
                 ),
                 (
                     "applies_text",
-                    "unsupported",
+                    "eu",
                     "directive 2005/29/CE du Parlement européen et du Conseil du 11 mai 2005"
                 ),
                 ("applies_text", "code_article", "article L. 120-1"),

@@ -33,7 +33,7 @@ use futures::lock::Mutex;
 use lf_domain::{
     citation::{
         Ambiguity, ArticleNum, ArticleRef, BofipCite, CaseNumber, CitationRef, CnilCite,
-        CnilNumber, CodeRef, Confidence, ConventionCite, Court, DecisionCite, Flag,
+        CnilNumber, CodeRef, Confidence, ConventionCite, Court, DecisionCite, EuCite, Flag,
         LegifranceIdRef, Resolvability, Spanned, TextCite, TextNature, TextNumber, UnresolvableWhy,
         UnsupportedFamily, VersionQualifier,
         dict::courts::{CaaSeat, CassChamber, CcType},
@@ -44,6 +44,7 @@ use lf_domain::{
     doctrine::{BoiId, DoctrineDoc, is_before_bofip_epoch},
     ecli::Ecli,
     entity::{Act, ArticleText, CodeListing, Decision, SearchHit, Toc, TocArticle, TocNode},
+    eu::{EuDocId, EuLanguage},
     fond::Fond,
     id::{ArticleId, CnilTextId, DecisionId, DocumentId, LegiTextId},
     search::{
@@ -60,7 +61,8 @@ use super::{
     policy::{self, Absence, CONSULT_LIMIT, Family, MAX_CANDIDATES, fold_line, fold_words},
 };
 use crate::ports::{
-    ArticleAt, CorpusError, DoctrineError, LegalCorpus, NoDoctrine, PisteEnvironment, TaxDoctrine,
+    ArticleAt, CorpusError, DoctrineError, EuLawError, EuropeanLaw, LegalCorpus, NoDoctrine,
+    NoEuropeanLaw, PisteEnvironment, TaxDoctrine,
 };
 
 /// Ce que la résolution d'une citation a établi.
@@ -407,12 +409,22 @@ fn unresolvable_why(item: &Spanned<CitationRef>, why: UnresolvableWhy) -> Resolu
 
 /// Source de doctrine coupée partagée par [`Resolver::new`].
 #[cfg(test)]
+#[cfg(test)]
 const NO_DOCTRINE: NoDoctrine = NoDoctrine;
+#[cfg(test)]
+const NO_EU_LAW: NoEuropeanLaw = NoEuropeanLaw;
 
-/// Moteur de résolution : un corpus, une source BOFiP, le jour et la liste des codes.
-pub(crate) struct Resolver<'a, C: LegalCorpus, D: TaxDoctrine = NoDoctrine> {
+/// Moteur de résolution : un corpus, une source BOFiP, une source droit européen, le jour et la
+/// liste des codes.
+pub(crate) struct Resolver<
+    'a,
+    C: LegalCorpus,
+    D: TaxDoctrine = NoDoctrine,
+    E: EuropeanLaw = NoEuropeanLaw,
+> {
     corpus: &'a C,
     doctrine: &'a D,
+    eu_law: &'a E,
     today: VersionDate,
     codes: &'a CodeTable,
     /// Sommaires lus pendant cet appel (U10).
@@ -497,22 +509,37 @@ struct SeatCheck {
 }
 
 #[cfg(test)]
-impl<'a, C: LegalCorpus> Resolver<'a, C, NoDoctrine> {
-    /// Moteur sans source BOFiP (utilisé par les tests unitaires hors BOFiP).
+impl<'a, C: LegalCorpus> Resolver<'a, C, NoDoctrine, NoEuropeanLaw> {
+    /// Moteur sans source BOFiP ni droit européen (utilisé par les tests unitaires Légifrance).
     pub(crate) fn new(corpus: &'a C, today: VersionDate, codes: &'a CodeTable) -> Self {
-        Self::with_doctrine(corpus, &NO_DOCTRINE, today, codes)
+        Self::with_sources(corpus, &NO_DOCTRINE, &NO_EU_LAW, today, codes)
     }
 }
 
-impl<'a, C: LegalCorpus, D: TaxDoctrine> Resolver<'a, C, D> {
-    /// Moteur complet : corpus Légifrance, source BOFiP, jour de Paris et table des codes.
+#[cfg(test)]
+impl<'a, C: LegalCorpus, D: TaxDoctrine> Resolver<'a, C, D, NoEuropeanLaw> {
+    /// Moteur avec BOFiP et sans droit européen (tests unitaires BOFiP).
     pub(crate) fn with_doctrine(
         corpus: &'a C,
         doctrine: &'a D,
         today: VersionDate,
         codes: &'a CodeTable,
     ) -> Self {
-        Self { corpus, doctrine, today, codes, acts: Mutex::default() }
+        Self::with_sources(corpus, doctrine, &NO_EU_LAW, today, codes)
+    }
+}
+
+impl<'a, C: LegalCorpus, D: TaxDoctrine, E: EuropeanLaw> Resolver<'a, C, D, E> {
+    /// Moteur complet : corpus Légifrance, source BOFiP, source droit européen, jour de Paris et
+    /// table des codes.
+    pub(crate) fn with_sources(
+        corpus: &'a C,
+        doctrine: &'a D,
+        eu_law: &'a E,
+        today: VersionDate,
+        codes: &'a CodeTable,
+    ) -> Self {
+        Self { corpus, doctrine, eu_law, today, codes, acts: Mutex::default() }
     }
 
     /// Résout une citation. `at` est la date de version voulue par l'appelant (la date de
@@ -554,6 +581,7 @@ impl<'a, C: LegalCorpus, D: TaxDoctrine> Resolver<'a, C, D> {
             CitationRef::Eli(eli) => self.eli(eli).await,
             CitationRef::LegifranceId(id) => self.legifrance_id(id).await,
             CitationRef::Bofip(bofip) => self.bofip(bofip, at).await,
+            CitationRef::Eu(eu) => self.eu(eu).await,
             CitationRef::TextArticle { text: None, .. }
             | CitationRef::Jorf(_)
             | CitationRef::Unsupported(_) => not_supported("this kind of citation"),
@@ -633,6 +661,24 @@ impl<'a, C: LegalCorpus, D: TaxDoctrine> Resolver<'a, C, D> {
         Resolution {
             outcome: Outcome::Verified {
                 record: ResolvedRecord::of_doctrine(&doc),
+                confidence: Confidence::High,
+                note,
+            },
+            official,
+        }
+    }
+
+    /// Résout une citation européenne via `EuropeanLaw` (CELLAR / EUR-Lex ou HUDOC, 0 appel PISTE).
+    async fn eu(&self, cite: &EuCite) -> Resolution {
+        let doc = match self.eu_law.get(&cite.id, EuLanguage::Fr).await {
+            Ok(doc) => doc,
+            Err(error) => return eu_err(&cite.id, &error),
+        };
+        let note = cite.article_mentioned.then_some(Note::EuActOnly);
+        let official = (!doc.text.is_empty()).then(|| doc.text.as_str().to_owned());
+        Resolution {
+            outcome: Outcome::Verified {
+                record: ResolvedRecord::of_eu(&doc),
                 confidence: Confidence::High,
                 note,
             },
@@ -1487,6 +1533,17 @@ fn doctrine_err(id: &BoiId, date: Option<CivilDate>, error: &DoctrineError) -> R
     let note = match error {
         DoctrineError::NotFound => Note::BofipNotFound { id: id.as_str().to_owned(), date },
         DoctrineError::Disabled => Note::BofipDisabled,
+        _ => Note::NotChecked { reason: NotCheckedReason::Upstream },
+    };
+    Resolution::unresolvable(note)
+}
+
+/// Traduit un échec du port `EuropeanLaw` en issue `Unresolvable` (0 dégradation des citations
+/// Légifrance ou BOFiP voisines).
+fn eu_err(id: &EuDocId, error: &EuLawError) -> Resolution {
+    let note = match error {
+        EuLawError::NotFound => Note::EuNotFound { id: id.canonical() },
+        EuLawError::Disabled => Note::EuDisabled,
         _ => Note::NotChecked { reason: NotCheckedReason::Upstream },
     };
     Resolution::unresolvable(note)

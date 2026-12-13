@@ -110,7 +110,7 @@
   "server_version": "1.11.0",
   "sizes": {
     "instructions_chars": 3896,
-    "tools_list_bytes": 70304
+    "tools_list_bytes": 70343
   },
   "skills": {
     "calculer-un-delai": {
@@ -188,14 +188,14 @@
         "description": "Contrôler les références juridiques françaises déjà écrites dans un document ou une réponse (contrat, courrier, brouillon, réponse à relire). À charger pour « vérifie les articles cités dans ce contrat, ce courrier, ce brouillon, cette réponse », « ces articles existent-ils », « le bailleur, l'employeur, l'assureur, l'avocat ou l'administration cite tel article, est-ce exact », « cette convention collective dit-elle bien cela ». Extrait les références (articles, lois, décisions, BOI), vérifie qu'elles existent et qu'elles sont en vigueur, puis lit chaque texte pour voir s'il dit ce qu'on lui prête. Ne contrôle pas la validité d'une clause. Ne pas charger quand aucune référence n'est écrite ou qu'il faut juger le fond (« que dit la loi sur », « est-ce légal », « cette clause est-elle valable », « quel délai »), ni pour une décision de justice à analyser, ni pour une aide ou une démarche.",
         "files": {
           "SKILL.md": {
-            "sha256": "d43698728ab245decb35abdf76c04a0d6398e7018a52fe115d18145d6a3be13c",
-            "size": 10283
+            "sha256": "9d33ceca39e205f64d8dabfdd3200de1af3274ae9c0aa043b535b6a6206f6842",
+            "size": 10814
           }
         },
         "name": "verifier-des-citations",
         "uri": "skill://verifier-des-citations/SKILL.md"
       },
-      "sha256": "ad245ff6e41412e2f4488c7649b79f50c4800ffaffc83cc7ec38f50078357241"
+      "sha256": "8a79dc7b0ecbe899057a4e988673b258dd573ad125b3bb49a6987fbd3ed38e61"
     },
     "verifier-une-regle-de-droit": {
       "descriptor": {
@@ -212,7 +212,7 @@
       "sha256": "2ce2f599179e9f66561c7d347d5ac0f1d7a6202db88eb13b0907470e89fd3a3e"
     }
   },
-  "surface_sha256": "2944b2a809afbf4cd983ebc02cb5c8eaad0f6586e54420ab467088cf435502f6",
+  "surface_sha256": "af82804f03da514c9846e100d79f27a4d646616136e22ed1fd565348ad3243e2",
   "tools": {
     "fr_compute_deadline": {
       "descriptor": {
@@ -2635,7 +2635,7 @@
           "readOnlyHint": true,
           "title": "Resolve a legal citation"
         },
-        "description": "Turn one free-text legal citation into Légifrance or BOFiP ids, for example \"article 1240 du code civil\", \"loi n° 78-17 du 6 janvier 1978\", \"Cass. civ. 1re, 4 juin 2025, n° 24-13.470\", an ECLI or \"BOI-ENR-DMTG-10-50-20\". Returns `candidates` (id, kind, citation, source_url, confidence high/medium/low), best first; nothing is guessed or fabricated, and an empty list comes with a `note` saying why. Pass `date` (YYYY-MM-DD, default: today in Paris) for the article or BOFiP version in force on that day. Then open a candidate with the fr_get_* tool for its kind; to check all citations of a text at once use fr_verify_citations.",
+        "description": "Turn one free-text legal citation into Légifrance, BOFiP or EU/ECHR ids, for example \"article 1240 du code civil\", \"loi n° 78-17 du 6 janvier 1978\", \"Cass. civ. 1re, 4 juin 2025, n° 24-13.470\", an ECLI, \"BOI-ENR-DMTG-10-50-20\" or \"règlement (UE) 2016/679\". Returns `candidates` (id, kind, citation, source_url, confidence high/medium/low), best first; nothing is guessed or fabricated, and an empty list comes with a `note` saying why. Pass `date` (YYYY-MM-DD, default: today in Paris) for the article or BOFiP version in force on that day. Then open a candidate with the fr_get_* tool for its kind; to check all citations of a text at once use fr_verify_citations.",
         "inputSchema": {
           "additionalProperties": false,
           "properties": {
@@ -2720,7 +2720,7 @@
         },
         "title": "Resolve a legal citation"
       },
-      "sha256": "96488817bfbdb9f09d2a511ba7949763951b9dd24683642f6c1c3eb5c45a0202"
+      "sha256": "25f3713e0daf0d008b62adcdbe98a4dcf89b682ef88209338b19979e0c83ddf8"
     },
     "fr_search": {
       "descriptor": {
@@ -3799,7 +3799,7 @@
           "readOnlyHint": true,
           "title": "Verify legal citations"
         },
-        "description": "Check every legal citation found in a text of up to 20,000 characters, for example a draft answer, against Légifrance and BOFiP. Recognises code articles (a bare number needs article/art.; one prefixed by L, R or D does not), laws and decrees, court decisions, ECLI, CNIL deliberations, collective agreements and BOFiP (BOI-...) references; found=0 does not prove that a text cites nothing. For each citation returns its `span`, a `status` (verified, not_found, ambiguous, unresolvable or invalid), the official record when found and a `note` explaining any mismatch; `verified` means the article exists, not that it says what the draft claims. A quoted excerpt is compared with the official text (`quote`) only when it is glued to the citation: no `quote` means NOT checked. It checks the first `max_citations` (default 50); if `truncated` is true, call again on the rest of the text. Use it before giving the user an answer that cites law; for a single citation fr_resolve is lighter.",
+        "description": "Check every legal citation found in a text of up to 20,000 characters, for example a draft answer, against Légifrance, BOFiP and EU/ECHR law. Recognises code articles (a bare number needs article/art.; one prefixed by L, R or D does not), laws, decrees, decisions, ECLI, CNIL, collective agreements, BOFiP (BOI-...) and EU acts/CELEX/HUDOC; found=0 does not prove that a text cites nothing. For each citation returns its `span`, a `status` (verified, not_found, ambiguous, unresolvable or invalid), the official record when found and a `note` explaining any mismatch; `verified` means the article exists, not that it says what the draft claims. A quoted excerpt is compared with the official text (`quote`) only when it is glued to the citation: no `quote` means NOT checked. It checks the first `max_citations` (default 50); if `truncated` is true, call again on the rest of the text. Use it before giving the user an answer that cites law; for a single citation fr_resolve is lighter.",
         "inputSchema": {
           "additionalProperties": false,
           "properties": {
@@ -3939,8 +3939,8 @@
         },
         "title": "Verify legal citations"
       },
-      "sha256": "14978bcb98bf0841c2f42c7954f752605fa7fb2e4fdcfc7fc6456bd95b208768"
+      "sha256": "c200bf0352af9af9fbc7cdb3716eee91a3da73ff717bf05e635034f55a13abc0"
     }
   },
-  "toolset_sha256": "bfbd244961cd3ff440adfb8dc82ea28d0eeb04c53ed4f25fd614d00421030f04"
+  "toolset_sha256": "9ae0cbbbbdfc4e2bf381b7b8420c594c2084a7ca9d599f77c4808c3c42260bff"
 }

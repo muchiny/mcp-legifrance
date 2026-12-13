@@ -15,7 +15,15 @@ Rubriques (`docs/plan/06-qualite.md` §13.3) : `Added`, `Changed`, `Deprecated`,
 
 ## [Unreleased]
 
-Rien depuis `1.11.0`.
+### Added
+
+- **Citations européennes (UE / CJUE / CEDH) dans `fr_resolve` et `fr_verify_citations`** (0 nouvel outil, 0 nouvelle crate externe, 0 appel PISTE) :
+  - `lf-domain` : nouvelle famille `CitationRef::Eu(EuCite)` (`CitationKind::Eu`, `snake_case = "eu"`) reconnaissant `CELEX:…`, `HUDOC:…`, les ECLI européens (`ECLI:EU:C|T|F:…`, `ECLI:CE:ECHR:…`) et les actes dérivés numérotés de l'UE (`règlement`, `directive`, `décision` aux formats `AAAA/NNNN`, `NNNN/AAAA` pré-2015 et `AA/NNNN` pré-1999 convertis en CELEX secteur 3) ; les ECLI nationaux étrangers (`ECLI:DE:…`) et les citations non numérotées (`Art. 267 TFUE`, `CEDH`, `CJUE C-…`) restent `Unsupported`.
+  - `lf-application` : `ResolvedId::Eu`, `ResolvedRecord::of_eu`, `CandidateKind::Eu` (`"eu"`), `Note::{EuDisabled, EuNotFound, EuActOnly}`, câblage du port `EuropeanLaw` dans `Resolver`, `ResolveUseCase` et `VerifyCitationsUseCase` (avec comparaison d'extrait cité adjacent et dégradation indépendante `LF_EU_LAW=off`), et dédoublonnage `eu:` dans `fr_get_related`.
+
+### Tool surface
+
+- `fr_resolve` et `fr_verify_citations` : descriptions reformulées pour signaler la résolution et vérification des citations européennes (`CELEX`, actes UE numérotés, `ECLI:EU`/`CEDH`, `HUDOC`) ; skill `verifier-des-citations` enrichie (étape 8). Aucun changement de schéma JSON ni d'instructions serveur (`0 [breaking]`).
 
 ## [1.11.0] - 2026-12-13
 

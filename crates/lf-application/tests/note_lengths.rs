@@ -120,6 +120,9 @@ mod note_lengths {
         BofipNotFound,
         BofipParagraphNotChecked,
         JorfInitialText,
+        EuDisabled,
+        EuNotFound,
+        EuActOnly,
     );
 
     /// La variante de `note`. Aucun bras joker : une variante de plus dans `Note` ne compile pas.
@@ -175,6 +178,9 @@ mod note_lengths {
             Note::BofipNotFound { .. } => Kind::BofipNotFound,
             Note::BofipParagraphNotChecked => Kind::BofipParagraphNotChecked,
             Note::JorfInitialText => Kind::JorfInitialText,
+            Note::EuDisabled => Kind::EuDisabled,
+            Note::EuNotFound { .. } => Kind::EuNotFound,
+            Note::EuActOnly => Kind::EuActOnly,
         }
     }
 
@@ -633,6 +639,15 @@ mod note_lengths {
             }
             Kind::BofipParagraphNotChecked => vec![Note::BofipParagraphNotChecked],
             Kind::JorfInitialText => vec![Note::JorfInitialText],
+            Kind::EuDisabled => vec![Note::EuDisabled],
+            Kind::EuNotFound => {
+                let max_eu = "ECLI:CE:ECHR:2026:1234JUD004383511".to_owned();
+                vec![
+                    Note::EuNotFound { id: max_eu },
+                    Note::EuNotFound { id: LONG_STATIC.to_owned() },
+                ]
+            }
+            Kind::EuActOnly => vec![Note::EuActOnly],
         }
     }
 
