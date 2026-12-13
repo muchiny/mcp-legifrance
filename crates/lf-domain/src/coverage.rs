@@ -304,9 +304,9 @@ impl GapText {
     }
 }
 
-/// Catalogue statique FR-001 à FR-009, toujours déclaré (05 §5.8). FR-007 vaut « tant que le fond
-/// JORF n'est pas servi » : `Fond` n'a pas de variante JORF (surface JORF écartée, T-M7-01), donc
-/// aucun `served` ne la lève.
+/// Catalogue statique FR-001 à FR-009 (05 §5.8). FR-007 est levée dès que `Fond::Jorf` figure
+/// parmi les fonds servis (ADR-0041) ; elle reste déclarée lorsque `JORF` n'est pas servi (mode
+/// hors ligne DILA, ou surfaces v0.1 et v0.2).
 const STATIC_GAPS: [GapText; 9] = [
     GapText {
         id: "FR-001",
@@ -489,6 +489,12 @@ pub fn judilibre_fr005() -> CoverageGap {
     JUDILIBRE_FR005.to_gap()
 }
 
+/// FR-007 : le fond `JORF` n'est pas servi (mode hors ligne DILA ou surfaces antérieures v0.1/v0.2).
+#[must_use]
+pub fn fr007_jorf_not_served() -> CoverageGap {
+    STATIC_GAPS[6].to_gap()
+}
+
 /// FR-009 telle que la surface v0.3 la rend (jalons MF et MEU, ADR-0043, 05 §5.8) : elle reprend
 /// la reformulation du BOFiP (doctrine fiscale couverte), retire le droit UE/CJUE/CEDH (désormais
 /// servi par `fr_search_eu`/`fr_get_eu`) et cite explicitement les décisions des juridictions
@@ -642,8 +648,10 @@ pub fn coverage(env: PisteEnvironment, facts: &ConfigFacts, served: &[Fond]) -> 
         EuLawSource::Active => Some(&EU_LAW_ACTIVE_GAP),
         EuLawSource::Off => Some(&EU_LAW_OFF_GAP),
     };
+    let jorf_served = served.contains(&Fond::Jorf);
     let known_gaps = STATIC_GAPS
         .iter()
+        .filter(|gap| !(jorf_served && gap.id == "FR-007"))
         .chain(computed.into_iter().filter_map(|(active, gap)| active.then_some(gap)))
         .map(|gap| if doctrine_served { reworded(gap) } else { gap })
         .map(GapText::to_gap)
@@ -826,8 +834,10 @@ mod tests {
 
     #[test]
     fn coverage_gaps_fr001_to_fr009() {
-        // Production et configuration saine : seul le catalogue statique, dans l'ordre.
-        let c = coverage(PisteEnvironment::Production, &HEALTHY, &Fond::ALL);
+        // Sans `Fond::Jorf` (ex. mode hors ligne ou surface antérieure) : tout le catalogue
+        // statique FR-001 à FR-009, dans l'ordre.
+        let without_jorf: Vec<Fond> = Fond::ALL.into_iter().filter(|&f| f != Fond::Jorf).collect();
+        let c = coverage(PisteEnvironment::Production, &HEALTHY, &without_jorf);
         assert_eq!(
             ids(&c),
             [
@@ -899,16 +909,24 @@ mod tests {
                 ),
             ]
         );
-        // Le catalogue statique ne dépend ni des fonds servis ni de l'environnement.
+        // Sans JORF, le catalogue statique ne dépend pas des autres fonds servis.
         let nothing_served = coverage(PisteEnvironment::Production, &HEALTHY, &[]);
         assert_eq!(c.known_gaps(), nothing_served.known_gaps());
+        assert_eq!(fr007_jorf_not_served(), *gap_of(&c, "FR-007"));
     }
 
     #[test]
-    fn jorf_gap_stays_because_no_fond_serves_it() {
-        // `Fond` n'a pas de variante JORF : même tous les fonds servis, FR-007 reste déclarée.
-        let c = coverage(PisteEnvironment::Production, &HEALTHY, &Fond::ALL);
-        assert!(gap_of(&c, "FR-007").missing.contains("Journal officiel"));
+    fn jorf_gap_is_lifted_when_jorf_is_served_and_kept_otherwise() {
+        // ADR-0041 : quand `Fond::Jorf` est servi, FR-007 disparaît.
+        let with_jorf = coverage(PisteEnvironment::Production, &HEALTHY, &Fond::ALL);
+        assert!(with_jorf.known_gaps().iter().all(|g| g.id != "FR-007"));
+        assert_eq!(
+            ids(&with_jorf),
+            ["FR-001", "FR-002", "FR-003", "FR-004", "FR-005", "FR-006", "FR-008", "FR-009"]
+        );
+        // Sans `Fond::Jorf` (mode hors ligne DILA : LODA + CODE), FR-007 reste présente.
+        let offline = coverage(PisteEnvironment::Production, &HEALTHY, &[Fond::Loda, Fond::Code]);
+        assert!(gap_of(&offline, "FR-007").missing.contains("Journal officiel"));
     }
 
     #[test]
@@ -1007,7 +1025,7 @@ mod tests {
         let sandbox = coverage(PisteEnvironment::Sandbox, &HEALTHY, &Fond::ALL);
         assert_eq!(sandbox.status(), CoverageStatus::Ok);
         assert_eq!(ids(&sandbox).last(), Some(&"FR-101"));
-        assert_eq!(ids(&sandbox).len(), 10);
+        assert_eq!(ids(&sandbox).len(), 9);
         assert_eq!(
             gap_of(&sandbox, "FR-101").fallback,
             "Set LF_PISTE_ENV=production with production credentials."
@@ -1029,7 +1047,7 @@ mod tests {
             eu_law: EuLawSource::NotServed,
         };
         let c = coverage(PisteEnvironment::Sandbox, &everything, &Fond::ALL);
-        assert_eq!(&ids(&c)[9..], ["FR-101", "FR-102", "FR-103", "FR-104", "FR-105"]);
+        assert_eq!(&ids(&c)[8..], ["FR-101", "FR-102", "FR-103", "FR-104", "FR-105"]);
         assert_eq!(c.status(), CoverageStatus::Degraded);
     }
 
@@ -1037,7 +1055,10 @@ mod tests {
     fn every_served_fond_has_a_family() {
         let c = coverage(PisteEnvironment::Production, &HEALTHY, &Fond::ALL);
         let names: Vec<&str> = c.families().iter().map(|f| f.name.as_str()).collect();
-        assert_eq!(names, ["LODA", "CODE", "JURI", "CONSTIT", "CETAT", "CNIL", "KALI", "ACCO"]);
+        assert_eq!(
+            names,
+            ["LODA", "CODE", "JURI", "CONSTIT", "CETAT", "CNIL", "KALI", "ACCO", "JORF"]
+        );
         // Le domaine ne nomme pas les outils.
         assert!(c.families().iter().all(|f| f.tool.is_empty()));
         // Une famille par fond servi, dans l'ordre reçu et sans doublon.
@@ -1122,15 +1143,15 @@ mod tests {
         let of = |doctrine| {
             coverage(PisteEnvironment::Production, &ConfigFacts { doctrine, ..HEALTHY }, &Fond::ALL)
         };
-        // Aucun outil du BOFiP servi : ni lacune ni famille du BOFiP.
+        // Aucun outil du BOFiP servi : ni lacune ni famille du BOFiP (8 statiques car JORF servi).
         let not_served = of(DoctrineSource::NotServed);
-        assert_eq!(ids(&not_served).len(), 9);
+        assert_eq!(ids(&not_served).len(), 8);
         assert!(not_served.known_gaps().iter().all(|gap| gap.family != DOCTRINE_FAMILY));
         // Source active : FR-106, après le catalogue.
         let active = of(DoctrineSource::Active);
-        assert_eq!(&ids(&active)[9..], ["FR-106"]);
+        assert_eq!(&ids(&active)[8..], ["FR-106"]);
         assert_eq!(
-            table(&active)[9],
+            table(&active)[8],
             (
                 "FR-106",
                 "BOFIP",
@@ -1142,9 +1163,9 @@ mod tests {
         );
         // Source coupée : FR-107, et jamais FR-106.
         let off = of(DoctrineSource::Off);
-        assert_eq!(&ids(&off)[9..], ["FR-107"]);
+        assert_eq!(&ids(&off)[8..], ["FR-107"]);
         assert_eq!(
-            table(&off)[9],
+            table(&off)[8],
             (
                 "FR-107",
                 "BOFIP",
@@ -1262,12 +1283,12 @@ mod tests {
             coverage(PisteEnvironment::Production, &ConfigFacts { guidance, ..HEALTHY }, &Fond::ALL)
         };
         let not_served = of(GuidanceSource::NotServed);
-        assert_eq!(ids(&not_served).len(), 9);
+        assert_eq!(ids(&not_served).len(), 8);
         assert!(not_served.known_gaps().iter().all(|gap| gap.family != GUIDANCE_FAMILY));
         let active = of(GuidanceSource::Active);
-        assert_eq!(&ids(&active)[9..], ["FR-108"]);
+        assert_eq!(&ids(&active)[8..], ["FR-108"]);
         assert_eq!(
-            table(&active)[9],
+            table(&active)[8],
             (
                 "FR-108",
                 "SERVICE_PUBLIC",
@@ -1279,9 +1300,9 @@ mod tests {
             )
         );
         let off = of(GuidanceSource::Off);
-        assert_eq!(&ids(&off)[9..], ["FR-109"]);
+        assert_eq!(&ids(&off)[8..], ["FR-109"]);
         assert_eq!(
-            table(&off)[9],
+            table(&off)[8],
             (
                 "FR-109",
                 "SERVICE_PUBLIC",
@@ -1301,7 +1322,7 @@ mod tests {
             },
             &Fond::ALL,
         );
-        assert_eq!(&ids(&both)[9..], ["FR-106", "FR-109"]);
+        assert_eq!(&ids(&both)[8..], ["FR-106", "FR-109"]);
     }
 
     /// Service-Public ne change ni le statut, ni les familles, ni la note de date, ni aucune autre
@@ -1355,10 +1376,10 @@ mod tests {
             )
         };
         let not_served = of(JudilibreSource::NotServed);
-        assert_eq!(ids(&not_served).len(), 9);
+        assert_eq!(ids(&not_served).len(), 8);
         let active = of(JudilibreSource::Active);
         assert_eq!(
-            table(&active)[9],
+            table(&active)[8],
             (
                 "FR-110",
                 "JUDILIBRE",
@@ -1370,7 +1391,7 @@ mod tests {
         );
         let off = of(JudilibreSource::Off);
         assert_eq!(
-            table(&off)[9],
+            table(&off)[8],
             (
                 "FR-111",
                 "JUDILIBRE",
@@ -1391,7 +1412,7 @@ mod tests {
             },
             &Fond::ALL,
         );
-        assert_eq!(&ids(&all)[9..], ["FR-106", "FR-108", "FR-111"]);
+        assert_eq!(&ids(&all)[8..], ["FR-106", "FR-108", "FR-111"]);
         // FR-005 garde le texte du catalogue dans le domaine, quel que soit l'état.
         for judilibre in [JudilibreSource::Active, JudilibreSource::Off] {
             assert_eq!(table(&of(judilibre))[4], table(&not_served)[4]);
@@ -1489,7 +1510,7 @@ mod tests {
             &Fond::ALL,
         );
         assert_eq!(
-            table(&active)[9],
+            table(&active)[8],
             (
                 "FR-112",
                 "EU_LAW",
@@ -1507,7 +1528,7 @@ mod tests {
             &Fond::ALL,
         );
         assert_eq!(
-            table(&off)[9],
+            table(&off)[8],
             (
                 "FR-113",
                 "EU_LAW",
@@ -1529,7 +1550,7 @@ mod tests {
             },
             &Fond::ALL,
         );
-        assert_eq!(&ids(&all)[9..], ["FR-106", "FR-108", "FR-110", "FR-112"]);
+        assert_eq!(&ids(&all)[8..], ["FR-106", "FR-108", "FR-110", "FR-112"]);
 
         for env in [PisteEnvironment::Sandbox, PisteEnvironment::Production] {
             for facts in all_facts() {

@@ -10,9 +10,9 @@ use lf_domain::{
     date::VersionDate,
     entity::{
         Act, ArticleText, ArticleVersion, CodeListing, CompanyAgreement, Convention, Decision,
-        Deliberation, RelatedLinks, SearchHit, SearchPage,
+        Deliberation, JorfAct, RelatedLinks, SearchHit, SearchPage,
     },
-    id::{AccoTextId, ArticleId, CnilTextId, DecisionId, KaliTextId, LegiTextId},
+    id::{AccoTextId, ArticleId, CnilTextId, DecisionId, JorfTextId, KaliTextId, LegiTextId},
     search::{NumberQuery, SearchQuery},
 };
 use thiserror::Error;
@@ -59,6 +59,12 @@ pub trait LegalCorpus: Send + Sync + 'static {
         id: &LegiTextId,
         date: VersionDate,
     ) -> impl Future<Output = Result<Act, CorpusError>> + Send;
+
+    /// Texte initial du Journal officiel (`/consult/jorf`, ADR-0041).
+    fn get_jorf(
+        &self,
+        id: &JorfTextId,
+    ) -> impl Future<Output = Result<JorfAct, CorpusError>> + Send;
 
     /// Article (`/consult/getArticle`).
     fn get_article(
@@ -286,6 +292,9 @@ mod tests {
         async fn get_act(&self, _: &LegiTextId, _: VersionDate) -> Result<Act, CorpusError> {
             ready(Err(named("get_act"))).await
         }
+        async fn get_jorf(&self, _: &JorfTextId) -> Result<JorfAct, CorpusError> {
+            ready(Err(named("get_jorf"))).await
+        }
         async fn get_article(&self, _: &ArticleId) -> Result<ArticleText, CorpusError> {
             ready(Err(named("get_article"))).await
         }
@@ -336,6 +345,7 @@ mod tests {
                 .get_act(&"LEGITEXT000006070721".parse().unwrap(), VersionDate::MIN)
                 .await
                 .unwrap_err(),
+            corpus.get_jorf(&"JORFTEXT000054341315".parse().unwrap()).await.unwrap_err(),
             corpus.get_article(&"LEGIARTI000006419288".parse().unwrap()).await.unwrap_err(),
             corpus.get_decision(&"JURITEXT000037999394".parse().unwrap()).await.unwrap_err(),
             corpus.get_deliberation(&"CNILTEXT000053352643".parse().unwrap()).await.unwrap_err(),
@@ -375,6 +385,7 @@ mod tests {
         let names = [
             "search",
             "get_act",
+            "get_jorf",
             "get_article",
             "get_decision",
             "get_deliberation",

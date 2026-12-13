@@ -208,6 +208,67 @@ pub fn parse_versioned(input: &str) -> Result<VersionedId, DomainError> {
         .map(|(id, version_start)| VersionedId { id, version_start })
 }
 
+/// Identifiant consultable par `fr_get_act` : un texte consolidé (`LEGITEXT…`, avec suffixe de
+/// version facultatif conservé) ou un texte du Journal officiel (`JORFTEXT…`, suffixe retiré ;
+/// ADR-0041). L'ordre suit la variante (`Legi` avant `Jorf`), puis l'identifiant.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum ActId {
+    /// Texte consolidé (`LEGITEXT…`), et date éventuelle de son suffixe de version.
+    Legi(VersionedId),
+    /// Texte initial tel que publié au Journal officiel (`JORFTEXT…`).
+    Jorf(JorfTextId),
+}
+
+impl ActId {
+    /// Valide `input` contre `LEGITEXT` (en gardant le suffixe de version) ou `JORFTEXT` (en
+    /// retirant un éventuel suffixe `_JJ-MM-AAAA`).
+    ///
+    /// # Errors
+    ///
+    /// [`DomainError::InvalidId`] si l'entrée n'est ni un `LEGITEXT` ni un `JORFTEXT` ;
+    /// [`DomainError::BadSuffix`] si le suffixe de version est mal formé.
+    pub fn parse(input: &str) -> Result<Self, DomainError> {
+        parse_one_of(
+            input,
+            "LEGITEXT or JORFTEXT",
+            &[|s| parse_versioned(s).map(Self::Legi), |s| JorfTextId::parse(s).map(Self::Jorf)],
+        )
+    }
+
+    /// Identifiant normalisé, suffixe retiré.
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Legi(versioned) => versioned.id.as_str(),
+            Self::Jorf(id) => id.as_str(),
+        }
+    }
+}
+
+impl fmt::Display for ActId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+impl FromStr for ActId {
+    type Err = DomainError;
+
+    /// [`ActId::parse`] : `LEGITEXT` ou `JORFTEXT`.
+    ///
+    /// ```
+    /// use lf_domain::id::ActId;
+    ///
+    /// let legi: ActId = "LEGITEXT000033205014_08-09-2023".parse()?;
+    /// assert_eq!(legi.as_str(), "LEGITEXT000033205014");
+    /// let jorf: ActId = " jorftext000054341315_01-01-2999 ".parse()?;
+    /// assert_eq!(jorf.to_string(), "JORFTEXT000054341315");
+    /// # Ok::<(), lf_domain::DomainError>(())
+    /// ```
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        Self::parse(s)
+    }
+}
+
 impl<K> Id<K> {
     /// Forme normalisée, ex. `LEGITEXT000006070721`.
     pub fn as_str(&self) -> &str {
@@ -1276,6 +1337,37 @@ mod tests {
         assert_eq!(id, DocumentId::LegiText(LegiTextId::parse("LEGITEXT000033205014").unwrap()));
         let id = DocumentId::parse("CONSTEXT000037434572_01-01-2020").unwrap();
         assert_eq!(id.as_str(), "CONSTEXT000037434572");
+    }
+
+    #[test]
+    fn act_id_parses_legi_with_version_and_jorf_without_version() {
+        let legi = ActId::parse(" legitext000033205014_08-09-2023 ").unwrap();
+        assert_eq!(
+            legi,
+            ActId::Legi(VersionedId {
+                id: LegiTextId::parse("LEGITEXT000033205014").unwrap(),
+                version_start: CivilDate::new(2023, 9, 8),
+            })
+        );
+        assert_eq!(legi.as_str(), "LEGITEXT000033205014");
+        assert_eq!(legi.to_string(), "LEGITEXT000033205014");
+
+        let jorf: ActId = " jorftext000054341315_01-01-2999 ".parse().unwrap();
+        assert_eq!(jorf, ActId::Jorf(JorfTextId::parse("JORFTEXT000054341315").unwrap()));
+        assert_eq!(jorf.as_str(), "JORFTEXT000054341315");
+        assert_eq!(jorf.to_string(), "JORFTEXT000054341315");
+
+        assert_eq!(
+            ActId::parse("JURITEXT000048465611").unwrap_err(),
+            DomainError::InvalidId {
+                input: "JURITEXT000048465611".into(),
+                expected: "LEGITEXT or JORFTEXT",
+            }
+        );
+        assert_eq!(
+            ActId::parse("JORFTEXT000054341315_bad").unwrap_err(),
+            DomainError::BadSuffix { input: "JORFTEXT000054341315_bad".into() }
+        );
     }
 
     #[test]

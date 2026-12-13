@@ -2,11 +2,12 @@
 //! Même forme côté API (`citations.py:204-228` et `403-436`).
 
 use crate::{
-    contract::{Citable, CitationContract, Idcc, Nor},
+    contract::{Citable, CitationContract, Eli, Idcc, Nor},
     date::CivilDate,
     entity::Toc,
-    id::{DocumentId, KaliTextId, LegiTextId},
+    id::{DocumentId, JorfTextId, KaliTextId, LegiTextId},
     status::LegalStatus,
+    text::LongText,
     url::{ResourceKind, legifrance_url},
 };
 
@@ -51,6 +52,44 @@ pub struct Act {
     pub body: TextBody,
 }
 
+/// Un article (ou bloc unique non numéroté) d'un texte du Journal officiel (`POST /consult/jorf`,
+/// ADR-0041).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct JorfArticle {
+    /// Numéro affiché (ex. `"1"`), absent sur un avis ou article unique sans numéro.
+    pub num: Option<String>,
+    /// Titres des sections englobantes en préordre, nettoyés.
+    pub section_path: Vec<String>,
+    /// Texte nettoyé depuis le HTML `content`.
+    pub text: LongText,
+}
+
+/// Texte tel que publié au Journal officiel (`POST /consult/jorf`, `fr_get_act`, ADR-0041).
+///
+/// Contrairement à [`Act`], il s'agit du texte initial (non consolidé) : son `source_url` pointe
+/// vers `/jorf/id/JORFTEXT…`, il porte éventuellement un ELI natif renvoyé par l'API, l'indicateur
+/// `has_consolidated_version` (`hasLoda`), les drapeaux de protection nominative `inap` /
+/// `dereferenced` (art. R. 221-15 et R. 221-16 CRPA, V-180, V-283) et le texte des articles en
+/// ligne.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct JorfAct {
+    /// Identifiant `JORFTEXT…`.
+    pub text_id: JorfTextId,
+    /// Métadonnées communes (`title`, `nature`, `nor`, `date_parution`, `num_parution`,
+    /// `jo_reference`, `aliases`, `cid`).
+    pub body: TextBody,
+    /// ELI natif renvoyé par `/consult/jorf`, jamais fabriqué.
+    pub eli: Option<Eli>,
+    /// Présence d'une version consolidée dans `LODA` (`hasLoda` de `/consult/jorf`).
+    pub has_consolidated_version: Option<bool>,
+    /// Informations nominatives à accès protégé (art. R. 221-15 / R. 221-16 CRPA, V-283).
+    pub inap: bool,
+    /// Contenu exclu de l'indexation par les moteurs de recherche (V-180, V-283).
+    pub dereferenced: bool,
+    /// Articles du texte JO, dans l'ordre du document.
+    pub articles: Vec<JorfArticle>,
+}
+
 /// Convention collective (`fr_get_convention`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Convention {
@@ -86,6 +125,20 @@ fn kind_of(nature: Option<&str>) -> ResourceKind {
         ResourceKind::Code
     } else {
         ResourceKind::Loda
+    }
+}
+
+impl Citable for JorfAct {
+    fn contract(&self) -> CitationContract {
+        let id = self.text_id.as_str();
+        CitationContract {
+            eli: self.eli.clone(),
+            ..CitationContract::from_url(
+                legifrance_url(ResourceKind::Jorf, id),
+                self.body.title.as_deref(),
+                id,
+            )
+        }
     }
 }
 
@@ -242,5 +295,50 @@ mod tests {
             "https://www.legifrance.gouv.fr/conv_coll/id/KALITEXT000049878950"
         );
         assert_eq!(citation.citation.as_str(), "Avenant");
+    }
+
+    #[test]
+    fn jorf_act_uses_jorf_url_and_preserves_native_eli() {
+        let eli = Eli::parse("/eli/loi/2025/12/26/CPPX2535679L/jo/texte");
+        let jorf = JorfAct {
+            text_id: JorfTextId::parse("JORFTEXT000053173986").unwrap(),
+            body: body("LOI n° 2025-1316 du 26 décembre 2025 spéciale"),
+            eli: eli.clone(),
+            has_consolidated_version: Some(true),
+            inap: false,
+            dereferenced: false,
+            articles: vec![JorfArticle {
+                num: Some("1".into()),
+                section_path: vec!["Titre Ier".into()],
+                text: LongText::from_html("<p>Contenu</p>").unwrap(),
+            }],
+        };
+        let contract = jorf.contract();
+        assert_eq!(
+            contract.source_url.as_str(),
+            "https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000053173986"
+        );
+        assert_eq!(contract.citation.as_str(), "LOI n° 2025-1316 du 26 décembre 2025 spéciale");
+        assert_eq!(contract.eli, eli);
+    }
+
+    #[test]
+    fn jorf_act_without_title_or_eli_falls_back_to_id() {
+        let jorf = JorfAct {
+            text_id: JorfTextId::parse("JORFTEXT000055064545").unwrap(),
+            body: TextBody::default(),
+            eli: None,
+            has_consolidated_version: Some(false),
+            inap: false,
+            dereferenced: false,
+            articles: Vec::new(),
+        };
+        let contract = jorf.contract();
+        assert_eq!(
+            contract.source_url.as_str(),
+            "https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000055064545"
+        );
+        assert_eq!(contract.citation.as_str(), "Légifrance JORFTEXT000055064545");
+        assert_eq!(contract.eli, None);
     }
 }

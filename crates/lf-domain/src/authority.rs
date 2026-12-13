@@ -8,7 +8,7 @@
 
 use crate::{
     doctrine::DoctrineKind,
-    entity::{Act, ArticleText, Decision, ParentNature, fold_label},
+    entity::{Act, ArticleText, Decision, JorfAct, ParentNature, fold_label},
     eu::EuResourceKind,
     id::{ArticleId, DecisionId},
     judilibre::Court,
@@ -149,6 +149,15 @@ pub(crate) fn for_loda_nature(nature_raw: Option<&str>) -> Option<SourceAuthorit
 /// Autorité d'un texte consolidé lu par `fr_get_act` (ADR-0039, V-271).
 #[must_use]
 pub fn for_act(act: &Act) -> Option<SourceAuthority> {
+    for_loda_nature(act.body.nature.as_deref())
+}
+
+/// Autorité d'un texte du Journal officiel lu par `fr_get_act` (ADR-0039, ADR-0041).
+///
+/// Applique la même table fermée que [`for_act`] (`LOI`, `ORDONNANCE`, `DECRET`, `ARRETE`) ;
+/// omet strictement (`None`) les avis (`AVIS`), décisions, circulaires et toute nature ambiguë.
+#[must_use]
+pub fn for_jorf_act(act: &JorfAct) -> Option<SourceAuthority> {
     for_loda_nature(act.body.nature.as_deref())
 }
 
@@ -703,5 +712,24 @@ mod tests {
         assert_eq!(for_eu(EuResourceKind::CjueJudgment), Some(SourceAuthority::EuCaseLaw));
         assert_eq!(for_eu(EuResourceKind::EchrJudgment), Some(SourceAuthority::EchrCaseLaw));
         assert_eq!(for_eu(EuResourceKind::Other), None);
+    }
+
+    #[test]
+    fn jorf_act_authority_uses_closed_table_and_omits_avis() {
+        let jorf = |nature: Option<&str>| JorfAct {
+            text_id: crate::id::JorfTextId::parse("JORFTEXT000053173986").unwrap(),
+            body: TextBody { nature: nature.map(str::to_owned), ..TextBody::default() },
+            eli: None,
+            has_consolidated_version: None,
+            inap: false,
+            dereferenced: false,
+            articles: Vec::new(),
+        };
+        assert_eq!(for_jorf_act(&jorf(Some("LOI"))), Some(SourceAuthority::Legislation));
+        assert_eq!(for_jorf_act(&jorf(Some("ORDONNANCE"))), Some(SourceAuthority::Ordinance));
+        assert_eq!(for_jorf_act(&jorf(Some("DECRET"))), Some(SourceAuthority::Regulation));
+        assert_eq!(for_jorf_act(&jorf(Some("ARRETE"))), Some(SourceAuthority::Regulation));
+        assert_eq!(for_jorf_act(&jorf(Some("AVIS"))), None);
+        assert_eq!(for_jorf_act(&jorf(None)), None);
     }
 }

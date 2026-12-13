@@ -489,7 +489,7 @@ mod tests {
         assert!(compact_len(&view) <= CAP);
         let hits: Vec<&HitView> =
             view.groups.iter().flat_map(|group| group.hits.iter().flatten()).collect();
-        assert_eq!(hits.len(), 80, "aucun résultat n'est retiré");
+        assert_eq!(hits.len(), 90, "aucun résultat n'est retiré");
         // En partant du dernier, sans trou : les premiers gardent leur extrait.
         let without: Vec<bool> = hits.iter().map(|hit| hit.snippet.is_none()).collect();
         let first_removed = without.iter().position(|gone| *gone).expect("some snippets go");

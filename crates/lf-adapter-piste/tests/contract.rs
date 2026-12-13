@@ -97,6 +97,9 @@ mod contract {
             Fond::Cnil => include_bytes!("fixtures/reference/search_cnil.json"),
             Fond::Kali => include_bytes!("fixtures/reference/search_kali.json"),
             Fond::Acco => include_bytes!("fixtures/reference/search_acco.json"),
+            Fond::Jorf => {
+                include_bytes!("fixtures/recorded/search/mjo/search-jorf-taux-interet-legal.json")
+            }
         }
     }
 
@@ -302,10 +305,10 @@ mod contract {
         let count = |route: &str| requests.iter().filter(|r| r.url.path() == route).count();
         assert_eq!(count(TOKEN_PATH), 1);
         let routes = [
-            // 16 recherches ; `find_article` à une date : 2 lectures et 1 numéro absent, plus le
-            // numéro absent d'« aujourd'hui », qui retombe sur la recherche ; `find_by_number` :
-            // l'ECLI présent (2), l'article 9 (2) et l'ECLI absent (1).
-            ("/search", 16 + 4 + 5),
+            // 18 recherches (9 fonds * 2) ; `find_article` à une date : 2 lectures et 1 numéro
+            // absent, plus le numéro absent d'« aujourd'hui », qui retombe sur la recherche ;
+            // `find_by_number` : l'ECLI présent (2), l'article 9 (2) et l'ECLI absent (1).
+            ("/search", 18 + 4 + 5),
             ("/consult/juri", 7),
             // 3 pour la v0.1, plus 2 lectures de `find_article` à une date.
             ("/consult/getArticle", 3 + 2),

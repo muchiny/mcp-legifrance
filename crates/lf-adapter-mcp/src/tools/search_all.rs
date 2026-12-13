@@ -368,7 +368,7 @@ mod tests {
 
         let input = Value::Object(tool.input_schema.as_ref().clone());
         assert_eq!(input["required"], json!(["query"]));
-        assert_eq!(input["properties"]["fonds"]["maxItems"], 8);
+        assert_eq!(input["properties"]["fonds"]["maxItems"], 9);
         assert!(input.get("$schema").is_none());
         let output = Value::Object(tool.output_schema.as_ref().unwrap().as_ref().clone());
         assert_eq!(output["required"], json!(["groups"]));

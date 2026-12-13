@@ -26,7 +26,8 @@ expression: schema()
         "CETAT",
         "CNIL",
         "KALI",
-        "ACCO"
+        "ACCO",
+        "JORF"
       ],
       "type": "string"
     },

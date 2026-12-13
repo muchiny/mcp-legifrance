@@ -235,14 +235,15 @@ pub(crate) fn kali_cont_hits(dto: &KaliContDto, diags: &mut Diagnostics) -> Vec<
     vec![hit]
 }
 
-/// Au plus un hit LODA, pour un texte du Journal officiel (NOR, ELI de texte) : l'identifiant ou le
-/// `cid` lisible comme `LEGITEXT`, avec le titre et la nature. Un texte sans version consolidée
-/// (`JORFTEXT…`) ne donne aucun hit (voir la documentation du module).
+/// Au plus un hit LODA ou JORF, pour un texte du Journal officiel (NOR, ELI de texte) : l'identifiant
+/// ou le `cid` lisible comme `LEGITEXT` (fond `LODA`) en priorité, sinon `JORFTEXT` (fond `JORF`,
+/// ADR-0041), avec le titre et la nature.
 pub(crate) fn jorf_hits(dto: &ConsultJorfDto, diags: &mut Diagnostics) -> Vec<SearchHit> {
-    let found = [dto.id.as_deref(), dto.cid.as_deref()]
-        .into_iter()
-        .flatten()
-        .find_map(|raw| start_hit(Fond::Loda, raw, diags));
+    let candidates = [dto.id.as_deref(), dto.cid.as_deref()];
+    let found =
+        candidates.into_iter().flatten().find_map(|raw| start_hit(Fond::Loda, raw, diags)).or_else(
+            || candidates.into_iter().flatten().find_map(|raw| start_hit(Fond::Jorf, raw, diags)),
+        );
     found
         .map(|mut hit| {
             hit.title = clean_field(dto.title.as_deref());
@@ -305,6 +306,9 @@ mod tests {
     );
     const NOR: &str = include_str!(
         "../../tests/fixtures/recorded/consult/getJoWithNor/m6/getJoWithNor-AGRX2502679L.json"
+    );
+    const NOR_AVIS: &str = include_str!(
+        "../../tests/fixtures/recorded/consult/getJoWithNor/mjo/getJoWithNor-ECOT2628305V.json"
     );
 
     fn civil_code() -> LegiTextId {
@@ -777,12 +781,26 @@ mod tests {
     }
 
     #[test]
-    fn a_journal_only_text_gives_no_hit() {
+    fn a_journal_only_text_gives_a_jorf_hit_and_an_empty_dto_gives_none() {
         let mut diags = Diagnostics::default();
         let jorf: ConsultJorfDto = read(NOR, "/consult/getJoWithNor");
-        assert_eq!(jorf_hits(&jorf, &mut diags), Vec::new());
-        assert_eq!(jorf_hits(&ConsultJorfDto::default(), &mut diags), Vec::new());
-        assert_eq!(diags, Diagnostics::default());
+        let hits = jorf_hits(&jorf, &mut diags);
+        assert_eq!(hits.len(), 1);
+        assert_eq!((hits[0].fond, hits[0].id.as_str()), (Fond::Jorf, "JORFTEXT000052075814"));
+        assert_eq!(hits[0].nature.as_deref(), Some("LOI"));
+        assert_eq!(diags.upstream_suffix_stripped, 1);
+
+        // Avis sans version LODA (sonde production MJO).
+        let mut avis_diags = Diagnostics::default();
+        let avis: ConsultJorfDto = read(NOR_AVIS, "/consult/getJoWithNor");
+        let hits = jorf_hits(&avis, &mut avis_diags);
+        assert_eq!(hits.len(), 1);
+        assert_eq!((hits[0].fond, hits[0].id.as_str()), (Fond::Jorf, "JORFTEXT000055064545"));
+        assert_eq!(hits[0].nature.as_deref(), Some("AVIS"));
+
+        let mut empty_diags = Diagnostics::default();
+        assert_eq!(jorf_hits(&ConsultJorfDto::default(), &mut empty_diags), Vec::new());
+        assert_eq!(empty_diags, Diagnostics::default());
     }
 
     #[test]

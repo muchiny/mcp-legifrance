@@ -65,6 +65,7 @@ impl From<Fond> for ResourceKind {
             Fond::Cnil => Self::Cnil,
             Fond::Kali => Self::Kali,
             Fond::Acco => Self::Acco,
+            Fond::Jorf => Self::Jorf,
         }
     }
 }
@@ -147,6 +148,7 @@ mod tests {
                 ResourceKind::Cnil,
                 ResourceKind::Kali,
                 ResourceKind::Acco,
+                ResourceKind::Jorf,
             ]
         );
     }

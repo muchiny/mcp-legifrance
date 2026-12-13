@@ -177,3 +177,4 @@ crates/lf-adapter-mcp/src/views/search_eu.rs
 crates/lf-adapter-mcp/src/views/get_eu.rs
 crates/lf-adapter-mcp/src/tools/search_eu.rs
 crates/lf-adapter-mcp/src/tools/get_eu.rs
+crates/lf-adapter-piste/src/map/jorf.rs

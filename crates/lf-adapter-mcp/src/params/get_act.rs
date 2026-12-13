@@ -16,18 +16,19 @@ use crate::lenient;
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct GetActParams {
-    /// Identifiant `LEGITEXT`, suffixe `_JJ-MM-AAAA` admis.
+    /// Identifiant `LEGITEXT` (consolidé) ou `JORFTEXT` (Journal officiel), suffixe `_JJ-MM-AAAA`
+    /// admis.
     #[schemars(
         required,
         with = "String",
-        description = "A LEGITEXT... id (from fr_search on LODA or CODE)."
+        description = "A LEGITEXT... (consolidated) or JORFTEXT... (Journal officiel) id."
     )]
     pub(crate) text_id: Option<String>,
-    /// Date de la version, `AAAA-MM-JJ`.
+    /// Date de la version, `AAAA-MM-JJ` (`LEGITEXT` seulement).
     #[serde(default)]
     #[schemars(
         with = "String",
-        description = "Version date YYYY-MM-DD (default: the version named by a suffixed text_id, else today in Paris).",
+        description = "LEGITEXT only: version date YYYY-MM-DD (default: suffixed text_id, else today in Paris).",
         extend("format" = "date")
     )]
     pub(crate) date: Option<String>,
@@ -143,7 +144,7 @@ mod tests {
         assert_eq!(properties["text_id"]["type"], "string");
         assert_eq!(
             properties["text_id"]["description"],
-            "A LEGITEXT... id (from fr_search on LODA or CODE)."
+            "A LEGITEXT... (consolidated) or JORFTEXT... (Journal officiel) id."
         );
         assert_eq!(properties["date"]["type"], "string");
         assert_eq!(properties["date"]["format"], "date");

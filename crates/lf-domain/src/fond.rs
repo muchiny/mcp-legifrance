@@ -23,11 +23,13 @@ pub enum Fond {
     Kali,
     /// Accords d'entreprise.
     Acco,
+    /// Journal officiel de la République française (textes initiaux non consolidés, ADR-0041).
+    Jorf,
 }
 
 impl Fond {
-    /// Tous les fonds, dans l'ordre de la référence.
-    pub const ALL: [Self; 8] = [
+    /// Tous les fonds, dans l'ordre de la référence, suivis de `JORF` (ADR-0041).
+    pub const ALL: [Self; 9] = [
         Self::Loda,
         Self::Code,
         Self::Juri,
@@ -36,6 +38,7 @@ impl Fond {
         Self::Cnil,
         Self::Kali,
         Self::Acco,
+        Self::Jorf,
     ];
 
     /// Nom côté utilisateur, ex. `LODA`.
@@ -49,6 +52,7 @@ impl Fond {
             Self::Cnil => "CNIL",
             Self::Kali => "KALI",
             Self::Acco => "ACCO",
+            Self::Jorf => "JORF",
         }
     }
 
@@ -82,6 +86,7 @@ impl Fond {
             Self::Cnil => "CNILTEXT",
             Self::Kali => "KALITEXT",
             Self::Acco => "ACCOTEXT",
+            Self::Jorf => "JORFTEXT",
         }
     }
 
@@ -169,7 +174,10 @@ mod tests {
     #[test]
     fn names_match_reference() {
         let names: Vec<_> = Fond::ALL.iter().map(|f| f.name()).collect();
-        assert_eq!(names, ["LODA", "CODE", "JURI", "CONSTIT", "CETAT", "CNIL", "KALI", "ACCO"]);
+        assert_eq!(
+            names,
+            ["LODA", "CODE", "JURI", "CONSTIT", "CETAT", "CNIL", "KALI", "ACCO", "JORF"]
+        );
     }
 
     #[test]
@@ -177,7 +185,7 @@ mod tests {
         let api: Vec<_> = Fond::ALL.iter().map(|f| f.api_name()).collect();
         assert_eq!(
             api,
-            ["LODA_DATE", "CODE_DATE", "JURI", "CONSTIT", "CETAT", "CNIL", "KALI", "ACCO"]
+            ["LODA_DATE", "CODE_DATE", "JURI", "CONSTIT", "CETAT", "CNIL", "KALI", "ACCO", "JORF"]
         );
     }
 
@@ -198,6 +206,7 @@ mod tests {
                 ("CNIL", false, true),
                 ("KALI", false, true),
                 ("ACCO", false, true),
+                ("JORF", false, true),
             ]
         );
     }
@@ -216,6 +225,7 @@ mod tests {
                 ("CNIL", "CNILTEXT"),
                 ("KALI", "KALITEXT"),
                 ("ACCO", "ACCOTEXT"),
+                ("JORF", "JORFTEXT"),
             ]
         );
     }

@@ -35,7 +35,7 @@ pub(crate) struct SearchParams {
         with = "String",
         description = "Fond to search (case-insensitive).",
         extend(
-            "enum" = ["LODA", "CODE", "JURI", "CONSTIT", "CETAT", "CNIL", "KALI", "ACCO"],
+            "enum" = ["LODA", "CODE", "JURI", "CONSTIT", "CETAT", "CNIL", "KALI", "ACCO", "JORF"],
             "default" = "LODA"
         )
     )]
@@ -246,7 +246,7 @@ mod tests {
         let props = &schema["properties"];
         assert_eq!(
             props["fond"]["enum"],
-            json!(["LODA", "CODE", "JURI", "CONSTIT", "CETAT", "CNIL", "KALI", "ACCO"])
+            json!(["LODA", "CODE", "JURI", "CONSTIT", "CETAT", "CNIL", "KALI", "ACCO", "JORF"])
         );
         assert_eq!(props["fond"]["default"], "LODA");
         assert_eq!(props["match"]["enum"], json!(["any", "all", "exact"]));

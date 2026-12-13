@@ -10,7 +10,7 @@ use lf_application::ports::ArticleAt;
 use lf_domain::{
     coverage::PisteEnvironment,
     date::VersionDate,
-    id::{AccoTextId, ArticleId, CnilTextId, DecisionId, KaliTextId, LegiTextId},
+    id::{AccoTextId, ArticleId, CnilTextId, DecisionId, JorfTextId, KaliTextId, LegiTextId},
     search::{NumberQuery, SearchQuery},
 };
 
@@ -35,6 +35,8 @@ pub(crate) enum Op {
     Search(SearchQuery),
     /// `get_act` : la date de version fait partie de la clé.
     Act(LegiTextId, VersionDate),
+    /// `get_jorf` (ADR-0041).
+    Jorf(JorfTextId),
     /// `get_article`.
     Article(ArticleId),
     /// `get_decision`.
@@ -65,6 +67,7 @@ impl Op {
         match self {
             Self::Search(_) => "search",
             Self::Act(..) => "get_act",
+            Self::Jorf(_) => "get_jorf",
             Self::Article(_) => "get_article",
             Self::Decision(_) => "get_decision",
             Self::Deliberation(_) => "get_deliberation",
@@ -84,6 +87,7 @@ impl Op {
             Self::Search(_) | Self::FindByNumber(_) => TtlClass::Search,
             Self::Codes => TtlClass::List,
             Self::Act(..)
+            | Self::Jorf(_)
             | Self::Article(_)
             | Self::Decision(_)
             | Self::Deliberation(_)
@@ -190,7 +194,7 @@ mod tests {
     fn every_operation_has_its_own_key() {
         let keys: HashSet<CacheKey> =
             every_op().into_iter().map(|op| key(PisteEnvironment::Sandbox, op)).collect();
-        assert_eq!(keys.len(), 12);
+        assert_eq!(keys.len(), 13);
         // Un même identifiant sur trois opérations d'article : trois clés.
         let by_op =
             [Op::Article(article_id()), Op::Versions(article_id()), Op::Related(article_id())];
@@ -206,6 +210,7 @@ mod tests {
             [
                 "search",
                 "get_act",
+                "get_jorf",
                 "get_article",
                 "get_decision",
                 "get_deliberation",
@@ -224,6 +229,6 @@ mod tests {
     fn ttl_classes_follow_00_section_9() {
         let classes: Vec<TtlClass> = every_op().iter().map(Op::ttl_class).collect();
         let (s, c, l) = (TtlClass::Search, TtlClass::Consultation, TtlClass::List);
-        assert_eq!(classes, [s, c, c, c, c, c, c, c, s, l, c, c]);
+        assert_eq!(classes, [s, c, c, c, c, c, c, c, c, s, l, c, c]);
     }
 }

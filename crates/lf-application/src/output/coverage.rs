@@ -84,10 +84,10 @@ mod tests {
 
     #[test]
     fn the_metric_is_the_number_of_gaps() {
-        // Production avec identifiants : les neuf lacunes du catalogue ; la sandbox en ajoute une,
-        // l'absence d'identifiants aussi.
-        assert_eq!(output(PisteEnvironment::Production, true).output_count_or_size(), 9);
-        assert_eq!(output(PisteEnvironment::Sandbox, true).output_count_or_size(), 10);
-        assert_eq!(output(PisteEnvironment::Sandbox, false).output_count_or_size(), 11);
+        // Production avec identifiants et tous les fonds (JORF inclus, FR-007 levée) : 8 lacunes
+        // du catalogue ; la sandbox en ajoute une, l'absence d'identifiants aussi.
+        assert_eq!(output(PisteEnvironment::Production, true).output_count_or_size(), 8);
+        assert_eq!(output(PisteEnvironment::Sandbox, true).output_count_or_size(), 9);
+        assert_eq!(output(PisteEnvironment::Sandbox, false).output_count_or_size(), 10);
     }
 }

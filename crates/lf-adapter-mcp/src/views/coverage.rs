@@ -19,7 +19,8 @@ use lf_domain::{
     contract::ELI_NOTE,
     coverage::{
         CoverageFamily, CoverageGap, CoverageStatus, DOCTRINE_FAMILY, EU_LAW_FAMILY,
-        GUIDANCE_FAMILY, JUDILIBRE_FAMILY, fr009_excluding_jufi, judilibre_fr005,
+        GUIDANCE_FAMILY, JUDILIBRE_FAMILY, fr007_jorf_not_served, fr009_excluding_jufi,
+        judilibre_fr005,
     },
     fond::Fond,
 };
@@ -118,6 +119,7 @@ const fn label(fond: Fond) -> &'static str {
         Fond::Cnil => "CNIL deliberations",
         Fond::Kali => "Collective agreements (conventions collectives)",
         Fond::Acco => "Company agreements (metadata only)",
+        Fond::Jorf => "Journal officiel (initial publications, not consolidated)",
     }
 }
 
@@ -130,6 +132,7 @@ fn tools_of(fond: Fond, surface: Surface) -> Vec<&'static str> {
         Fond::Cnil => vec![ToolName::FR_GET_DELIBERATION],
         Fond::Kali => vec![ToolName::FR_GET_CONVENTION, ToolName::FR_GET_TEXT],
         Fond::Acco => vec![ToolName::FR_GET_COMPANY_AGREEMENT],
+        Fond::Jorf => vec![ToolName::FR_GET_ACT],
     };
     if surface == Surface::V03 {
         if matches!(fond, Fond::Loda | Fond::Code | Fond::Juri | Fond::Constit | Fond::Cetat) {
@@ -179,9 +182,12 @@ const fn audit_mode_view(mode: AuditMode) -> AuditModeView {
 
 /// Famille rendue : le domaine nomme le fond (`CoverageFamily::name`), la vue y rattache le
 /// libellé et les outils. Un nom qui ne désigne aucun fond (impossible depuis `coverage()`) est
-/// écarté.
+/// écarté, ainsi que `JORF` hors de la surface v0.3 (G1 bis).
 fn family_view(family: &CoverageFamily, surface: Surface) -> Option<FamilyView> {
     let fond = Fond::parse(&family.name).ok()?;
+    if surface != Surface::V03 && fond == Fond::Jorf {
+        return None;
+    }
     Some(FamilyView {
         fond: fond.name().to_owned(),
         label: label(fond).to_owned(),
@@ -298,6 +304,23 @@ fn gap_view(gap: &CoverageGap, surface: Surface) -> GapView {
     }
 }
 
+/// Les lacunes d'une surface : sur v0.1 et v0.2, `FR-007` (JORF non servi) reste insérée après
+/// `FR-006` si le domaine l'a levée (G1 bis).
+fn gaps_for_surface(gaps: &[CoverageGap], surface: Surface) -> Vec<GapView> {
+    let need_fr007 = surface != Surface::V03 && !gaps.iter().any(|gap| gap.id == "FR-007");
+    let mut out = Vec::with_capacity(gaps.len().saturating_add(usize::from(need_fr007)));
+    for gap in gaps {
+        if !gap_shown(gap, surface) {
+            continue;
+        }
+        out.push(gap_view(gap, surface));
+        if need_fr007 && gap.id == "FR-006" {
+            out.push(gap_view(&fr007_jorf_not_served(), surface));
+        }
+    }
+    out
+}
+
 impl CoverageView {
     /// La vue de `output` pour la surface `surface` (v0.1, v0.2 ou v0.3).
     pub(crate) fn new(output: CoverageOutput, surface: Surface) -> Self {
@@ -326,12 +349,7 @@ impl CoverageView {
                 .chain((surface == Surface::V03).then(judilibre_family))
                 .chain((surface == Surface::V03).then(eu_law_family))
                 .collect(),
-            gaps: coverage
-                .known_gaps()
-                .iter()
-                .filter(|gap| gap_shown(gap, surface))
-                .map(|gap| gap_view(gap, surface))
-                .collect(),
+            gaps: gaps_for_surface(coverage.known_gaps(), surface),
         }
     }
 }
@@ -476,6 +494,30 @@ mod tests {
         // La lacune de l'instantané, puis celles du BOFiP, de Service-Public, de Judilibre et du
         // droit européen, coupés d'office par l'instantané.
         assert_eq!(ids[ids.len() - 5..], ["FR-105", "FR-107", "FR-109", "FR-111", "FR-113"]);
+        assert_eq!(ids.iter().filter(|id| **id == "FR-007").count(), 1);
+        // Sur v0.1, FR-007 déjà présente dans le domaine n'est pas dupliquée.
+        let legacy_snap = serde_json::to_value(CoverageView::new(
+            CoverageOutput {
+                coverage: coverage(PisteEnvironment::Production, &facts, &[Fond::Loda, Fond::Code]),
+                environment: PisteEnvironment::Production,
+                configuration: CoverageConfiguration {
+                    credentials_configured: true,
+                    audit_mode: AuditMode::Strict,
+                    problems: Vec::new(),
+                    local_snapshot: true,
+                },
+                consulted_on: CivilDate::new(2026, 10, 15).unwrap(),
+            },
+            Surface::V01,
+        ))
+        .unwrap();
+        let legacy_fr007 = legacy_snap["gaps"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|gap| gap["id"] == "FR-007")
+            .count();
+        assert_eq!(legacy_fr007, 1);
         let fonds: Vec<&str> = view["families"]
             .as_array()
             .unwrap()
@@ -707,14 +749,14 @@ mod tests {
         });
         let view = sandbox_view(Surface::V03);
         let families = view["families"].as_array().unwrap();
-        assert_eq!(families.len(), 12);
-        assert_eq!(families[8], family);
+        assert_eq!(families.len(), 13);
+        assert_eq!(families[9], family);
 
         let off = sources(DoctrineSource::Off, GuidanceSource::Active);
         let view = serde_json::to_value(CoverageView::new(off, Surface::V03)).unwrap();
         let families = view["families"].as_array().unwrap();
-        assert_eq!(families.len(), 12);
-        assert_eq!(families[8], family);
+        assert_eq!(families.len(), 13);
+        assert_eq!(families[9], family);
         let ids: Vec<&str> = view["gaps"]
             .as_array()
             .unwrap()
@@ -746,8 +788,8 @@ mod tests {
             let out = sources(DoctrineSource::Active, guidance);
             let view = serde_json::to_value(CoverageView::new(out, Surface::V03)).unwrap();
             let families = view["families"].as_array().unwrap();
-            assert_eq!(families.len(), 12, "{guidance:?}");
-            assert_eq!(families[9], family, "{guidance:?}");
+            assert_eq!(families.len(), 13, "{guidance:?}");
+            assert_eq!(families[10], family, "{guidance:?}");
         }
     }
 
@@ -771,8 +813,8 @@ mod tests {
             }
             let view = serde_json::to_value(CoverageView::new(out(), Surface::V03)).unwrap();
             let families = view["families"].as_array().unwrap();
-            assert_eq!(families.len(), 12, "{judilibre:?}");
-            assert_eq!(families[10], family, "{judilibre:?}");
+            assert_eq!(families.len(), 13, "{judilibre:?}");
+            assert_eq!(families[11], family, "{judilibre:?}");
         }
     }
 
@@ -815,8 +857,8 @@ mod tests {
             }
             let view = serde_json::to_value(CoverageView::new(make(), Surface::V03)).unwrap();
             let families = view["families"].as_array().unwrap();
-            assert_eq!(families.len(), 12, "{eu_law:?}");
-            assert_eq!(families[11], family, "{eu_law:?}");
+            assert_eq!(families.len(), 13, "{eu_law:?}");
+            assert_eq!(families[12], family, "{eu_law:?}");
             let found: Vec<&str> = view["gaps"]
                 .as_array()
                 .unwrap()
@@ -1043,7 +1085,8 @@ mod tests {
         let view = sandbox_view(Surface::V01);
         let families = view["families"].as_array().unwrap();
         let fonds: Vec<&str> = families.iter().map(|f| f["fond"].as_str().unwrap()).collect();
-        let wanted: Vec<&str> = Fond::ALL.iter().map(|fond| fond.name()).collect();
+        let wanted: Vec<&str> =
+            Fond::ALL.iter().filter(|fond| **fond != Fond::Jorf).map(|fond| fond.name()).collect();
         assert_eq!(fonds, wanted);
         for family in families {
             assert_ne!(family["label"].as_str().unwrap(), "");
@@ -1057,6 +1100,30 @@ mod tests {
                 "tools": ["fr_get_act", "fr_get_text"]
             })
         );
+        // En v0.3, JORF est servi et FR-007 est levée (en mode PISTE) ; hors v0.3, FR-007 reste.
+        let v03 = sandbox_view(Surface::V03);
+        let v03_families = v03["families"].as_array().unwrap();
+        assert_eq!(
+            v03_families[8],
+            json!({
+                "fond": "JORF",
+                "label": "Journal officiel (initial publications, not consolidated)",
+                "tools": ["fr_get_act"]
+            })
+        );
+        let v03_gaps: Vec<&str> =
+            v03["gaps"].as_array().unwrap().iter().map(|g| g["id"].as_str().unwrap()).collect();
+        assert!(!v03_gaps.contains(&"FR-007"), "{v03_gaps:?}");
+        for legacy in [Surface::V01, Surface::V02] {
+            let legacy_view = sandbox_view(legacy);
+            let legacy_gaps: Vec<&str> = legacy_view["gaps"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|g| g["id"].as_str().unwrap())
+                .collect();
+            assert!(legacy_gaps.contains(&"FR-007"), "{legacy:?}: {legacy_gaps:?}");
+        }
     }
 
     /// Les outils que chaque surface annonce (05 §3).

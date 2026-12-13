@@ -433,5 +433,35 @@ mod live {
             }
             assert_eq!((&article["idEli"], &article["idEliAlias"]), (&Value::Null, &Value::Null));
         }
+
+        /// T-MJO-14 : fumée live JORF (`/search` `fond="JORF"` + `/consult/jorf`), ignoré en CI.
+        #[tokio::test]
+        #[ignore = "live: needs LF_PISTE_CLIENT_ID/SECRET"]
+        async fn live_jorf_search_and_consult() {
+            use lf_domain::fond::Fond;
+            use lf_domain::id::JorfTextId;
+            use lf_domain::search::{MatchMode, PageSize, QueryText, SearchQuery};
+            use std::num::NonZeroU32;
+
+            let Some(corpus) = sandbox("live_jorf_search_and_consult", default_body()).await else {
+                return;
+            };
+            let query = SearchQuery::new(
+                Fond::Jorf,
+                QueryText::parse("taux intérêt légal").unwrap(),
+                NonZeroU32::MIN,
+                PageSize::new(3).unwrap(),
+                MatchMode::All,
+                None,
+                None,
+            )
+            .unwrap();
+            let page = corpus.search(&query).await.unwrap();
+            assert_ne!(page.hits.len(), 0);
+            let first = JorfTextId::parse(page.hits[0].id.as_str()).unwrap();
+            let jorf = corpus.get_jorf(&first).await.unwrap();
+            assert_eq!(jorf.text_id, first);
+            assert!(jorf.body.title.is_some());
+        }
     }
 }

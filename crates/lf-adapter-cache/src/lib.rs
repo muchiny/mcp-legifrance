@@ -44,8 +44,8 @@ mod fixtures {
         date::VersionDate,
         entity::{
             Act, ArticleText, ArticleVersion, CodeArticleRef, CodeListing, CompanyAgreement,
-            Convention, Decision, Deliberation, OfficialSummary, RelatedLink, RelatedLinks,
-            RelatedNature, SearchHit, SearchPage, Snippet, TextBody, Toc,
+            Convention, Decision, Deliberation, JorfAct, JorfArticle, OfficialSummary, RelatedLink,
+            RelatedLinks, RelatedNature, SearchHit, SearchPage, Snippet, TextBody, Toc,
         },
         fond::{Fond, PaginationMode},
         id::{ArticleId, DocumentId, LegiTextId},
@@ -108,6 +108,7 @@ mod fixtures {
         vec![
             Op::Search(search_query(Fond::Loda, "bail", Some(today))),
             Op::Act(text_id(), today),
+            Op::Jorf("JORFTEXT000054341315".parse().unwrap()),
             Op::Article(article_id()),
             Op::Decision("JURITEXT000037999394".parse().unwrap()),
             Op::Deliberation("CNILTEXT000053352643".parse().unwrap()),
@@ -206,6 +207,23 @@ mod fixtures {
     /// Texte consolidé : 10 champs `filler`.
     pub(crate) fn act(filler: &str) -> Act {
         Act { text_id: text_id(), body: body(filler) }
+    }
+
+    /// Texte JORF : 10 champs `filler` du corps + 3 champs d'article (`num`, `section_path`, `text`).
+    pub(crate) fn jorf_act(filler: &str) -> JorfAct {
+        JorfAct {
+            text_id: "JORFTEXT000054341315".parse().unwrap(),
+            body: body(filler),
+            eli: None,
+            has_consolidated_version: Some(true),
+            inap: false,
+            dereferenced: false,
+            articles: vec![JorfArticle {
+                num: Some(filler.into()),
+                section_path: vec![filler.to_owned()],
+                text: long(filler),
+            }],
+        }
     }
 
     /// Convention collective : 13 champs `filler`.

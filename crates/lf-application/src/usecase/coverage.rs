@@ -14,9 +14,9 @@ use crate::{
     service::ServiceSettings,
 };
 
-/// Fonds servis par `fr_search` en v0.1 : tous ceux que connaît le domaine (JORF n'en fait pas
-/// partie, d'où la lacune FR-007).
-const SERVED: [Fond; 8] = Fond::ALL;
+/// Fonds servis par `fr_search` en mode PISTE : les neuf fonds connus du domaine (`JORF` compris,
+/// ADR-0041 : la lacune FR-007 est levée en mode PISTE, conservée hors ligne et en v0.1/v0.2).
+const SERVED: [Fond; 9] = Fond::ALL;
 
 /// Fonds que sert l'instantané local de l'index DILA : LEGI seul, les codes et les textes
 /// consolidés. Décisions, délibérations CNIL, conventions et accords n'y sont pas.
@@ -110,7 +110,7 @@ mod tests {
         assert_eq!(output.coverage.status(), CoverageStatus::Ok);
         assert_eq!(output.environment, PisteEnvironment::Sandbox);
         assert_eq!(gap_ids(&output).last(), Some(&"FR-101"));
-        assert_eq!(output.coverage.families().len(), 8);
+        assert_eq!(output.coverage.families().len(), 9);
         assert_eq!(
             output.configuration,
             CoverageConfiguration {
@@ -197,16 +197,16 @@ mod tests {
             run(&settings(PisteEnvironment::Production, AuditMode::Strict, configuration))
         };
         let rows = [
-            (DoctrineSource::NotServed, "FR-009", 9),
-            (DoctrineSource::Active, "FR-106", 10),
-            (DoctrineSource::Off, "FR-107", 10),
+            (DoctrineSource::NotServed, "FR-009", 8),
+            (DoctrineSource::Active, "FR-106", 9),
+            (DoctrineSource::Off, "FR-107", 9),
         ];
         for (doctrine, last, count) in rows {
             let output = run_with(doctrine);
             assert_eq!(output.coverage.status(), CoverageStatus::Ok, "{doctrine:?}");
             assert_eq!((gap_ids(&output).last(), gap_ids(&output).len()), (Some(&last), count));
-            // Les huit familles de Légifrance, sans famille du BOFiP dans le domaine.
-            assert_eq!(output.coverage.families().len(), 8);
+            // Les neuf familles de Légifrance, sans famille du BOFiP dans le domaine.
+            assert_eq!(output.coverage.families().len(), 9);
         }
     }
 }

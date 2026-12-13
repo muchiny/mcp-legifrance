@@ -51,11 +51,11 @@ use lf_domain::{
     doctrine::{BoiId, DoctrineDoc, DoctrinePage, DoctrineQuery},
     entity::{
         Act, ArticleText, ArticleVersion, CodeListing, CompanyAgreement, Convention, Decision,
-        Deliberation, RelatedLinks, SearchHit, SearchPage,
+        Deliberation, JorfAct, RelatedLinks, SearchHit, SearchPage,
     },
     eu::{EuDoc, EuDocId, EuLanguage, EuSearchPage, EuSearchQuery},
     guidance::{Audience, GuidanceQuery, SheetId},
-    id::{AccoTextId, ArticleId, CnilTextId, DecisionId, KaliTextId, LegiTextId},
+    id::{AccoTextId, ArticleId, CnilTextId, DecisionId, JorfTextId, KaliTextId, LegiTextId},
     judilibre::{CaseLawDoc, CaseLawPage, CaseLawQuery, JudilibreId},
     search::{NumberQuery, SearchQuery},
 };
@@ -113,6 +113,10 @@ impl LegalCorpus for SharedCorpus {
 
     async fn get_act(&self, id: &LegiTextId, date: VersionDate) -> Result<Act, CorpusError> {
         self.0.get_act(id, date).await
+    }
+
+    async fn get_jorf(&self, id: &JorfTextId) -> Result<JorfAct, CorpusError> {
+        self.0.get_jorf(id).await
     }
 
     async fn get_article(&self, id: &ArticleId) -> Result<ArticleText, CorpusError> {

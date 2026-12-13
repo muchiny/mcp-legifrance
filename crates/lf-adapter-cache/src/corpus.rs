@@ -17,9 +17,9 @@ use lf_domain::{
     date::VersionDate,
     entity::{
         Act, ArticleText, ArticleVersion, CodeListing, CompanyAgreement, Convention, Decision,
-        Deliberation, RelatedLinks, SearchHit, SearchPage,
+        Deliberation, JorfAct, RelatedLinks, SearchHit, SearchPage,
     },
-    id::{AccoTextId, ArticleId, CnilTextId, DecisionId, KaliTextId, LegiTextId},
+    id::{AccoTextId, ArticleId, CnilTextId, DecisionId, JorfTextId, KaliTextId, LegiTextId},
     search::{NumberQuery, SearchQuery},
 };
 use moka::future::Cache;
@@ -92,6 +92,7 @@ impl Cacheable for RelatedLinks {
 }
 
 impl Cacheable for Act {}
+impl Cacheable for JorfAct {}
 impl Cacheable for Convention {}
 impl Cacheable for ArticleText {}
 impl Cacheable for Decision {}
@@ -185,6 +186,10 @@ impl<C: LegalCorpus> LegalCorpus for CachedCorpus<C> {
         self.fetch(Op::Act(id.clone(), date), || self.inner.get_act(id, date)).await
     }
 
+    async fn get_jorf(&self, id: &JorfTextId) -> Result<JorfAct, CorpusError> {
+        self.fetch(Op::Jorf(id.clone()), || self.inner.get_jorf(id)).await
+    }
+
     async fn get_article(&self, id: &ArticleId) -> Result<ArticleText, CorpusError> {
         self.fetch(Op::Article(id.clone()), || self.inner.get_article(id)).await
     }
@@ -246,7 +251,7 @@ mod tests {
     use super::*;
     use crate::fixtures::{
         act, agreement, article, article_id, codes, convention, day, decision, deliberation,
-        empty_page, every_op, number_query, page, query, related, text_id, versions,
+        empty_page, every_op, jorf_act, number_query, page, query, related, text_id, versions,
     };
 
     const SANDBOX: PisteEnvironment = PisteEnvironment::Sandbox;
@@ -278,6 +283,7 @@ mod tests {
         let fake = FakeCorpus::new();
         fake.push_search(Ok(page("a", 1)));
         fake.push_get_act(Ok(act("a")));
+        fake.push_get_jorf(Ok(jorf_act("a")));
         fake.push_get_article(Ok(article("a")));
         fake.push_get_decision(Ok(decision("a")));
         fake.push_get_deliberation(Ok(deliberation("a")));
@@ -294,6 +300,8 @@ mod tests {
         for _ in 0..2 {
             assert_eq!(corpus.search(&q).await, Ok(page("a", 1)));
             assert_eq!(corpus.get_act(&text_id(), today).await, Ok(act("a")));
+            let jorf_id = "JORFTEXT000054341315".parse().unwrap();
+            assert_eq!(corpus.get_jorf(&jorf_id).await, Ok(jorf_act("a")));
             assert_eq!(corpus.get_article(&article_id()).await, Ok(article("a")));
             let id = "JURITEXT000037999394".parse().unwrap();
             assert_eq!(corpus.get_decision(&id).await, Ok(decision("a")));
@@ -310,8 +318,8 @@ mod tests {
             assert_eq!(corpus.article_versions(&article_id()).await, Ok(versions("a", 2)));
             assert_eq!(corpus.related_links(&article_id()).await, Ok(related("a", 1, 1)));
         }
-        // Douze opérations, un appel chacune : les douze méthodes du port sont décorées.
-        assert_eq!(corpus.inner.calls(), 12);
+        // Treize opérations, un appel chacune : les treize méthodes du port sont décorées.
+        assert_eq!(corpus.inner.calls(), 13);
         assert_eq!(corpus.inner.unserved(), 0);
         let per_method: Vec<(&str, usize)> =
             every_op().iter().map(|op| (op.name(), corpus.inner.calls_of(op.name()))).collect();
@@ -325,6 +333,7 @@ mod tests {
             fake.push_search(Ok(page(filler, 1)));
         }
         fake.push_get_act(Ok(act("a")));
+        fake.push_get_jorf(Ok(jorf_act("a")));
         fake.push_get_act(Ok(act("b")));
         fake.push_find_article(Ok(article("a")));
         fake.push_find_article(Ok(article("b")));

@@ -398,7 +398,7 @@ mod tests {
     #[test]
     fn number_kind_not_applicable() {
         // Les 13 couples autorisés sont fixés par `exactly_thirteen_fond_and_kind_pairs_are_allowed` ;
-        // les 59 autres (8 fonds x 9 natures = 72) sont refusés par `NumberQuery::new`, avec le nom
+        // les 68 autres (9 fonds x 9 natures = 81) sont refusés par `NumberQuery::new`, avec le nom
         // de la nature tel que le message d'erreur le cite.
         let mut refused = 0;
         for fond in Fond::ALL {
@@ -416,7 +416,7 @@ mod tests {
                 }
             }
         }
-        assert_eq!(refused, 59);
+        assert_eq!(refused, 68);
     }
 
     #[test]

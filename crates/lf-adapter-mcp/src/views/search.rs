@@ -391,7 +391,10 @@ mod tests {
         let view = json_of(&SearchView::build(output(kinds), Surface::V01));
         let names: Vec<_> =
             view["hits"].as_array().unwrap().iter().map(|h| h["kind"].as_str().unwrap()).collect();
-        assert_eq!(names, ["loda", "code", "juri", "constit", "cetat", "cnil", "kali", "acco"]);
+        assert_eq!(
+            names,
+            ["loda", "code", "juri", "constit", "cetat", "cnil", "kali", "acco", "jorf"]
+        );
     }
 
     #[test]

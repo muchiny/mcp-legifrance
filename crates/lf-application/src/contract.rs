@@ -866,7 +866,7 @@ mod tests {
         // Ni réponse manquante, ni réponse de trop : chaque cas présent est appelé deux fois, et
         // chaque cas absent une fois, sur les douze opérations.
         assert_eq!(fake.unserved(), 0);
-        assert_eq!(fake.calls_of("search"), 16);
+        assert_eq!(fake.calls_of("search"), Fond::ALL.len() * 2);
         assert_eq!(fake.calls_of("get_decision"), 7);
         for method in [
             "get_act",
@@ -885,7 +885,7 @@ mod tests {
         // M7 : deux lectures et un article absent.
         assert_eq!(fake.calls_of("article_versions"), 3);
         assert_eq!(fake.calls_of("related_links"), 3);
-        assert_eq!(fake.calls(), 16 + 7 + 5 * 3 + 6 + 8 + 2 + 3 + 3);
+        assert_eq!(fake.calls(), Fond::ALL.len() * 2 + 7 + 5 * 3 + 6 + 8 + 2 + 3 + 3);
     }
 
     #[tokio::test]
@@ -922,7 +922,7 @@ mod tests {
         let fx = ContractFixtures::reference();
         let fake = reference_fake(&fx, 2);
         corpus_contract_m5(&fake, &fx).await;
-        assert_eq!(fake.calls(), 16 + 7 + 5 * 3);
+        assert_eq!(fake.calls(), Fond::ALL.len() * 2 + 7 + 5 * 3);
         for method in
             ["find_article", "find_by_number", "list_codes", "article_versions", "related_links"]
         {

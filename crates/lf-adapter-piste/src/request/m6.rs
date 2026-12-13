@@ -300,6 +300,7 @@ const fn date_facet(fond: Fond) -> Option<&'static str> {
         Fond::Loda | Fond::Kali | Fond::Acco => Some("DATE_SIGNATURE"),
         Fond::Juri | Fond::Constit | Fond::Cetat => Some("DATE_DECISION"),
         Fond::Cnil => Some("DATE_DELIB"),
+        Fond::Jorf => Some("DATE_PUBLICATION"),
         Fond::Code => None,
     }
 }
@@ -672,6 +673,7 @@ mod tests {
         let range = DateRange::new(Some(day("2020-01-01")), None).unwrap().unwrap();
         let query = query(Fond::Code, NumberKind::Article, "9", "2026-10-28").with_within(range);
         assert_eq!(refused(&query), invalid("date range not applicable to fond CODE"));
+        assert_eq!(date_facet(Fond::Jorf), Some("DATE_PUBLICATION"));
     }
 
     #[test]

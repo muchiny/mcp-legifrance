@@ -10,9 +10,9 @@
   },
   "eras_identical": true,
   "instructions": {
-    "chars": 3865,
-    "sha256": "5e78da55500435595f192f7f432617e8865cbd2699294fe83c7551f8875446bf",
-    "text": "French law from Légifrance through the official PISTE API (read-only): consolidated laws and decrees (LODA), codes (CODE), Cour de cassation and courts of appeal (JURI), Conseil constitutionnel (CONSTIT), Conseil d'État and administrative courts (CETAT), CNIL deliberations (CNIL), collective labour agreements (KALI) and company agreements (ACCO). Use them for any question on French law or case law.\n\n## Workflow\n1. Find: `fr_search` searches one fond (`page`, `has_more`); `fr_search_all` samples fonds; `fr_resolve` turns a citation into official ids.\n2. Read by id prefix: LEGITEXT -> `fr_get_act` (metadata and table of contents); LEGIARTI or KALIARTI -> `fr_get_text`; JURITEXT, CONSTEXT or CETATEXT -> `fr_get_decision`; CNILTEXT -> `fr_get_deliberation`; KALITEXT -> `fr_get_convention`; ACCOTEXT -> `fr_get_company_agreement` (metadata only: the full text is a .docx on Légifrance).\n3. Check: `fr_verify_citations` checks citations; `fr_get_related` lists citing/cited links; `fr_diff_article` diffs two article versions.\n4. Limits: `fr_coverage` lists gaps and sandbox status.\n5. BOFiP: `fr_search_bofip` -> `fr_get_bofip` read tax doctrine (current or `version_date`), not the law.\n6. Guidance: `fr_search_service_public` -> `fr_get_service_public` read Service-Public (DILA), not the law; `legal_references` lists texts.\n7. Judilibre: `fr_search_judilibre` -> `fr_get_judilibre` read Cour de cassation/appeal/lower court rulings; never to assess a judge.\n8. Deadlines: `fr_compute_deadline` computes deadlines offline (`mode`, `territory`); read law for duration/start first.\n9. EU/ECHR: `fr_search_eu` -> `fr_get_eu` read EUR-Lex, CJEU (CELLAR) and ECHR (HUDOC), no PISTE account.\n\n## Long texts\n`fr_get_text`, `fr_get_decision` and `fr_get_deliberation` return a short summary by default. A summary is never the whole text: pass `detail=\"full\"` before quoting a threshold, amount or rate; while `next_offset` is present, call again with `offset` set to it. To reach the relevant part directly, pass `focus` with a few words: you get the best passages and their `offset`.\n\n## Hard rules\n- Cite every source with its `citation` and `source_url`; for case law add the `ecli` when present.\n- Never invent an id, an ECLI, an ELI or a citation: take each one from tool output. Many CAA and TA decisions have no ECLI.\n- ELI: none from the API for legislation. `source_url` is the stable Légifrance page, not an ELI; an `eli` field appears only when the API provides one.\n- Attribution: Source : Légifrance / DILA — Licence Ouverte 2.0. When you reuse the data, give this source and the consultation date (`consulted_on` in `fr_coverage`).\n- Versions default to today's date in Paris; to get the law in force on another day, pass `date` to `fr_get_act` (`version_date` in `fr_search`) as YYYY-MM-DD, then read the article ids of that version with `fr_get_text`. Texts are verbatim (table cells are joined with \" | \"): this server does not decide whether a provision applies to a case.\n- `etat`: VIGUEUR, VIGUEUR_ETEN, VIGUEUR_NON_ETEN, ABROGE_DIFF in force; VIGUEUR_DIFF not yet; MODIFIE, ABROGE, PERIME no longer; DENONCE may still apply (list: `etat` field).\n- An empty result does not mean the law is silent: call `fr_coverage` and tell the user what is missing.\n\n## Errors\nA failed call returns isError with a text that starts with a code:\n- `[invalid_arg]` an argument is missing or malformed: fix it as the message says.\n- `[not_found]` nothing exists for that id: search again.\n- `[rate_limited]` PISTE quota reached: wait the delay given, then retry.\n- `[upstream_error]` Légifrance/PISTE failure: retry if the message asks, else report it.\n- `[config_error]` credentials or settings are missing or rejected: ask the user to fix the configuration.\n- `[audit_error]` the local audit log could not be written, so the result was withheld: tell the user."
+    "chars": 3896,
+    "sha256": "865b56343a2f25ae163c31e190fc030b51ff73e7cf9fea3d64dbb4bf431bca20",
+    "text": "French law from Légifrance through the official PISTE API (read-only): consolidated laws and decrees (LODA), codes (CODE), Journal officiel (JORF), Cour de cassation and courts of appeal (JURI), Conseil constitutionnel (CONSTIT), Conseil d'État and administrative courts (CETAT), CNIL deliberations (CNIL), collective labour agreements (KALI) and company agreements (ACCO). Use them for any question on French law or case law.\n\n## Workflow\n1. Find: `fr_search` searches one fond (`page`, `has_more`); `fr_search_all` samples fonds; `fr_resolve` turns a citation into official ids.\n2. Read by id prefix: LEGITEXT or JORFTEXT -> `fr_get_act` (metadata, toc or JO text); LEGIARTI or KALIARTI -> `fr_get_text`; JURITEXT, CONSTEXT or CETATEXT -> `fr_get_decision`; CNILTEXT -> `fr_get_deliberation`; KALITEXT -> `fr_get_convention`; ACCOTEXT -> `fr_get_company_agreement` (metadata only: the full text is a .docx on Légifrance).\n3. Check: `fr_verify_citations` checks citations; `fr_get_related` lists citing/cited links; `fr_diff_article` diffs two article versions.\n4. Limits: `fr_coverage` lists gaps and sandbox status.\n5. BOFiP: `fr_search_bofip` -> `fr_get_bofip` read tax doctrine (current or `version_date`), not the law.\n6. Guidance: `fr_search_service_public` -> `fr_get_service_public` read Service-Public (DILA), not the law; `legal_references` lists texts.\n7. Judilibre: `fr_search_judilibre` -> `fr_get_judilibre` read Cour de cassation/appeal/lower court rulings; never to assess a judge.\n8. Deadlines: `fr_compute_deadline` computes deadlines offline (`mode`, `territory`); read law for duration/start first.\n9. EU/ECHR: `fr_search_eu` -> `fr_get_eu` read EUR-Lex, CJEU (CELLAR) and ECHR (HUDOC), no PISTE account.\n\n## Long texts\n`fr_get_text`, `fr_get_decision` and `fr_get_deliberation` return a short summary by default. A summary is never the whole text: pass `detail=\"full\"` before quoting a threshold, amount or rate; while `next_offset` is present, call again with `offset` set to it. To reach the relevant part directly, pass `focus` with a few words: you get the best passages and their `offset`.\n\n## Hard rules\n- Cite every source with its `citation` and `source_url`; for case law add the `ecli` when present.\n- Never invent an id, an ECLI, an ELI or a citation: take each one from tool output. Many CAA and TA decisions have no ECLI.\n- ELI: none from the API for legislation. `source_url` is the stable Légifrance page, not an ELI; an `eli` field appears only when the API provides one.\n- Attribution: Source : Légifrance / DILA — Licence Ouverte 2.0. When you reuse the data, give this source and the consultation date (`consulted_on` in `fr_coverage`).\n- Versions default to today's date in Paris; to get the law in force on another day, pass `date` to `fr_get_act` (`version_date` in `fr_search`) as YYYY-MM-DD, then read the article ids of that version with `fr_get_text`. Texts are verbatim (table cells are joined with \" | \"): this server does not decide whether a provision applies to a case.\n- `etat`: VIGUEUR, VIGUEUR_ETEN, VIGUEUR_NON_ETEN, ABROGE_DIFF in force; VIGUEUR_DIFF not yet; MODIFIE, ABROGE, PERIME no longer; DENONCE may still apply (list: `etat` field).\n- An empty result does not mean the law is silent: call `fr_coverage` and tell the user what is missing.\n\n## Errors\nA failed call returns isError with a text that starts with a code:\n- `[invalid_arg]` an argument is missing or malformed: fix it as the message says.\n- `[not_found]` nothing exists for that id: search again.\n- `[rate_limited]` PISTE quota reached: wait the delay given, then retry.\n- `[upstream_error]` Légifrance/PISTE failure: retry if the message asks, else report it.\n- `[config_error]` credentials or settings are missing or rejected: ask the user to fix the configuration.\n- `[audit_error]` the local audit log could not be written, so the result was withheld: tell the user."
   },
   "lock_format": 1,
   "prompts": {
@@ -109,8 +109,8 @@
   },
   "server_version": "1.10.0",
   "sizes": {
-    "instructions_chars": 3865,
-    "tools_list_bytes": 70159
+    "instructions_chars": 3896,
+    "tools_list_bytes": 70304
   },
   "skills": {
     "calculer-un-delai": {
@@ -202,17 +202,17 @@
         "description": "Lire le texte en vigueur d'une loi ou d'un code avant d'affirmer une règle de droit français, avec les outils du serveur legifrance. À charger quand la réponse repose sur un montant, un seuil, une sanction, une amende, un délai, une condition, une exception ou un cumul - « que dit la loi sur… », « est-ce légal », « quel délai », « quelle sanction », « que risque-t-on » (sanction prévue par la loi), « peut-on cumuler » - ou pour contrôler l'affirmation d'un professionnel, d'un site ou d'un article de presse qui ne cite aucun article précis. À ne pas charger pour le droit à une date passée ou un changement de loi, pour vérifier des références déjà écrites (contrat, courrier, article cité par un tiers), pour la jurisprudence, pour une aide, un congé, une allocation ou une démarche à accomplir, ni pour les pénalités, les intérêts de retard et les délais de reprise en matière d'impôt.",
         "files": {
           "SKILL.md": {
-            "sha256": "ff0b6e82d3f075c044da73036f23106555d96886e9be3c0d0341f4f15e8d70be",
-            "size": 13004
+            "sha256": "b12f77d536ac32727caa6627097bc99f3cd92802fd892902cef27bc2175d3b92",
+            "size": 13453
           }
         },
         "name": "verifier-une-regle-de-droit",
         "uri": "skill://verifier-une-regle-de-droit/SKILL.md"
       },
-      "sha256": "0c9c314af1cc41af31649bc3e65944066b4e20227d97e58f7a1dc3095fe318ec"
+      "sha256": "2ce2f599179e9f66561c7d347d5ac0f1d7a6202db88eb13b0907470e89fd3a3e"
     }
   },
-  "surface_sha256": "00d9521b7a9f156a47f8a99fe905436838b70debfe1ce0eb6086d95b5256f7cb",
+  "surface_sha256": "2944b2a809afbf4cd983ebc02cb5c8eaad0f6586e54420ab467088cf435502f6",
   "tools": {
     "fr_compute_deadline": {
       "descriptor": {
@@ -630,17 +630,17 @@
           "readOnlyHint": true,
           "title": "Read a law, decree or code"
         },
-        "description": "Read a consolidated law, decree or code by its LEGITEXT id (from fr_search on LODA or CODE): metadata, citation, source_url and a table of contents of sections and articles with their `article_id`. Returns the version in force on `date` (YYYY-MM-DD; default: the version named by a suffixed text_id, else today in Paris); without `date_fin_version` that version has no end date. The table of contents is paged: up to `toc_limit` entries (default 100) from `toc_offset`; continue with `next_toc_offset`. It does not return article text: read an article with fr_get_text. For a collective agreement (KALITEXT) use fr_get_convention.",
+        "description": "Read a consolidated law, decree or code by its LEGITEXT id (LODA/CODE), or an initial Journal officiel text by its JORFTEXT id (JORF): metadata, citation, source_url, and either a paged table of contents (LEGITEXT, with `article_id` for fr_get_text) or inline `text` (JORFTEXT, non-consolidated, paged by `toc_offset`/`toc_limit`). For LEGITEXT, returns the version in force on `date` (YYYY-MM-DD; default: suffixed text_id, else today in Paris); without `date_fin_version` that version has no end date. For JORFTEXT, `date` is rejected and `has_consolidated_version` indicates whether a consolidated version exists in LODA. For a collective agreement (KALITEXT) use fr_get_convention.",
         "inputSchema": {
           "additionalProperties": false,
           "properties": {
             "date": {
-              "description": "Version date YYYY-MM-DD (default: the version named by a suffixed text_id, else today in Paris).",
+              "description": "LEGITEXT only: version date YYYY-MM-DD (default: suffixed text_id, else today in Paris).",
               "format": "date",
               "type": "string"
             },
             "text_id": {
-              "description": "A LEGITEXT... id (from fr_search on LODA or CODE).",
+              "description": "A LEGITEXT... (consolidated) or JORFTEXT... (Journal officiel) id.",
               "type": "string"
             },
             "toc_limit": {
@@ -701,6 +701,9 @@
               "description": "In force: VIGUEUR, VIGUEUR_ETEN, VIGUEUR_NON_ETEN, ABROGE_DIFF. Not yet: VIGUEUR_DIFF. DENONCE may still apply. Every code is classed in the etat of fr_get_text.",
               "type": "string"
             },
+            "has_consolidated_version": {
+              "type": "boolean"
+            },
             "jo_reference": {
               "type": "string"
             },
@@ -721,7 +724,13 @@
             "num_parution": {
               "type": "string"
             },
+            "restricted_access": {
+              "type": "boolean"
+            },
             "source_url": {
+              "type": "string"
+            },
+            "text": {
               "type": "string"
             },
             "text_id": {
@@ -777,7 +786,7 @@
         },
         "title": "Read a law, decree or code"
       },
-      "sha256": "bba6b12b3421a4d198005461624c0a10b626bf4694c21f52aa317c374a43d69d"
+      "sha256": "75366f1b5ed7dc58d60a0b2d367ded152ac023178bf1755e9332e33dcf16a550"
     },
     "fr_get_bofip": {
       "descriptor": {
@@ -2722,7 +2731,7 @@
           "readOnlyHint": true,
           "title": "Search Légifrance"
         },
-        "description": "Keyword search in one Légifrance fond (default LODA): laws and decrees (LODA), codes (CODE), case law (JURI, CONSTIT, CETAT), CNIL deliberations (CNIL), collective agreements (KALI) or company agreements (ACCO). Returns one page of hits (default 10) with id, title, snippet, citation and source_url; ask for the next `page` while `has_more`. `match` defaults to any word: use `all` for several words, `exact` for a phrase, fr_resolve for one known article. `date_from`/`date_to` filter by date; for KALI, `in_force_only` keeps the texts in force (not their articles' status). LODA and CODE hits are the versions in force on `version_date` (default: today in Paris); a hit `date` is the date Légifrance gives for that fond, not always the act date. Open a hit with the fr_get_* tool for its id prefix (LEGITEXT: fr_get_act, JURITEXT/CONSTEXT/CETATEXT: fr_get_decision, CNILTEXT: fr_get_deliberation, KALITEXT: fr_get_convention, ACCOTEXT: fr_get_company_agreement); CODE hits list `articles`.",
+        "description": "Keyword search in one Légifrance fond (default LODA): laws and decrees (LODA), codes (CODE), Journal officiel (JORF), case law (JURI, CONSTIT, CETAT), CNIL (CNIL), collective (KALI) or company agreements (ACCO). Returns one page of hits (default 10) with id, title, snippet, citation and source_url; ask for next `page` while `has_more`. `match` defaults to any word: use `all` for several words, `exact` for a phrase, fr_resolve for one known article. `date_from`/`date_to` filter by date; for KALI, `in_force_only` keeps texts in force (not their articles' status). LODA/CODE hits are versions in force on `version_date` (default today, Paris); a hit `date` is the date Légifrance gives for that fond, not always the act date. Open a hit by id prefix (LEGITEXT/JORFTEXT: fr_get_act, JURITEXT/CONSTEXT/CETATEXT: fr_get_decision, CNILTEXT: fr_get_deliberation, KALITEXT: fr_get_convention, ACCOTEXT: fr_get_company_agreement); CODE lists `articles`.",
         "inputSchema": {
           "additionalProperties": false,
           "properties": {
@@ -2747,7 +2756,8 @@
                 "CETAT",
                 "CNIL",
                 "KALI",
-                "ACCO"
+                "ACCO",
+                "JORF"
               ],
               "type": "string"
             },
@@ -2922,7 +2932,7 @@
         },
         "title": "Search Légifrance"
       },
-      "sha256": "cef5fed350406dc416ae0a727c7b7beb1dfc39961d10b1eb4c45144f255a38bc"
+      "sha256": "25a8c58539b0fa79c507aacd800229807146f68d68797cdf940264944de4629c"
     },
     "fr_search_all": {
       "descriptor": {
@@ -2955,11 +2965,12 @@
                   "CETAT",
                   "CNIL",
                   "KALI",
-                  "ACCO"
+                  "ACCO",
+                  "JORF"
                 ],
                 "type": "string"
               },
-              "maxItems": 8,
+              "maxItems": 9,
               "minItems": 1,
               "type": "array",
               "uniqueItems": true
@@ -3098,7 +3109,7 @@
         },
         "title": "Search several fonds"
       },
-      "sha256": "6d8883a7a96a2af11b3d6120abe1d4eb4bc791db23fa754664c5d9babd514d76"
+      "sha256": "8061cf899758a418b18e19b39054bce5e1dbf42e0e74ea059924308b78c9d6fb"
     },
     "fr_search_bofip": {
       "descriptor": {
@@ -3931,5 +3942,5 @@
       "sha256": "14978bcb98bf0841c2f42c7954f752605fa7fb2e4fdcfc7fc6456bd95b208768"
     }
   },
-  "toolset_sha256": "26319b5bdfe00839450c6a55341c8da400a3383042dcdaa3fa8047e366e4f02d"
+  "toolset_sha256": "bfbd244961cd3ff440adfb8dc82ea28d0eeb04c53ed4f25fd614d00421030f04"
 }

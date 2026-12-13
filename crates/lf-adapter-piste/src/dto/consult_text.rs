@@ -71,6 +71,15 @@ pub(crate) struct ConsultTextDto {
     /// Origine de la publication d'un texte KALI (`""` : alors `None`).
     #[serde(deserialize_with = "de::opt_nonempty")]
     pub origine_publi: Option<String>,
+    /// ELI natif renvoyé par `/consult/jorf` (`""` : alors `None`).
+    #[serde(deserialize_with = "de::opt_nonempty")]
+    pub eli: Option<String>,
+    /// Présence d'une version consolidée dans `LODA` (`hasLoda` de `/consult/jorf`).
+    pub has_loda: Option<bool>,
+    /// Informations nominatives à accès protégé (`inap` de `/consult/jorf`, CRPA R. 221-15).
+    pub inap: Option<bool>,
+    /// Contenu exclu de l'indexation (`dereferenced` de `/consult/jorf`, CRPA R. 221-16).
+    pub dereferenced: Option<bool>,
     /// Noms d'usage du texte.
     #[serde(deserialize_with = "de::bounded_list")]
     pub appellations: Vec<String>,
