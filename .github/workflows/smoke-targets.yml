@@ -116,3 +116,33 @@ jobs:
             exit 1
           }
           echo "ok : $TARGET, mcp-legifrance $version"
+      # Vérification WiX / MSI sur windows-2022 (V-258, jalon MP) : compile crates/lf-app/wix/main.wxs
+      # avec le binaire dist déjà construit, sans doubler la compilation Rust.
+      - name: Assemblage MSI (WiX)
+        if: ${{ matrix.target.triple == 'x86_64-pc-windows-msvc' }}
+        timeout-minutes: 5
+        env:
+          TARGET: ${{ matrix.target.triple }}
+        run: |
+          set -euo pipefail
+          wix_bin="${WIX:-C:/Program Files (x86)/WiX Toolset v3.14}/bin"
+          test -x "$wix_bin/candle.exe"
+          test -x "$wix_bin/light.exe"
+          version="$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[] | select(.name == "mcp-legifrance") | .version' | tr -d '\r')"
+          mkdir -p target/wix-smoke
+          "$wix_bin/candle.exe" \
+            -nologo \
+            -arch x64 \
+            "-dVersion=$version" \
+            "-dCargoTargetBinDir=target\\$TARGET\\dist" \
+            -o "target/wix-smoke/main.wixobj" \
+            "crates/lf-app/wix/main.wxs"
+          "$wix_bin/light.exe" \
+            -nologo \
+            -ext WixUIExtension \
+            -cultures:en-US \
+            -spdb \
+            -o "target/wix-smoke/mcp-legifrance-$TARGET.msi" \
+            "target/wix-smoke/main.wixobj"
+          test -s "target/wix-smoke/mcp-legifrance-$TARGET.msi"
+          ls -lh "target/wix-smoke/mcp-legifrance-$TARGET.msi"

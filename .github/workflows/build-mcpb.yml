@@ -54,6 +54,7 @@ jobs:
       - name: Scripts de packaging (shellcheck) et leurs tests
         run: |
           shellcheck packaging/mcpb/launcher packaging/mcpb/*.sh packaging/smoke/*.sh packaging/oci/*.sh \
+            packaging/homebrew/*.sh packaging/winget/*.sh \
             packaging/tests/*.sh packaging/*.sh .github/scripts/install-mcp-publisher.sh
           bash packaging/tests/run-all.sh
       - name: server.json et manifeste MCPB alignés
@@ -194,6 +195,7 @@ jobs:
       - name: Scripts de packaging (shellcheck) et leurs tests
         run: |
           shellcheck packaging/mcpb/launcher packaging/mcpb/*.sh packaging/smoke/*.sh packaging/oci/*.sh \
+            packaging/homebrew/*.sh packaging/winget/*.sh \
             packaging/tests/*.sh packaging/*.sh .github/scripts/install-mcp-publisher.sh
           bash packaging/tests/run-all.sh
       - name: Outil mcpb (arbre de dépendances épinglé, sans scripts d'installation)

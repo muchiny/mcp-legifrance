@@ -162,6 +162,9 @@ Si vos clés sont divulguées, réinitialisez-les sur PISTE sans attendre, puis 
 | Canal | Pour qui | Commande ou action | Intégrité |
 |---|---|---|---|
 | Installeur (archives de la release) | juristes et développeurs à l'aise en terminal | `curl … \| sh` (Linux, macOS) ; `irm … \| iex` (Windows) | HTTPS ; sommes SHA-256 et attestations, non signé |
+| **Installeur MSI** (Windows) | installation Windows standard (Ajout/Suppression de programmes + `PATH`) | `mcp-legifrance-x86_64-pc-windows-msvc.msi` (dès la prochaine release) | somme SHA-256 et attestation GitHub ; **non signé** |
+| **winget** (Windows) | gestionnaire de paquets Windows | `winget install muchiny.mcp-legifrance` (une fois publié sur `winget-pkgs`, voir [`packaging/winget/README.md`](packaging/winget/README.md)) | somme SHA-256 vérifiée par winget ; **non signé** |
+| **Homebrew** (macOS / Linux) | utilisateurs Homebrew (`muchiny/homebrew-tap`) | `brew tap muchiny/tap && brew install mcp-legifrance` (voir [`packaging/homebrew/README.md`](packaging/homebrew/README.md)) | somme SHA-256 vérifiée par Homebrew ; **non signé** |
 | **Bundle MCPB** | Claude Desktop | double-clic sur `mcp-legifrance-1.11.0.mcpb` | `fileSha256` vérifié par le client ; non signé |
 | **Image Docker** | isolation, VS Code (galerie), Docker Desktop | `docker run -i --rm …` | digest, attestation |
 | **`cargo install --git`** | développeurs Rust | compilation locale depuis le dépôt, à l'étiquette | `Cargo.lock` imposé par `--locked` ; non signé |
@@ -183,6 +186,12 @@ powershell -c "irm https://github.com/muchiny/mcp-legifrance/releases/download/v
 ```
 
 Le binaire est posé dans `~/.mcp-legifrance/bin/mcp-legifrance` (Windows : dossier `.mcp-legifrance\bin` de votre dossier utilisateur, fichier `mcp-legifrance.exe`) et ce répertoire est ajouté au `PATH`. Une application graphique déjà ouverte (Claude Desktop, VS Code) ne voit pas le nouveau `PATH` : redémarrez-la, ou donnez le **chemin absolu** dans sa configuration, comme dans les exemples plus bas. L'installeur ne fait aucune mise à jour automatique : pour changer de version, relancez-le avec l'étiquette voulue.
+
+### Installeur Windows MSI, winget et Homebrew
+
+- **MSI (Windows x86_64)** : à partir de la prochaine release, chaque publication joint `mcp-legifrance-x86_64-pc-windows-msvc.msi` (WiX, somme `.sha256` et attestation GitHub). Il installe `mcp-legifrance.exe` dans `Program Files` et l'ajoute au `PATH` système. **Non signé Authenticode** : sous Windows 11 avec Smart App Control activé, préférez l'image Docker ou WSL sans désactiver Smart App Control.
+- **winget (Windows)** : les manifestes WinGet 1.9.0 (ZIP portable + MSI) se génèrent hors ligne par [`packaging/winget/render-winget.sh`](packaging/winget/render-winget.sh) et se soumettent manuellement à `microsoft/winget-pkgs` sans PAT CI (voir [`packaging/winget/README.md`](packaging/winget/README.md)). Une fois la PR acceptée : `winget install muchiny.mcp-legifrance`.
+- **Homebrew (macOS et Linux)** : la formule `Formula/mcp-legifrance.rb` se génère par [`packaging/homebrew/render-formula.sh`](packaging/homebrew/render-formula.sh) ou par le workflow manuel `Publish Homebrew formula` vers le tap personnel `muchiny/homebrew-tap` (voir [`packaging/homebrew/README.md`](packaging/homebrew/README.md)). Binaires macOS **non notarisés** : Gatekeeper peut demander une confirmation au premier lancement.
 
 ### Vérifier un téléchargement
 
