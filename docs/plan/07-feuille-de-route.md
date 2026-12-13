@@ -2283,19 +2283,19 @@ Arrêt immédiat et compte rendu au propriétaire dans ces cas :
   Où : `crates/lf-adapter-piste/`, `crates/lf-adapter-dila/`, `crates/lf-application/` · Livrable : ports, adaptateurs, tests wiremock sur fixtures enregistrées · Vérification : G2 et G4 tenues, 100 % régions · Spéc. : ADR-0041 · Taille : M · Après : T-MJO-10
 - [x] T-MJO-12 — **Exposition MCP, verrou, documentation et skills.** *Fait le 2026-12-13* : `fr_search`, `fr_search_all`, `fr_get_act`, `fr_coverage`, `INSTRUCTIONS_V03`, `tests/tools.lock.json`, `05`, `README.md`, `CHANGELOG.md`, `verifier-une-regle-de-droit`.\
   Où : `crates/lf-adapter-mcp/`, `xtask/`, `tests/tools.lock.json`, `docs/`, `plugin/skills/` · Livrable : surface, verrou et docs · Vérification : `make lock`, `make instructions` ≤ 4 000, `claude plugin validate` · Spéc. : ADR-0041 · Taille : M · Après : T-MJO-11
-- [ ] T-MJO-13 — **Revues, mutation, `make ci` final et PR de code.** Revue `code-reviewer`, audit `security-auditor` (`inap`/`dereferenced`, fixtures, budgets), `make mutants FILE=…` (0 survivant, contrôle RAM WSL), `make ci` complet et fusion de la PR.\
+- [x] T-MJO-13 — **Revues, mutation, `make ci` final et PR de code.** *Fait le 2026-12-13 (PR #161, `b85c293`, 31/31 CI verte, couverture 100 %, 0 mutant survivant).* Revue `code-reviewer`, audit `security-auditor` (`inap`/`dereferenced`, fixtures, budgets), `make mutants FILE=…` (0 survivant, contrôle RAM WSL), `make ci` complet et fusion de la PR.\
   Où : branche `feat/mjo-surface-jorf` · Livrable : PR fusionnée · Vérification : G0 à G5 toutes tenues · Spéc. : 00 §10, 06 §13 · Taille : M · Après : T-MJO-12
 - [x] T-MJO-14 — **Test en direct non bloquant (`live.yml`).** *Fait le 2026-12-13* : `live_jorf_search_and_consult` (`#[ignore]`) ajouté dans `crates/lf-adapter-piste/tests/live.rs`.\
   Où : `crates/lf-adapter-piste/tests/live.rs` · Livrable : test live · Vérification : compilation `--all-features` · Spéc. : 06 §5.4 · Taille : S · Après : T-MJO-11
-- [ ] T-MJO-40 — **PR de version `1.11.0`.** Aligner versions workspace, `Cargo.lock`, `fuzz/Cargo.lock`, `plugin.json`, `CHANGELOG.md`, `README.md`, `tests/tools.lock.json`, `server.json`, `packaging/mcpb/manifest.json`.\
+- [x] T-MJO-40 — **PR de version `1.11.0`.** *Fait le 2026-12-13 (branche `release/1.11.0`).* Aligner versions workspace, `Cargo.lock`, `fuzz/Cargo.lock`, `plugin.json`, `CHANGELOG.md`, `README.md`, `tests/tools.lock.json`, `server.json`, `packaging/mcpb/manifest.json`.\
   Où : GitHub · Livrable : PR de version · Vérification : CI verte, `--compare v1.10.0` = Ajout · Spéc. : 08 §7.3 · Taille : S · Après : T-MJO-13
 - [ ] T-MJO-41 — **Publication `v1.11.0`.** Étiquette posée par le propriétaire, release GitHub, approbations `release` (image OCI puis registre MCP).\
   Où : GitHub · Livrable : release complète · Vérification : `git ls-remote --tags origin v1.11.0`, `gh run list --workflow Release` · Spéc. : 08 §7.3, §7.4 · Taille : S · Après : T-MJO-40
 
 **Critères d'acceptation (MJO).**
 - [x] **V-280** à **V-284** levées dans 09 §2.20 et §2.30.
-- [ ] G0 à G5 tenues (`make ci` vert, 100 % régions, 0 mutant survivant, revues faites, `INSTRUCTIONS_V03` ≤ 4 000).
-- [ ] `FR-007` levée en mode PISTE et `v1.10.0` publiée en entier.
+- [x] G0 à G5 tenues (`make ci` vert, 100 % régions, 0 mutant survivant, revues faites, `INSTRUCTIONS_V03` ≤ 4 000).
+- [ ] `FR-007` levée en mode PISTE et `v1.11.0` publiée en entier.
 
 ### 2.22 MBH — BOFiP historique et reconnaissance des citations
 
@@ -2336,13 +2336,13 @@ Arrêt immédiat et compte rendu au propriétaire dans ces cas :
   Où : branche `feat/mbh-bofip-historique-citations` · Livrable : PR fusionnée · Vérification : G0 à G6 toutes tenues · Spéc. : 00 §10, 06 §13 · Taille : M · Après : T-MBH-14
 - [x] T-MBH-40 — **PR de version `1.11.0` (regroupée avec MEU en `1.10.0`).** *Fait le 2026-12-13 (branche `release/1.10.0`, regroupée avec MEU avant MJO).* Aligner versions, verrous, `plugin.json`, `CHANGELOG.md`, `README.md`, `server.json`, `packaging/mcpb/manifest.json`.\
   Où : GitHub · Livrable : PR de version · Vérification : CI verte, `--compare v1.9.0` = Ajout · Spéc. : 08 §7.3 · Taille : S · Après : T-MBH-15
-- [ ] T-MBH-41 — **Publication `v1.11.0`.** Étiquette posée par le propriétaire, release GitHub, approbations `release` (image OCI puis registre MCP).\
-  Où : GitHub · Livrable : release complète · Vérification : `git ls-remote --tags origin v1.11.0`, `gh run list --workflow Release` · Spéc. : 08 §7.3, §7.4 · Taille : S · Après : T-MBH-40
+- [x] T-MBH-41 — **Publication `v1.10.0` (regroupée avec MEU).** *Fait le 2026-12-13 (`v1.10.0`, run `49042640026` vert : GitHub, MCPB, OCI et registre MCP).* Étiquette posée par le propriétaire, release GitHub, approbations `release` (image OCI puis registre MCP).\
+  Où : GitHub · Livrable : release complète · Vérification : `git ls-remote --tags origin v1.10.0`, `gh run list --workflow Release` · Spéc. : 08 §7.3, §7.4 · Taille : S · Après : T-MBH-40
 
 **Critères d'acceptation (MBH).**
-- [ ] **V-285**, **V-286**, **V-288** et **V-289** levées (V-287 consignée) dans 09 §2.20 et §2.31.
-- [ ] G0 à G6 tenues (`make ci` vert, 100 % régions, 0 mutant survivant, revues faites, 0 requête vers `bofip.impots.gouv.fr` sans `version_date`).
-- [ ] `PRIVACY.md`, `SECURITY.md`, `doctrine-fiscale` et `v1.11.0` publiée en entier.
+- [x] **V-285**, **V-286**, **V-288** et **V-289** levées (V-287 consignée) dans 09 §2.20 et §2.31.
+- [x] G0 à G6 tenues (`make ci` vert, 100 % régions, 0 mutant survivant, revues faites, 0 requête vers `bofip.impots.gouv.fr` sans `version_date`).
+- [x] `PRIVACY.md`, `SECURITY.md`, `doctrine-fiscale` et `v1.10.0` publiée en entier.
 
 ### 2.23 MEU — Droit européen (`EUR-Lex`, `CJUE`, `CEDH`)
 
@@ -2386,13 +2386,13 @@ Arrêt immédiat et compte rendu au propriétaire dans ces cas :
   Où : branche `feat/meu-droit-europeen` · Livrable : PR fusionnée · Vérification : G0 à G5 toutes tenues · Spéc. : 00 §10, 06 §13 · Taille : M · Après : T-MEU-20
 - [x] T-MEU-40 — **PR de version `1.12.0` (regroupée avec MBH en `1.10.0`).** *Fait le 2026-12-13 (branche `release/1.10.0`, regroupée avec MBH avant MJO).* Aligner versions workspace, `lf-adapter-eu`, `Cargo.lock`, `fuzz/Cargo.lock`, `plugin.json`, `CHANGELOG.md`, `README.md`, `tests/tools.lock.json`, `server.json`, `packaging/mcpb/manifest.json`.\
   Où : GitHub · Livrable : PR de version · Vérification : CI verte, `--compare v1.9.0` = Ajout · Spéc. : 08 §7.3 · Taille : S · Après : T-MEU-22
-- [ ] T-MEU-41 — **Publication `v1.12.0`.** Étiquette posée par le propriétaire, release GitHub, approbations `release` (image OCI puis registre MCP).\
-  Où : GitHub · Livrable : release complète · Vérification : `git ls-remote --tags origin v1.12.0`, `gh run list --workflow Release` · Spéc. : 08 §7.3, §7.4 · Taille : S · Après : T-MEU-40
+- [x] T-MEU-41 — **Publication `v1.10.0` (regroupée avec MBH).** *Fait le 2026-12-13 (`v1.10.0`, run `49042640026` vert : GitHub, MCPB, OCI et registre MCP).* Étiquette posée par le propriétaire, release GitHub, approbations `release` (image OCI puis registre MCP).\
+  Où : GitHub · Livrable : release complète · Vérification : `git ls-remote --tags origin v1.10.0`, `gh run list --workflow Release` · Spéc. : 08 §7.3, §7.4 · Taille : S · Après : T-MEU-40
 
 **Critères d'acceptation (MEU).**
-- [ ] **V-290** à **V-293** levées (V-294 consignée) dans 09 §2.20 et §2.32.
-- [ ] G0 à G5 tenues (`make arch` et `make ci` verts, 100 % régions, 0 mutant survivant, `INSTRUCTIONS_V03` ≤ 4 000 car., revues faites).
-- [ ] `PRIVACY.md`, `SECURITY.md`, `README.md`, bundle MCPB (`eu_law`) et `v1.12.0` publiée en entier.
+- [x] **V-290** à **V-293** levées (V-294 consignée) dans 09 §2.20 et §2.32.
+- [x] G0 à G5 tenues (`make arch` et `make ci` verts, 100 % régions, 0 mutant survivant, `INSTRUCTIONS_V03` ≤ 4 000 car., revues faites).
+- [x] `PRIVACY.md`, `SECURITY.md`, `README.md`, bundle MCPB (`eu_law`) et `v1.10.0` publiée en entier.
 
 ---
 
@@ -2498,9 +2498,9 @@ La PR de clôture (« close: Mx ») contient :
 | ML (liens Service-Public et articles de loi) | en cours (publication) : ADR-0038 et AM-106 acceptés (#131, 2026-12-02) ; mesures DILA (#138) et code B1 (#139, `a612d9a`) fusionnés le 2026-12-02 ; PR de version `1.8.0` (groupée avec MF et MA) préparée le 2026-12-03 ; reste la publication (T-ML-41, étiquette posée par le propriétaire) | 13 / 14 | 4 / 4 : **V-259**, **V-260**, **V-261** et **V-263** levées le 2026-12-02 (V-262 et V-265 non bloquantes ; V-264 sans objet) | #139 | 2026-12-02 |
 | MA (autorité des sources) | en cours (publication) : ADR-0039 et AM-107 acceptés (#131, 2026-12-02) ; Q61 à Q63 décidées (2026-12-01) ; code et skills fusionnés le 2026-12-03 (#141, `b0fec29`) ; PR de version `1.8.0` (groupée avec MF et ML) préparée le 2026-12-03 ; reste la publication (T-MA-41, étiquette posée par le propriétaire) | 11 / 12 | 4 / 4 : **V-271**, **V-272**, **V-274** et **V-275** levées le 2026-12-03 sur fixtures/code/budgets (textes externes `NON VÉRIFIÉ VERBATIM` ; V-273 consignée, non bloquante) | #141 | 2026-12-03 |
 | MT (calcul des délais) | livré (`v1.9.0` publiée le 2026-12-04, #146) : ADR-0040 et AM-108 acceptés (#144, 2026-12-03) ; Q58–Q60 (2026-12-01) et arbitrages A1–A5 + `openWorldHint: false` (2026-12-03) validés ; code (`fr_compute_deadline`) et 7ᵉ skill (`calculer-un-delai`) fusionnés le 2026-12-04 (#145, `23a8b24`) ; reste la recette facultative V-270 (T-MT-21) | 12 / 13 | 4 / 4 : **V-266**, **V-267**, **V-268** et **V-269** levées le 2026-12-03 (réserve verbatim Légifrance Cloudflare consignée ; V-270 non bloquante) | #145 | 2026-12-04 |
-| MJO (surface Journal officiel `JORF`) | en cours (PR de code) : ADR-0041 et AM-109 acceptés (#149, 2026-12-08 ; Q67, Q68) ; sondes PISTE production 7/7 HTTP 200 (2026-12-13), 0 nouvel outil, 9ᵉ `Fond::Jorf`, `/consult/jorf` dans `fr_get_act`, garde CRPA `inap`/`dereferenced`, levée de `FR-007` ; `INSTRUCTIONS_V03` = 3 896 / 4 000 car., `tools/list` = 70 304 / 72 300 o ; version mineure visée `1.11.0` | 8 / 11 | 5 / 5 : **V-280** à **V-284** levées le 2026-12-13 | — | — |
-| MBH (BOFiP historique et citations) | en cours (publication `1.10.0`, regroupée avec MEU) : ADR-0042 et AM-110 acceptés (#149, 2026-12-08) ; code fusionné le 2026-12-08 (#151, `7994a1d`) ; `version_date?` sur `fr_get_bofip` via `bofip.impots.gouv.fr` + citations `BOI-…`, annexes CGI, `art. 757 b`, pourvoi et dates à tirets ; PR de version `1.10.0` préparée le 2026-12-13 ; reste la publication (T-MBH-41, étiquette posée par le propriétaire) | 10 / 11 (T-MBH-01 à -40) | 4 / 4 : **V-285**, **V-286**, **V-288**, **V-289** levées le 2026-12-08 (V-287 consignée) | #151 | 2026-12-08 |
-| MEU (droit européen UE/CJUE/CEDH) | en cours (publication `1.10.0`, regroupée avec MBH) : ADR-0043 et AM-111 acceptés (#149, 2026-12-08) ; code fusionné le 2026-12-09 (#152, `7d0110d`) ; port `EuropeanLaw`, crate `lf-adapter-eu` (CELLAR + HUDOC, 0 compte, 0 nouvelle crate externe), 2 outils unifiés `fr_search_eu` + `fr_get_eu`, `LF_EU_LAW`, `INSTRUCTIONS_V03` = 3 865 / 4 000 car., `tools/list` = 70 159 / 72 300 o ; PR de version `1.10.0` préparée le 2026-12-13 ; restent la publication (T-MEU-41, étiquette posée par le propriétaire) et la recette facultative V-294 (T-MEU-21) | 11 / 13 (T-MEU-01 à -40 hors T-MEU-21) | 4 / 4 : **V-290**, **V-291**, **V-292**, **V-293** levées le 2026-12-08 (V-294 enrichissement skills fait, recette non bloquante) | #152 | 2026-12-09 |
+| MJO (surface Journal officiel `JORF`) | en cours (publication `1.11.0`) : ADR-0041 et AM-109 acceptés (#149, 2026-12-08 ; Q67, Q68) ; sondes PISTE production 7/7 HTTP 200 (2026-12-13), code fusionné (#161, `b85c293`, 31/31 CI verte, 100 % couverture, 0 mutant survivant) ; PR de version `1.11.0` préparée le 2026-12-13 ; reste la publication (T-MJO-41, étiquette posée par le propriétaire) | 10 / 11 | 5 / 5 : **V-280** à **V-284** levées le 2026-12-13 | #161 | 2026-12-13 |
+| MBH (BOFiP historique et citations) | **livré** (`v1.10.0` publiée le 2026-12-13, #160, run `49042640026`) : ADR-0042 et AM-110 acceptés (#149, 2026-12-08) ; code fusionné le 2026-12-08 (#151, `7994a1d`) ; `version_date?` sur `fr_get_bofip` via `bofip.impots.gouv.fr` + citations `BOI-…`, annexes CGI, `art. 757 b`, pourvoi et dates à tirets | 11 / 11 | 4 / 4 : **V-285**, **V-286**, **V-288**, **V-289** levées le 2026-12-08 (V-287 consignée) | #151 | 2026-12-08 |
+| MEU (droit européen UE/CJUE/CEDH) | **livré** (`v1.10.0` publiée le 2026-12-13, #160, run `49042640026`) : ADR-0043 et AM-111 acceptés (#149, 2026-12-08) ; code fusionné le 2026-12-09 (#152, `7d0110d`) ; port `EuropeanLaw`, crate `lf-adapter-eu` (CELLAR + HUDOC, 0 compte, 0 nouvelle crate externe), 2 outils unifiés `fr_search_eu` + `fr_get_eu`, `LF_EU_LAW`, `INSTRUCTIONS_V03` = 3 865 / 4 000 car., `tools/list` = 70 159 / 72 300 o ; reste la recette facultative V-294 (T-MEU-21) | 12 / 13 (hors T-MEU-21) | 4 / 4 : **V-290**, **V-291**, **V-292**, **V-293** levées le 2026-12-08 (V-294 enrichissement skills fait, recette non bloquante) | #152 | 2026-12-09 |
 
 Statuts : `à faire`, `en cours`, `bloqué (prérequis)` avec le prérequis manquant, `terminé`. « Terminé » pour M0 et M1 vaut au sens du livré (plan 1) ; la colonne « Tâches cochées » y décompte les statuts des tâches (§2.0, §2.1) et les reliquats sont suivis par 00 §11.1. Les onze vérifications bloquantes de la recette v0.1.0 sont V-46, V-59, V-103, V-139, V-140, V-142, V-143, V-144, V-173 (si certificat), V-197 et V-204 (09 §2.18).
 

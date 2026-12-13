@@ -15,7 +15,11 @@ Rubriques (`docs/plan/06-qualite.md` §13.3) : `Added`, `Changed`, `Deprecated`,
 
 ## [Unreleased]
 
-Jalon **MJO** (Surface Journal officiel `JORF` — ADR-0041, AM-109, Q67, Q68 ; 0 nouvel outil, 0 nouvelle crate externe, 0 nouvel hôte). `lock-descriptors --compare v1.10.0` relève **6 ajouts** (`[addition]`) et **6 reformulations** (`[fix]`), **0 rupture** (`[breaking]`) — version mineure visée `1.11.0`.
+Rien depuis `1.11.0`.
+
+## [1.11.0] - 2026-12-13
+
+Jalon **MJO** (Surface Journal officiel `JORF` — ADR-0041, AM-109, Q67, Q68 ; PR #161 ; 0 nouvel outil, 0 nouvelle crate externe, 0 nouvel hôte), ainsi que l'alignement du SHA épinglé de `dtolnay/rust-toolchain` (`v1`). `lock-descriptors --compare v1.10.0` relève **6 ajouts** (`[addition]`) et **6 reformulations** (`[fix]`), **0 rupture** (`[breaking]`), d'où une version mineure.
 
 ### Added
 
@@ -758,7 +762,8 @@ Verrou des descripteurs `tests/tools.lock.json` (format 1, version du serveur `0
 
 - Domaine seulement, visible par un client à partir de M4 : citation du Conseil constitutionnel sans « - objet » (P-035), plus de `eli_uri` (P-031, P-039), sentinelle de date omise (P-030).
 
-[Unreleased]: https://github.com/muchiny/mcp-legifrance/compare/v1.10.0...HEAD
+[Unreleased]: https://github.com/muchiny/mcp-legifrance/compare/v1.11.0...HEAD
+[1.11.0]: https://github.com/muchiny/mcp-legifrance/compare/v1.10.0...v1.11.0
 [1.10.0]: https://github.com/muchiny/mcp-legifrance/compare/v1.9.0...v1.10.0
 [1.9.0]: https://github.com/muchiny/mcp-legifrance/compare/v1.7.0...v1.9.0
 [1.8.0]: https://github.com/muchiny/mcp-legifrance/pull/142
