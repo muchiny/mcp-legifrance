@@ -6,7 +6,7 @@ English first, French below. / Version française plus bas.
 
 ### Supported versions
 
-Nothing is published yet (the workspace is at `0.3.0`, the version of the first release) and fixes land on `main`. From that release (`0.3.0`) and until 1.0, only the latest published minor version receives fixes.
+Published releases span `1.0.0` through `1.11.0` (see [Releases](https://github.com/muchiny/mcp-legifrance/releases) and [`CHANGELOG.md`](CHANGELOG.md)), and fixes land on `main`. Only the latest published minor version receives security fixes.
 
 ### Reporting a vulnerability
 
@@ -140,7 +140,7 @@ stdio is the transport of the published binaries. If you build the optional HTTP
 
 ### Versions prises en charge
 
-Rien n'est encore publié (le workspace est en `0.3.0`, version de la première release) et les correctifs vont sur `main`. À partir de cette version (`0.3.0`) et jusqu'à la 1.0, seule la dernière version mineure publiée reçoit des correctifs.
+Les versions publiées vont de `1.0.0` à `1.11.0` (voir les [releases](https://github.com/muchiny/mcp-legifrance/releases) et [`CHANGELOG.md`](CHANGELOG.md)), et les correctifs vont sur `main`. Seule la dernière version mineure publiée reçoit des correctifs de sécurité.
 
 ### Signaler une vulnérabilité
 

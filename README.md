@@ -4,6 +4,8 @@ Projet non officiel, sans lien avec la DILA. *Not affiliated with or endorsed by
 
 Dépôt : <https://github.com/muchiny/mcp-legifrance>
 
+> **Première installation ?** Suivez le [guide d'installation pas à pas pour débutants](docs/guide-installation.md) (essai en 2 minutes sans compte PISTE, création d'application `piste.gouv.fr`, parcours Claude Desktop / Claude Code / VS Code / Docker et dépannage).
+
 Serveur MCP en **Rust** pour interroger le droit français officiel (lois, codes, jurisprudence, conventions collectives) : il lit l'API Légifrance du portail PISTE, en **lecture seule**, et renvoie le texte tel que Légifrance le publie, avec une citation et l'adresse de la source. Il cible la spécification **MCP 2026-07-28** et reste compatible avec les clients en 2025-11-25 et 2025-06-18.
 
 Ce qu'il fait en plus de chercher et de lire un texte :
@@ -200,7 +202,7 @@ Les noms d'archives suivent le motif `mcp-legifrance-<cible>.tar.xz` (Windows : 
 
 1. Télécharger `mcp-legifrance-1.11.0.mcpb` depuis la page de la release.
 2. Le double-cliquer, ou le glisser dans les réglages d'extensions de Claude Desktop.
-3. Renseigner les quatre champs proposés : identifiant client PISTE, secret client PISTE (tous deux conservés par le stockage sécurisé du client), environnement (`sandbox` par défaut) et source de doctrine fiscale (`on` par défaut ; `off` la coupe).
+3. Renseigner les sept champs proposés : identifiant client PISTE, secret client PISTE (tous deux conservés par le stockage sécurisé du client), environnement (`sandbox` par défaut), doctrine fiscale BOFiP, fiches pratiques Service-Public, décisions Judilibre et droit européen (`on` par défaut ; `off` coupe chaque source).
 
 Un seul bundle sert toutes les plateformes ; il choisit le bon binaire au lancement. C'est la voie la plus simple si vous n'êtes pas développeur : aucune configuration JSON à écrire.
 
@@ -489,7 +491,7 @@ Ces quatre réglages ne figurent ni dans `server.json` ni dans le manifeste du b
 
 ### Configuration invalide : mode dégradé
 
-Si la configuration PISTE est invalide (environnement inconnu, adresse refusée, identifiants absents), le serveur **démarre quand même** : chaque outil PISTE répond `[config_error] …` sans appel réseau, et `fr_coverage` comme `check-config` décrivent le problème. Les deux outils du BOFiP ne dépendent pas de PISTE : ils continuent de répondre.
+Si la configuration PISTE est invalide (environnement inconnu, adresse refusée, identifiants absents), le serveur **démarre quand même** : chaque outil PISTE (Légifrance et Judilibre) répond `[config_error] …` sans appel réseau, et `fr_coverage` comme `check-config` décrivent le problème. Les sources indépendantes de PISTE continuent de répondre : **BOFiP**, **Service-Public**, **droit européen** (EUR-Lex, CJUE, CEDH), le calcul de délais hors ligne (`fr_compute_deadline`), `fr_coverage` et les sept skills embarquées.
 
 ### Variables héritées de fr-eli-mcp
 
