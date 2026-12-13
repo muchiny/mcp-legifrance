@@ -4250,14 +4250,14 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 Utilisé par :
 
 - `anstyle` 1.0.14 : https://github.com/rust-cli/anstyle.git
-- `clap` 4.6.8 : https://github.com/clap-rs/clap
-- `clap_builder` 4.6.7 : https://github.com/clap-rs/clap
-- `clap_derive` 4.6.8 : https://github.com/clap-rs/clap
+- `clap` 4.6.10 : https://github.com/clap-rs/clap
+- `clap_builder` 4.6.10 : https://github.com/clap-rs/clap
+- `clap_derive` 4.6.9 : https://github.com/clap-rs/clap
 - `clap_lex` 1.1.1 : https://github.com/clap-rs/clap
 - `serde_spanned` 1.1.3 : https://github.com/toml-rs/toml
-- `toml` 1.2.1+spec-1.1.0 : https://github.com/toml-rs/toml
+- `toml` 1.2.3+spec-1.1.0 : https://github.com/toml-rs/toml
 - `toml_datetime` 1.1.3+spec-1.1.0 : https://github.com/toml-rs/toml
-- `toml_parser` 1.1.5+spec-1.1.0 : https://github.com/toml-rs/toml
+- `toml_parser` 1.1.7+spec-1.1.0 : https://github.com/toml-rs/toml
 
 ~~~~~~~~
 Copyright (c) Individual contributors
@@ -4896,8 +4896,8 @@ SOFTWARE.
 
 Utilisé par :
 
-- `jsonschema` 0.61.2 : https://github.com/Stranger6667/jsonschema
-- `referencing` 0.61.2 : https://github.com/Stranger6667/jsonschema
+- `jsonschema` 0.63.2 : https://github.com/Stranger6667/jsonschema
+- `referencing` 0.63.2 : https://github.com/Stranger6667/jsonschema
 
 ~~~~~~~~
 MIT License
@@ -5085,8 +5085,8 @@ Utilisé par :
 - `chrono` 0.4.45 : https://github.com/chronotope/chrono
 - `governor` 0.10.4 : https://github.com/boinkor-net/governor.git
 - `htmlescape` 0.3.1 : https://github.com/veddan/rust-htmlescape
-- `jsonschema-regex` 0.61.2 : https://github.com/Stranger6667/jsonschema
-- `jsonschema-value` 0.61.2 : https://github.com/Stranger6667/jsonschema
+- `jsonschema-regex` 0.63.2 : https://github.com/Stranger6667/jsonschema
+- `jsonschema-value` 0.63.2 : https://github.com/Stranger6667/jsonschema
 - `num-cmp` 0.1.0 : https://github.com/lifthrasiir/num-cmp
 - `ownedbytes` 0.9.0 : https://github.com/quickwit-oss/tantivy
 - `tantivy-bitpacker` 0.27.0 : https://github.com/quickwit-oss/tantivy
@@ -5332,7 +5332,7 @@ DEALINGS IN THE SOFTWARE.
 Utilisé par :
 
 - `adler2` 2.0.1 : https://github.com/oyvindln/adler2
-- `anyhow` 1.0.104 : https://github.com/dtolnay/anyhow
+- `anyhow` 1.0.105 : https://github.com/dtolnay/anyhow
 - `async-lock` 3.4.2 : https://github.com/smol-rs/async-lock
 - `async-trait` 0.1.92 : https://github.com/dtolnay/async-trait
 - `atomic-waker` 1.1.2 : https://github.com/smol-rs/atomic-waker
