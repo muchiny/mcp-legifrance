@@ -139,8 +139,10 @@ Sandbox par défaut ; l'application de production est distincte et n'est jamais
 utilisée en CI (`docs/plan/00-decisions.md` §10, Q3).
 
 1. Créer un compte sur `piste.gouv.fr`, puis une application **sandbox**.
-2. Souscrire cette application à l'API **Légifrance** (DILA), et à elle seule.
-   Sans cette souscription, le jeton s'obtient mais tout appel à l'API répond 403.
+2. Souscrire cette application à l'API **Légifrance** (DILA) — et à l'API gratuite
+   **Judilibre** (Cour de cassation) si vous testez les outils de décisions judiciaires
+   (ADR-0035, `README.md`). Sans la souscription à une API, le jeton s'obtient mais
+   tout appel à cette API répond 403.
 3. Relever, dans la section « Identifiants Oauth » de l'application (pas « API
    Keys »), le Client ID et le secret.
 4. Les ranger hors du dépôt, lisibles par leur propriétaire seul :
