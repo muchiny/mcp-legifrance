@@ -68,6 +68,7 @@ pub fn canonical(c: &CitationRef) -> Option<String> {
         CitationRef::Eli(eli) => Some(eli.to_string()),
         CitationRef::LegifranceId(id) => Some(legifrance_id_form(id)),
         CitationRef::Bofip(bofip) => Some(bofip_form(bofip)),
+        CitationRef::Eu(eu) => Some(eu.id.canonical()),
         CitationRef::Unsupported(_) => None,
     }
 }
@@ -1468,5 +1469,17 @@ mod tests {
         });
         assert_eq!(canonical(&dated).as_deref(), Some("BOI-SJ-RES-10-10-10-20130718 § 120"));
         assert_eq!(dated.resolvability(), Resolvability::Resolvable);
+    }
+
+    #[test]
+    fn eu_canonical_formats_as_canonical_id_and_is_resolvable() {
+        use crate::citation::types::EuCite;
+        use crate::eu::EuDocId;
+        let cite = CitationRef::Eu(EuCite {
+            id: EuDocId::parse("CELEX:32016R0679").unwrap(),
+            article_mentioned: true,
+        });
+        assert_eq!(canonical(&cite).as_deref(), Some("CELEX:32016R0679"));
+        assert_eq!(cite.resolvability(), Resolvability::Resolvable);
     }
 }

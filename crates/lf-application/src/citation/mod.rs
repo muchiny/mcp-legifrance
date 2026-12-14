@@ -19,6 +19,7 @@ use lf_domain::{
     doctrine::{BoiId, DoctrineDoc},
     ecli::Ecli,
     entity::ArticleText,
+    eu::{EuDoc, EuDocId},
     id::DocumentId,
     status::LegalStatus,
 };
@@ -74,23 +75,38 @@ impl QuoteCheck {
     }
 }
 
-/// Identifiant d'un enregistrement résolu : identifiant Légifrance lu dans le corpus, ou
-/// identifiant BOFiP lu dans le port `TaxDoctrine` (ADR-0042).
+/// Identifiant d'un enregistrement résolu : identifiant Légifrance lu dans le corpus, identifiant
+/// BOFiP lu dans le port `TaxDoctrine` (ADR-0042), ou identifiant européen lu dans `EuropeanLaw`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum ResolvedId {
     /// Identifiant Légifrance (`LEGIARTI…`, `LEGITEXT…`, `JURITEXT…`…).
     Legifrance(DocumentId),
     /// Identifiant de doctrine fiscale (`BOI-…`, `ACTU-…`).
     Bofip(BoiId),
+    /// Identifiant européen (`CELEX:…`, `ECLI:EU:…`, `ECLI:CE:ECHR:…` ou `HUDOC:…`).
+    Eu {
+        /// Identifiant typé.
+        id: EuDocId,
+        /// Forme canonique mise en cache pour `as_str()`.
+        canonical: String,
+    },
 }
 
 impl ResolvedId {
+    /// Construit l'identifiant résolu d'un document européen.
+    #[must_use]
+    pub fn eu(id: EuDocId) -> Self {
+        let canonical = id.canonical();
+        Self::Eu { id, canonical }
+    }
+
     /// Forme textuelle de l'identifiant.
     #[must_use]
     pub fn as_str(&self) -> &str {
         match self {
             Self::Legifrance(id) => id.as_str(),
             Self::Bofip(id) => id.as_str(),
+            Self::Eu { canonical, .. } => canonical.as_str(),
         }
     }
 }
@@ -104,6 +120,12 @@ impl From<DocumentId> for ResolvedId {
 impl From<BoiId> for ResolvedId {
     fn from(id: BoiId) -> Self {
         Self::Bofip(id)
+    }
+}
+
+impl From<EuDocId> for ResolvedId {
+    fn from(id: EuDocId) -> Self {
+        Self::eu(id)
     }
 }
 
@@ -184,6 +206,17 @@ impl ResolvedRecord {
             validity,
         }
     }
+
+    /// Enregistrement européen de `doc` (EUR-Lex / CJUE / CEDH).
+    pub(crate) fn of_eu(doc: &EuDoc) -> Self {
+        Self {
+            id: ResolvedId::eu(doc.id.clone()),
+            citation: doc.citation.clone(),
+            source_url: doc.source_url.as_str().to_owned(),
+            ecli: None,
+            validity: None,
+        }
+    }
 }
 
 /// Famille de document d'un candidat (`kind` de `fr_resolve`, 05 §5.10, ADR-0042).
@@ -209,6 +242,8 @@ pub enum CandidateKind {
     Acco,
     /// Publication de doctrine fiscale (BOFiP, ADR-0042).
     Bofip,
+    /// Acte ou décision de droit européen (EUR-Lex, CJUE ou CEDH).
+    Eu,
 }
 
 impl CandidateKind {
@@ -226,6 +261,7 @@ impl CandidateKind {
             Self::Kali => "kali",
             Self::Acco => "acco",
             Self::Bofip => "bofip",
+            Self::Eu => "eu",
         }
     }
 
@@ -245,12 +281,13 @@ impl CandidateKind {
         }
     }
 
-    /// Famille d'un identifiant résolu (Légifrance ou BOFiP).
+    /// Famille d'un identifiant résolu (Légifrance, BOFiP ou droit européen).
     #[must_use]
     pub const fn of_resolved(id: &ResolvedId) -> Self {
         match id {
             ResolvedId::Legifrance(doc) => Self::of(doc),
             ResolvedId::Bofip(_) => Self::Bofip,
+            ResolvedId::Eu { .. } => Self::Eu,
         }
     }
 }
@@ -321,6 +358,7 @@ mod tests {
             (CandidateKind::Kali, "kali"),
             (CandidateKind::Acco, "acco"),
             (CandidateKind::Bofip, "bofip"),
+            (CandidateKind::Eu, "eu"),
         ];
         for (kind, name) in kinds {
             assert_eq!(kind.as_str(), name);
@@ -367,6 +405,19 @@ mod tests {
         let rec_undated = ResolvedRecord::of_doctrine(&undated);
         assert_eq!(rec_undated.validity, None);
         assert_eq!(rec_undated.source_url, "https://bofip.impots.gouv.fr/bofip/3369-PGP.html");
+
+        let eu_id = EuDocId::parse("CELEX:32016R0679").unwrap();
+        let resolved_eu = ResolvedId::from(eu_id);
+        assert_eq!(CandidateKind::of_resolved(&resolved_eu), CandidateKind::Eu);
+        assert_eq!(resolved_eu.as_str(), "CELEX:32016R0679");
+        assert_ne!(resolved_eu, DocumentId::parse("LEGIARTI000006419288").unwrap());
+        let eu_doc = crate::testing::fixtures::eu::doc("Article 1er.");
+        let rec_eu = ResolvedRecord::of_eu(&eu_doc);
+        assert_eq!(rec_eu.id, resolved_eu);
+        assert_eq!(rec_eu.citation, eu_doc.citation);
+        assert_eq!(rec_eu.source_url, eu_doc.source_url.as_str());
+        assert_eq!(rec_eu.ecli, None);
+        assert_eq!(rec_eu.validity, None);
     }
 
     #[test]

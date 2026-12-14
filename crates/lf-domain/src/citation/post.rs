@@ -390,6 +390,7 @@ fn years_of(value: &CitationRef) -> Vec<u16> {
         CitationRef::CodeArticle { version: None, .. }
         | CitationRef::Nor(_)
         | CitationRef::Eli(_)
+        | CitationRef::Eu(_)
         | CitationRef::Unsupported(_) => vec![],
     };
     years.into_iter().flatten().collect()

@@ -365,6 +365,17 @@ pub enum Note {
     /// Enregistrement résolu dans le Journal officiel initial (`JORFTEXT`), non consolidé
     /// (ADR-0041) : avertit de vérifier l'état en vigueur dans LODA ou CODE.
     JorfInitialText,
+    /// Citation européenne non contrôlée parce que la source `LF_EU_LAW` est coupée : note fixe,
+    /// sans dégrader les citations Légifrance ou BOFiP du même lot.
+    EuDisabled,
+    /// Document européen absent de CELLAR ou HUDOC : `unresolvable` (pas d'absence sans preuve).
+    EuNotFound {
+        /// Identifiant européen canonique (`CELEX:…`, `ECLI:…` ou `HUDOC:…`).
+        id: String,
+    },
+    /// Acte UE vérifié seul alors qu'un article particulier était cité (`règlement (UE) 2016/679,
+    /// art. 17`).
+    EuActOnly,
 }
 
 /// Sens des sigles ambigus (annexe B §5.3), vocabulaire fermé.
@@ -771,6 +782,18 @@ impl Note {
             Self::JorfInitialText => "Initial Journal officiel publication (not consolidated); \
                                       verify current force in LODA or CODE."
                 .to_owned(),
+            Self::EuDisabled => "European law source is turned off (LF_EU_LAW=off or offline \
+                                 mode); EU citation not checked."
+                .to_owned(),
+            Self::EuNotFound { id } => fit(id, |id| {
+                format!(
+                    "{id} was not found in CELLAR/HUDOC; check the id or search with fr_search_eu."
+                )
+            }),
+            Self::EuActOnly => {
+                "Verified the EU act itself; the cited article was not checked individually."
+                    .to_owned()
+            }
         };
         messages::clip(&text, NOTE_MAX_CHARS)
     }
@@ -1000,6 +1023,18 @@ mod tests {
             (
                 Note::JorfInitialText,
                 "Initial Journal officiel publication (not consolidated); verify current force in LODA or CODE.",
+            ),
+            (
+                Note::EuDisabled,
+                "European law source is turned off (LF_EU_LAW=off or offline mode); EU citation not checked.",
+            ),
+            (
+                Note::EuNotFound { id: "CELEX:32016R0679".to_owned() },
+                "CELEX:32016R0679 was not found in CELLAR/HUDOC; check the id or search with fr_search_eu.",
+            ),
+            (
+                Note::EuActOnly,
+                "Verified the EU act itself; the cited article was not checked individually.",
             ),
             (
                 Note::Mismatches(vec![

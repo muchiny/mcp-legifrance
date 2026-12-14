@@ -2018,10 +2018,11 @@ mod tests {
                     (CitationKind::Eli, CitationKind::Eli, "eli"),
                     (CitationKind::LegifranceId, CitationKind::LegifranceId, "legifrance_id"),
                     (CitationKind::Bofip, CitationKind::Bofip, "bofip"),
+                    (CitationKind::Eu, CitationKind::Eu, "eu"),
                     (CitationKind::Unsupported, CitationKind::Unsupported, "unsupported"),
                 ]
             );
-            assert_eq!(CitationKind::ALL.len(), 13);
+            assert_eq!(CitationKind::ALL.len(), 14);
             // kind (candidats de fr_resolve)
             pin!(
                 "kind (resolve)",
@@ -2037,6 +2038,7 @@ mod tests {
                     (CandidateKind::Kali, CandidateKind::Kali, "kali"),
                     (CandidateKind::Acco, CandidateKind::Acco, "acco"),
                     (CandidateKind::Bofip, CandidateKind::Bofip, "bofip"),
+                    (CandidateKind::Eu, CandidateKind::Eu, "eu"),
                 ]
             );
             // confidence (candidats de fr_resolve)
@@ -2288,6 +2290,9 @@ mod tests {
                         "BofipParagraphNotChecked"
                     ),
                     (Note::JorfInitialText, Note::JorfInitialText, "JorfInitialText"),
+                    (Note::EuDisabled, Note::EuDisabled, "EuDisabled"),
+                    (Note::EuNotFound { .. }, Note::EuNotFound { id: String::new() }, "EuNotFound"),
+                    (Note::EuActOnly, Note::EuActOnly, "EuActOnly"),
                 ]
             );
             pin!(

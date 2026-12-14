@@ -25,7 +25,7 @@ use crate::{
 };
 
 /// Description de l'outil (6 phrases ; 05 §5.9, ADR-0042 ; D-12 : ce que le contrôle ne dit pas).
-pub(crate) const DESCRIPTION: &str = "Check every legal citation found in a text of up to 20,000 characters, for example a draft answer, against Légifrance and BOFiP. Recognises code articles (a bare number needs article/art.; one prefixed by L, R or D does not), laws and decrees, court decisions, ECLI, CNIL deliberations, collective agreements and BOFiP (BOI-...) references; found=0 does not prove that a text cites nothing. For each citation returns its `span`, a `status` (verified, not_found, ambiguous, unresolvable or invalid), the official record when found and a `note` explaining any mismatch; `verified` means the article exists, not that it says what the draft claims. A quoted excerpt is compared with the official text (`quote`) only when it is glued to the citation: no `quote` means NOT checked. It checks the first `max_citations` (default 50); if `truncated` is true, call again on the rest of the text. Use it before giving the user an answer that cites law; for a single citation fr_resolve is lighter.";
+pub(crate) const DESCRIPTION: &str = "Check every legal citation found in a text of up to 20,000 characters, for example a draft answer, against Légifrance, BOFiP and EU/ECHR law. Recognises code articles (a bare number needs article/art.; one prefixed by L, R or D does not), laws, decrees, decisions, ECLI, CNIL, collective agreements, BOFiP (BOI-...) and EU acts/CELEX/HUDOC; found=0 does not prove that a text cites nothing. For each citation returns its `span`, a `status` (verified, not_found, ambiguous, unresolvable or invalid), the official record when found and a `note` explaining any mismatch; `verified` means the article exists, not that it says what the draft claims. A quoted excerpt is compared with the official text (`quote`) only when it is glued to the citation: no `quote` means NOT checked. It checks the first `max_citations` (default 50); if `truncated` is true, call again on the rest of the text. Use it before giving the user an answer that cites law; for a single citation fr_resolve is lighter.";
 
 #[tool_router(router = verify_citations_router, vis = "pub(crate)")]
 impl<
@@ -271,6 +271,51 @@ mod tests {
             assert_eq!(content["citations"][0]["kind"], "bofip");
             assert_eq!(content["citations"][0]["status"], "verified");
             assert_eq!(content["citations"][0]["resolved"]["id"], "BOI-ENR-DMTG-10-50-20");
+            assert_eq!(fixture.corpus.calls(), 0);
+        }
+
+        #[tokio::test]
+        async fn verifies_eu_citation_over_the_wire_without_piste_calls() {
+            use lf_domain::eu::{
+                CelexId, EuDoc, EuDocId, EuLanguage, EuResourceKind, EuSource, EuSourceUrl,
+                eu_citation,
+            };
+
+            let fixture = Fixture::default();
+            let celex = CelexId::parse("32016R0679").unwrap();
+            let id = EuDocId::Celex(celex.clone());
+            let date = CivilDate::new(2016, 4, 27);
+            let title = "Règlement (UE) 2016/679 (RGPD)".to_owned();
+            fixture.eu_law.push_get(Ok(EuDoc {
+                citation: eu_citation(EuSource::EurLex, &id, &title, date, None, Some(&celex)),
+                source_url: EuSourceUrl::for_celex(&celex, EuLanguage::Fr),
+                id,
+                source: EuSource::EurLex,
+                kind: EuResourceKind::Regulation,
+                title,
+                date,
+                ecli: None,
+                celex: Some(celex),
+                language: EuLanguage::Fr,
+                fallback_from: None,
+                respondent: None,
+                articles: Vec::new(),
+                text: LongText::from_plain("Article 17 : Droit à l'effacement.").unwrap(),
+            }));
+            let result = call(
+                &fixture,
+                &json!({"text": "Voir le règlement (UE) 2016/679 du 27 avril 2016 (RGPD), art. 17."}),
+            )
+            .await;
+            assert_eq!(result.is_error, Some(false));
+            let content = result.structured_content.unwrap();
+            assert_eq!(content["citations"][0]["kind"], "eu");
+            assert_eq!(content["citations"][0]["status"], "verified");
+            assert_eq!(content["citations"][0]["resolved"]["id"], "CELEX:32016R0679");
+            assert_eq!(
+                content["citations"][0]["note"],
+                "Verified the EU act itself; the cited article was not checked individually."
+            );
             assert_eq!(fixture.corpus.calls(), 0);
         }
     }

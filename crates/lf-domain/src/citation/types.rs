@@ -14,6 +14,7 @@ use crate::contract::{Eli, Idcc, Nor};
 use crate::date::CivilDate;
 use crate::doctrine::BoiId;
 use crate::ecli::Ecli;
+use crate::eu::EuDocId;
 use crate::id::DocumentId;
 
 use super::dict::codes::CodeKey;
@@ -353,7 +354,9 @@ pub enum CitationRef {
     LegifranceId(LegifranceIdRef),
     /// Une référence de doctrine fiscale BOFiP (`BOI-…`, ADR-0042).
     Bofip(BofipCite),
-    /// Hors périmètre : droit de l'UE, CJUE, CEDH, doctrine, ECLI étranger.
+    /// Une référence européenne résoluble (CELEX, ECLI UE/CEDH, HUDOC ou acte UE numéroté).
+    Eu(EuCite),
+    /// Hors périmètre : droit de l'UE non numéroté, CJUE, CEDH, doctrine, ECLI étranger.
     Unsupported(UnsupportedCite),
 }
 
@@ -384,13 +387,15 @@ pub enum CitationKind {
     LegifranceId,
     /// [`CitationRef::Bofip`].
     Bofip,
+    /// [`CitationRef::Eu`].
+    Eu,
     /// [`CitationRef::Unsupported`].
     Unsupported,
 }
 
 impl CitationKind {
-    /// Les treize familles.
-    pub const ALL: [Self; 13] = [
+    /// Les quatorze familles.
+    pub const ALL: [Self; 14] = [
         Self::CodeArticle,
         Self::TextArticle,
         Self::Text,
@@ -403,6 +408,7 @@ impl CitationKind {
         Self::Eli,
         Self::LegifranceId,
         Self::Bofip,
+        Self::Eu,
         Self::Unsupported,
     ];
 
@@ -421,6 +427,7 @@ impl CitationKind {
             Self::Eli => "Eli",
             Self::LegifranceId => "LegifranceId",
             Self::Bofip => "Bofip",
+            Self::Eu => "Eu",
             Self::Unsupported => "Unsupported",
         }
     }
@@ -440,6 +447,7 @@ impl CitationKind {
             Self::Eli => "eli",
             Self::LegifranceId => "legifrance_id",
             Self::Bofip => "bofip",
+            Self::Eu => "eu",
             Self::Unsupported => "unsupported",
         }
     }
@@ -461,6 +469,7 @@ impl CitationRef {
             Self::Eli(_) => CitationKind::Eli,
             Self::LegifranceId(_) => CitationKind::LegifranceId,
             Self::Bofip(_) => CitationKind::Bofip,
+            Self::Eu(_) => CitationKind::Eu,
             Self::Unsupported(_) => CitationKind::Unsupported,
         }
     }
@@ -1778,6 +1787,16 @@ pub struct BofipCite {
     pub paragraph: Option<u32>,
 }
 
+/// Référence européenne résoluble via `EuropeanLaw` (CELLAR / EUR-Lex ou HUDOC / CEDH).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct EuCite {
+    /// Identifiant européen canonique (`CELEX:…`, `ECLI:EU:…`, `ECLI:CE:ECHR:…` ou `HUDOC:…`).
+    pub id: EuDocId,
+    /// Vrai lorsqu'un article particulier était cité avec l'acte (`règlement (UE) 2016/679,
+    /// art. 17`) : seul l'acte est vérifié dans CELLAR.
+    pub article_mentioned: bool,
+}
+
 /// Une citation hors périmètre.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct UnsupportedCite {
@@ -1946,15 +1965,16 @@ mod tests {
 
     #[test]
     fn citation_kinds_have_both_spellings() {
-        assert_eq!(CitationKind::ALL.len(), 13);
+        assert_eq!(CitationKind::ALL.len(), 14);
         let pascal = CitationKind::ALL.map(CitationKind::pascal_case);
         let snake = CitationKind::ALL.map(CitationKind::snake_case);
-        assert_eq!(pascal.iter().collect::<std::collections::HashSet<_>>().len(), 13);
-        assert_eq!(snake.iter().collect::<std::collections::HashSet<_>>().len(), 13);
+        assert_eq!(pascal.iter().collect::<std::collections::HashSet<_>>().len(), 14);
+        assert_eq!(snake.iter().collect::<std::collections::HashSet<_>>().len(), 14);
         assert_eq!(pascal[0], "CodeArticle");
         assert_eq!(snake[0], "code_article");
         assert_eq!(snake[10], "legifrance_id");
         assert_eq!(snake[11], "bofip");
+        assert_eq!(snake[12], "eu");
     }
 
     fn sample_text() -> TextCite {
@@ -2035,6 +2055,10 @@ mod tests {
                 id: BoiId::parse("BOI-ENR-DMTG-10-50-20").unwrap(),
                 version_date: None,
                 paragraph: None,
+            }),
+            CitationRef::Eu(EuCite {
+                id: EuDocId::parse("CELEX:32016R0679").unwrap(),
+                article_mentioned: false,
             }),
             CitationRef::Unsupported(UnsupportedCite { family: UnsupportedFamily::Ue, key: None }),
         ];

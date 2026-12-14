@@ -796,7 +796,7 @@ mod tests {
                 ("cites_case_law", "decision", "Cass. 1re civ., 25 mai 2023, n° 21-23.174"),
                 (
                     "applies_text",
-                    "unsupported",
+                    "eu",
                     "Article 10 de la directive 85/374/CEE du Conseil, du 25 juillet 1985"
                 ),
             ]

@@ -37,6 +37,7 @@ Contrôler que les références d'un document existent, qu'elles sont en vigueur
    - `fr_get_convention` donne la table des matières ; un article KALIARTI se lit avec `fr_get_text`.
    - Un accord d'entreprise (fond ACCO) : `fr_get_company_agreement` ne rend que des métadonnées. Le texte est une pièce jointe : renvoyer l'utilisateur vers `source_url`, et dire que le contenu n'est pas vérifié.
 7. **Identifiants du BOFiP.** Les références BOI-… (avec date -AAAAMMJJ et paragraphe § N éventuels) sont reconnues et vérifiées par `fr_verify_citations` et `fr_resolve` (sans appel PISTE, quand la source BOFiP est active) ; le paragraphe § n'est pas contrôlé, seule la publication l'est. Pour lire le texte entier (ou une version passée via `version_date`, dès le 12 septembre 2012) et les articles de code cités (`cited_articles`), appeler `fr_get_bofip` (seul moyen pour une actualité ACTU-…), puis passer `cited_articles` à `fr_verify_citations` pour voir s'ils sont à jour.
+8. **Citations européennes (UE, CJUE, CEDH).** Les règlements, directives et décisions numérotés de l'UE (ex. « règlement (UE) 2016/679 »), ainsi que les identifiants CELEX, ECLI européens (CJUE et CEDH) et HUDOC sont reconnus et vérifiés directement par `fr_verify_citations` et `fr_resolve` via CELLAR et HUDOC (sans compte PISTE, quand la source de droit européen est active). Lorsqu'un article d'un acte UE est cité, seul l'acte est vérifié ; lire ensuite le document entier avec `fr_get_eu` (`detail: "full"`).
 
 ## Ce que la réponse doit contenir
 

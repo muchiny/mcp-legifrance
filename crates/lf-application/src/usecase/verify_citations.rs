@@ -32,7 +32,7 @@ use crate::{
     input::VerifyCitationsInput,
     messages,
     output::verify_citations::VerifyCitationsOutput,
-    ports::{Clock, LegalCorpus, TaxDoctrine},
+    ports::{Clock, EuropeanLaw, LegalCorpus, TaxDoctrine},
     tools::ToolName,
 };
 
@@ -45,26 +45,36 @@ pub(crate) const TEXT_MAX_CHARS: usize = 20_000;
 const MAX_CITATIONS_MIN: usize = 1;
 
 /// Cas d'usage `fr_verify_citations`.
-pub(crate) struct VerifyCitationsUseCase<'a, C: LegalCorpus, D: TaxDoctrine, K: Clock> {
+pub(crate) struct VerifyCitationsUseCase<
+    'a,
+    C: LegalCorpus,
+    D: TaxDoctrine,
+    E: EuropeanLaw,
+    K: Clock,
+> {
     corpus: &'a C,
     doctrine: &'a D,
+    eu_law: &'a E,
     clock: &'a K,
     proof: Proof,
     deadline: Duration,
 }
 
-impl<'a, C: LegalCorpus, D: TaxDoctrine, K: Clock> VerifyCitationsUseCase<'a, C, D, K> {
+impl<'a, C: LegalCorpus, D: TaxDoctrine, E: EuropeanLaw, K: Clock>
+    VerifyCitationsUseCase<'a, C, D, E, K>
+{
     /// `proof` est ce que prouve l'absence dans la source interrogée (production, bac à sable ou
     /// instantané local), `deadline` l'échéance de l'outil, repli quand aucune échéance n'est
     /// publiée par [`Audited`](crate::audited::Audited).
     pub(crate) const fn new(
         corpus: &'a C,
         doctrine: &'a D,
+        eu_law: &'a E,
         clock: &'a K,
         proof: Proof,
         deadline: Duration,
     ) -> Self {
-        Self { corpus, doctrine, clock, proof, deadline }
+        Self { corpus, doctrine, eu_law, clock, proof, deadline }
     }
 
     /// Contrôle les citations de `input.text`.
@@ -103,7 +113,7 @@ impl<'a, C: LegalCorpus, D: TaxDoctrine, K: Clock> VerifyCitationsUseCase<'a, C,
             remaining: Deadline::current_or(self.deadline),
             max_citations,
         };
-        let verified = verify_text(self.corpus, self.doctrine, run, &text)
+        let verified = verify_text(self.corpus, self.doctrine, self.eu_law, run, &text)
             .await
             .map_err(|error| port_failure(TOOL, "the citations", &error))?;
         let found = verified.found;
@@ -207,6 +217,7 @@ mod tests {
         VerifyCitationsUseCase::new(
             corpus,
             &crate::ports::NoDoctrine,
+            &crate::ports::NoEuropeanLaw,
             &clock,
             Proof::of(env, false),
             Duration::from_secs(60),
@@ -373,6 +384,7 @@ mod tests {
         let both = VerifyCitationsUseCase::new(
             &corpus,
             &doctrine,
+            &crate::ports::NoEuropeanLaw,
             &clock,
             Proof::Production,
             Duration::from_secs(60),
@@ -392,6 +404,46 @@ mod tests {
         assert_eq!(off.citations[0].status, CheckStatus::Verified);
         assert_eq!(off.citations[1].status, CheckStatus::Unresolvable);
         assert_eq!(off.citations[1].note, Some(Note::BofipDisabled));
+    }
+
+    #[tokio::test]
+    async fn mixed_legifrance_and_eu_batch_verifies_and_checks_quotes_independently() {
+        use crate::citation::QuoteCheck;
+        use crate::testing::{FakeEuropeanLaw, fixtures::eu};
+
+        let text = "Voir l'article 9 du code civil et le règlement (UE) 2016/679 : « Droit à l'effacement ».";
+        let clock = clock();
+        let input = VerifyCitationsInput { text: Some(text.to_owned()), max_citations: None };
+
+        // 1. EU actif : les deux citations sont `verified` et l'extrait collé au RGPD est contrôlé.
+        let corpus = corpus_with_civil_code();
+        corpus.push_find_article(Ok(article(1)));
+        let eu_law = FakeEuropeanLaw::new();
+        eu_law.push_get(Ok(eu::doc("Article 17 : Droit à l'effacement.")));
+        let both = VerifyCitationsUseCase::new(
+            &corpus,
+            &crate::ports::NoDoctrine,
+            &eu_law,
+            &clock,
+            Proof::Production,
+            Duration::from_secs(60),
+        )
+        .execute(input.clone())
+        .await
+        .unwrap();
+        assert_eq!(both.citations.len(), 2);
+        assert_eq!(both.citations[0].status, CheckStatus::Verified);
+        assert_eq!(both.citations[1].status, CheckStatus::Verified);
+        assert_eq!(both.citations[1].resolved.as_ref().unwrap().id.as_str(), "CELEX:32016R0679");
+        assert_eq!(both.citations[1].quote, Some(QuoteCheck::Match));
+
+        // 2. EU coupé : l'article du code civil reste `verified`, seul le RGPD est `unresolvable`.
+        let corpus = corpus_with_civil_code();
+        corpus.push_find_article(Ok(article(1)));
+        let off = run(&corpus, PisteEnvironment::Production, Some(text), None).await.unwrap();
+        assert_eq!(off.citations[0].status, CheckStatus::Verified);
+        assert_eq!(off.citations[1].status, CheckStatus::Unresolvable);
+        assert_eq!(off.citations[1].note, Some(Note::EuDisabled));
     }
 
     #[tokio::test]
@@ -670,6 +722,7 @@ mod tests {
         let error = VerifyCitationsUseCase::new(
             &corpus,
             &crate::ports::NoDoctrine,
+            &crate::ports::NoEuropeanLaw,
             &clock,
             proof,
             Duration::from_secs(60),

@@ -58,6 +58,7 @@ impl<
                 VerifyCitationsUseCase::new(
                     &self.corpus,
                     &self.doctrine,
+                    &self.eu_law,
                     &self.clock,
                     settings.proof(),
                     settings.policy.deadline,

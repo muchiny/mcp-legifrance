@@ -17,7 +17,8 @@
 
 use crate::citation::normalize::Normalized;
 use crate::citation::scan::{Anchor, AnchorClass};
-use crate::citation::types::{CitationRef, UnsupportedCite, UnsupportedFamily};
+use crate::citation::types::{CitationRef, EuCite, UnsupportedCite, UnsupportedFamily};
+use crate::eu::{EuDocId, EuEcli};
 
 use super::Candidate;
 use super::jorf::{Hit, Win, scan_with};
@@ -80,12 +81,13 @@ fn article_prefix(w: &Win, s: usize) -> Option<usize> {
     w.ws(w.kw(q, "de la").or_else(|| w.kw(q, "du"))?)
 }
 
-/// `"directive" | "règlement" | "décision"` : la fin du mot, et si la nature veut une marque.
-fn act_kind(w: &Win, p: usize) -> Option<(usize, bool)> {
+/// `"directive" | "règlement" | "décision"` : la fin du mot, si la nature veut une marque, et
+/// sa lettre CELEX (`L`, `R`, `D`).
+fn act_kind(w: &Win, p: usize) -> Option<(usize, bool, char)> {
     w.kw(p, "directive")
-        .or_else(|| w.kw(p, "reglement"))
-        .map(|q| (q, false))
-        .or_else(|| w.kw(p, "decision").map(|q| (q, true)))
+        .map(|q| (q, false, 'L'))
+        .or_else(|| w.kw(p, "reglement").map(|q| (q, false, 'R')))
+        .or_else(|| w.kw(p, "decision").map(|q| (q, true, 'D')))
 }
 
 /// `"(" ( 'UE' | 'CE' | 'CEE' | 'Euratom' ) ")"`.
@@ -124,16 +126,30 @@ fn date_link(w: &Win, p: usize) -> Option<usize> {
 
 /// `eu_act` : une directive, un règlement ou une décision de l'Union, avec son article éventuel.
 fn eu_act(w: &Win, s: usize) -> Option<Hit> {
-    let (q, needs_mark) = act_kind(w, article_prefix(w, s).unwrap_or(s))?;
+    let prefix_end = article_prefix(w, s);
+    let (q, needs_mark, kind_letter) = act_kind(w, prefix_end.unwrap_or(s))?;
     let paren = w.ws(q).and_then(|r| act_marker(w, r));
     let q = w.ws(paren.unwrap_or(q))?;
     let (q, number, suffixed) = eu_number(w, w.num_sign(q).unwrap_or(q))?;
     let council = institution(w, q);
     let q = council.unwrap_or(q);
-    let end = date_link(w, q).unwrap_or(q);
-    let end = sigle_article(w, end).unwrap_or(end);
+    let after_date = date_link(w, q).unwrap_or(q);
+    let sigle_end = sigle_article(w, after_date);
+    let end = sigle_end.unwrap_or(after_date);
     let european = paren.is_some() || suffixed || council.is_some();
-    (european || !needs_mark).then(|| sink(s, end, UnsupportedFamily::Ue, Some(number)))
+    if !european && needs_mark {
+        return None;
+    }
+    if let Some(celex) = super::eu::eu_act_to_celex(kind_letter, &number) {
+        let article_mentioned = prefix_end.is_some() || sigle_end.is_some();
+        Some(Hit::new(
+            s,
+            end,
+            CitationRef::Eu(EuCite { id: EuDocId::Celex(celex), article_mentioned }),
+        ))
+    } else {
+        Some(sink(s, end, UnsupportedFamily::Ue, Some(number)))
+    }
 }
 
 /// `WS? "(" SIGLE ")" SEP art_kw WS art_item` : « (RGPD), art. 17 » après un acte de l'Union.
@@ -337,17 +353,17 @@ fn ordinal(w: &Win, p: usize) -> Option<usize> {
     (q > p && w.bound(q)).then_some(q)
 }
 
-/// `ecli_etranger` : un ECLI dont le pays n'est pas la France ; celui de la France est lu par
-/// la grammaire des ECLI.
+/// `ecli_etranger` : un ECLI dont le pays n'est ni la France ni un ECLI européen résoluble
+/// (`ECLI:EU:C|T|F:…`, `ECLI:CE:ECHR:…`), qui sont lus par la grammaire des ECLI.
 fn foreign_ecli(w: &Win, s: usize) -> Option<Hit> {
     let p = w.kw(s, "ecli:")?;
     let end = [country, colon, court, colon, ecli_year, colon, ordinal]
         .iter()
         .try_fold(p, |q, step| step(w, q))?;
     let french = w.text_of(p, p + 2).eq_ignore_ascii_case("FR");
-    (!french).then(|| {
-        sink(s, end, UnsupportedFamily::ForeignEcli, Some(w.text_of(s, end).to_uppercase()))
-    })
+    let upper = w.text_of(s, end).to_uppercase();
+    (!french && EuEcli::parse(&upper).is_err())
+        .then(|| sink(s, end, UnsupportedFamily::ForeignEcli, Some(upper)))
 }
 
 #[cfg(test)]
@@ -397,6 +413,10 @@ mod tests {
         }
     }
 
+    fn eu_celex(celex: &str, article_mentioned: bool) -> CitationRef {
+        CitationRef::Eu(EuCite { id: EuDocId::parse(celex).unwrap(), article_mentioned })
+    }
+
     // ---- Actes de l'Union européenne -----------------------------------------------------------
 
     #[test]
@@ -404,19 +424,22 @@ mod tests {
         let input = "à la lumière de la directive 85/374/CEE du Conseil du 25 juillet 1985";
         let f = one(input, "directive");
         assert_eq!(f.text, "directive 85/374/CEE du Conseil du 25 juillet 1985");
-        assert_eq!(f.value, unsupported(UnsupportedFamily::Ue, Some("85/374/CEE")));
+        assert_eq!(f.value, eu_celex("CELEX:31985L0374", false));
         assert_eq!((f.confidence, f.ambiguity, f.flags), (Confidence::High, None, vec![]));
+        // Numéro non convertible en CELEX -> repli sûr sur UnsupportedFamily::Ue.
+        let fallback = one("directive 12/34/CEE", "directive");
+        assert_eq!(fallback.value, unsupported(UnsupportedFamily::Ue, Some("12/34/CEE")));
     }
 
     #[test]
     fn regulation_with_marker_and_number_sign() {
         let f = one("Règlement (UE) 2016/679", "Règlement");
         assert_eq!(f.text, "Règlement (UE) 2016/679");
-        assert_eq!(f.value, unsupported(UnsupportedFamily::Ue, Some("2016/679")));
+        assert_eq!(f.value, eu_celex("CELEX:32016R0679", false));
         let g =
             one("Règlement (CE) n° 44/2001 du Conseil du 22 décembre 2000, relatif", "Règlement");
         assert_eq!(g.text, "Règlement (CE) n° 44/2001 du Conseil du 22 décembre 2000");
-        assert_eq!(g.value, unsupported(UnsupportedFamily::Ue, Some("44/2001")));
+        assert_eq!(g.value, eu_celex("CELEX:32001R0044", false));
         for marker in ["(CEE)", "(Euratom)"] {
             let input = format!("règlement {marker} 2016/679");
             assert_eq!(one(&input, "règlement").text, input);
@@ -453,7 +476,7 @@ mod tests {
     fn an_article_of_an_eu_act_is_one_sink() {
         let f = one("Article 10 de la directive 85/374/CEE", "directive");
         assert_eq!(f.text, "Article 10 de la directive 85/374/CEE");
-        assert_eq!(f.value, unsupported(UnsupportedFamily::Ue, Some("85/374/CEE")));
+        assert_eq!(f.value, eu_celex("CELEX:31985L0374", true));
         // Ancré sur le mot « article », ou sur le puits : le même candidat.
         let both = [(AnchorClass::ArticleKeyword, "Article"), (AnchorClass::Sink, "directive")];
         assert_eq!(find_pairs(scan, "Article 10 de la directive 85/374/CEE", &both).len(), 1);
@@ -593,7 +616,7 @@ mod tests {
         let input = "Le règlement (UE) 2016/679 du 27 avril 2016 (RGPD), art. 17";
         let f = one(input, "règlement");
         assert_eq!(f.text, "règlement (UE) 2016/679 du 27 avril 2016 (RGPD), art. 17");
-        assert_eq!(f.value, unsupported(UnsupportedFamily::Ue, Some("2016/679")));
+        assert_eq!(f.value, eu_celex("CELEX:32016R0679", true));
         for tail in [" (RGPD) art. 17", " (RGPD), article 17 bis", " (RGPD), art. 6 § 1"] {
             let input = format!("règlement (UE) 2016/679 du 27 avril 2016{tail}");
             assert_eq!(one(&input, "règlement").text, input, "{input}");
@@ -651,9 +674,9 @@ mod tests {
         ] {
             assert_eq!(art(input), [], "{input}");
         }
-        // L'article d'une directive reste lu par la grammaire des actes.
+        // L'article d'une directive reste lu par la grammaire des actes (CELEX résoluble).
         let f = one("article 10 de la directive 85/374/CEE", "directive");
-        assert_eq!(f.value, unsupported(UnsupportedFamily::Ue, Some("85/374/CEE")));
+        assert_eq!(f.value, eu_celex("CELEX:31985L0374", true));
     }
 
     // ---- CJUE et CEDH ----------------------------------------------------------------------------
@@ -917,17 +940,17 @@ mod tests {
 
     #[test]
     fn p159_foreign_ecli_is_a_sink_with_its_uppercase_key() {
-        let f = ecli("ECLI:EU:C:2024:216");
-        assert_eq!(f[0].text, "ECLI:EU:C:2024:216");
-        assert_eq!(
-            f[0].value,
-            unsupported(UnsupportedFamily::ForeignEcli, Some("ECLI:EU:C:2024:216"))
-        );
-        let g = ecli("ecli:eu:c:2024:216.");
-        assert_eq!(g[0].text, "ecli:eu:c:2024:216");
+        // Les ECLI européens résolubles (UE/CEDH) sont laissés à la grammaire `ecli`.
+        assert_eq!(ecli("ECLI:EU:C:2024:216"), []);
+        assert_eq!(ecli("ecli:ce:echr:2014:0701jud004383511"), []);
+        let g = ecli("ecli:de:bgh:2020:040320bizr123.19.0.");
+        assert_eq!(g[0].text, "ecli:de:bgh:2020:040320bizr123.19.0");
         assert_eq!(
             g[0].value,
-            unsupported(UnsupportedFamily::ForeignEcli, Some("ECLI:EU:C:2024:216"))
+            unsupported(
+                UnsupportedFamily::ForeignEcli,
+                Some("ECLI:DE:BGH:2020:040320BIZR123.19.0")
+            )
         );
         let h = ecli("ECLI:DE:BGH:2020:040320BIZR123.19.0 puis");
         assert_eq!(h[0].text, "ECLI:DE:BGH:2020:040320BIZR123.19.0");

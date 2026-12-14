@@ -70,6 +70,8 @@ pub(crate) enum AnchorClass {
     CnilKeyword,
     /// Référence BOFiP : `BOI-<SERIE>-…` (ADR-0042).
     Bofip,
+    /// Identifiant européen explicite : `CELEX:` ou `HUDOC:`.
+    EuId,
 }
 
 /// Une ancre : sa classe et sa plage, en octets de `Normalized::text`.
@@ -264,6 +266,7 @@ static TOKENS: LazyLock<Vec<Token>> = LazyLock::new(|| {
         // version (P198), et `\b` ne sépare pas un chiffre d'un `_`.
         token(AnchorClass::LegifranceId, &format!(r"\b(?:{ids})[0-9]{{12}}(?:\b|_)")),
         token(AnchorClass::Bofip, r"\bBOI-[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+\b"),
+        token(AnchorClass::EuId, r"(?i)\b(?:celex|hudoc):"),
         token(AnchorClass::Pourvoi, r"\b[0-9]{2}-[0-9]{2}\.?[0-9]{3}\b"),
         token(AnchorClass::CaaNumber, &format!(r"\b[0-9]{{2}}(?:{caa})[0-9]{{5}}\b")),
         token(AnchorClass::Rg, r"\b[0-9]{2}/[0-9]{4,5}\b"),

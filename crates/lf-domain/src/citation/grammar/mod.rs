@@ -26,6 +26,7 @@ pub(crate) mod cnil;
 pub(crate) mod codes;
 pub(crate) mod constit;
 pub(crate) mod ecli;
+pub(crate) mod eu;
 pub(crate) mod fond;
 pub(crate) mod jorf;
 pub(crate) mod kali;
@@ -74,8 +75,9 @@ pub(crate) struct Candidate {
 /// `Text` > `CodeArticle` > `Unsupported`. Plus la valeur est grande, plus la famille l'emporte.
 pub(crate) const fn priority_of(kind: CitationKind) -> u8 {
     match kind {
-        CitationKind::Ecli => 13,
-        CitationKind::LegifranceId => 12,
+        CitationKind::Ecli => 14,
+        CitationKind::LegifranceId => 13,
+        CitationKind::Eu => 12,
         CitationKind::Bofip => 11,
         CitationKind::Eli => 10,
         CitationKind::Nor => 9,
@@ -115,6 +117,7 @@ pub(crate) fn scan_all(n: &Normalized, anchors: &[Anchor]) -> Vec<Candidate> {
         ta_caa::scan,
         cc::scan,
         ecli::scan,
+        eu::scan,
         cnil::scan,
         kali::scan,
         jorf::scan,
@@ -139,6 +142,7 @@ mod tests {
         let order = [
             CitationKind::Ecli,
             CitationKind::LegifranceId,
+            CitationKind::Eu,
             CitationKind::Bofip,
             CitationKind::Eli,
             CitationKind::Nor,
@@ -153,7 +157,7 @@ mod tests {
         ];
         let priorities = order.map(priority_of);
         assert!(priorities.windows(2).all(|w| w[0] > w[1]), "{priorities:?}");
-        assert_eq!(CitationKind::ALL.map(priority_of).iter().copied().max(), Some(13));
+        assert_eq!(CitationKind::ALL.map(priority_of).iter().copied().max(), Some(14));
         assert_eq!(CitationKind::ALL.len(), order.len());
     }
 
