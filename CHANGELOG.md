@@ -15,15 +15,26 @@ Rubriques (`docs/plan/06-qualite.md` §13.3) : `Added`, `Changed`, `Deprecated`,
 
 ## [Unreleased]
 
+Rien depuis `1.12.0`.
+
+## [1.12.0] - 2026-12-18
+
+Résolution et vérification des citations européennes (UE / CJUE / CEDH) dans `fr_resolve` et `fr_verify_citations` (#165), installeurs MSI Windows, winget et Homebrew (jalon **MP**, #166), guide d'installation pas à pas pour débutants (jalon **MG**, #164) et consolidation Dependabot (#163, #167, #168, #170, #171) avec `THIRD_PARTY_LICENSES.md` à jour (0 nouvel outil, 0 nouvelle crate externe). `lock-descriptors --compare v1.11.0` relève **3 reformulations** (`[fix]`), **0 ajout** (`[addition]`) et **0 rupture** (`[breaking]`) ; version mineure `1.12.0` pour l'ouverture de la résolution/vérification des citations européennes et du canal MSI.
+
 ### Added
 
-- **Citations européennes (UE / CJUE / CEDH) dans `fr_resolve` et `fr_verify_citations`** (0 nouvel outil, 0 nouvelle crate externe, 0 appel PISTE) :
+- **Citations européennes (UE / CJUE / CEDH) dans `fr_resolve` et `fr_verify_citations`** (0 nouvel outil, 0 nouvelle crate externe, 0 appel PISTE ; #165) :
   - `lf-domain` : nouvelle famille `CitationRef::Eu(EuCite)` (`CitationKind::Eu`, `snake_case = "eu"`) reconnaissant `CELEX:…`, `HUDOC:…`, les ECLI européens (`ECLI:EU:C|T|F:…`, `ECLI:CE:ECHR:…`) et les actes dérivés numérotés de l'UE (`règlement`, `directive`, `décision` aux formats `AAAA/NNNN`, `NNNN/AAAA` pré-2015 et `AA/NNNN` pré-1999 convertis en CELEX secteur 3) ; les ECLI nationaux étrangers (`ECLI:DE:…`) et les citations non numérotées (`Art. 267 TFUE`, `CEDH`, `CJUE C-…`) restent `Unsupported`.
   - `lf-application` : `ResolvedId::Eu`, `ResolvedRecord::of_eu`, `CandidateKind::Eu` (`"eu"`), `Note::{EuDisabled, EuNotFound, EuActOnly}`, câblage du port `EuropeanLaw` dans `Resolver`, `ResolveUseCase` et `VerifyCitationsUseCase` (avec comparaison d'extrait cité adjacent et dégradation indépendante `LF_EU_LAW=off`), et dédoublonnage `eu:` dans `fr_get_related`.
-- **Installeurs MSI, winget et Homebrew (jalon MP, 0 nouvelle crate externe, 0 changement d'outil MCP)** :
+- **Installeurs MSI, winget et Homebrew (jalon MP, 0 nouvelle crate externe, 0 changement d'outil MCP ; #166)** :
   - **MSI Windows (`x86_64-pc-windows-msvc`)** : ajout de `"msi"` dans `dist-workspace.toml`, GUID WiX stables `[package.metadata.wix]` et `authors` dans `crates/lf-app/Cargo.toml`, définition WiX `crates/lf-app/wix/main.wxs`, attestation GitHub `artifacts/*.msi` dans `.github/workflows/release.yml` (les 5 invariants de `.github/scripts/check-release-workflow.sh` préservés) et contrôle d'assemblage WiX dans `.github/workflows/smoke-targets.yml` (`V-258`) ;
   - **Homebrew (`muchiny/homebrew-tap`)** : générateur hors ligne `packaging/homebrew/render-formula.sh` (4 cibles macOS ARM64/Intel + Linux musl ARM64/x86_64, contrôle `ruby -c`), workflow manuel `.github/workflows/publish-homebrew.yml` (`workflow_dispatch`, mode `dry_run` par défaut, zéro blocage des releases tant que le tap n'est pas créé), guide `packaging/homebrew/README.md` et tests `packaging/tests/test-homebrew.sh` ;
   - **winget (`muchiny.mcp-legifrance`)** : générateur hors ligne `packaging/winget/render-winget.sh` (4 manifestes WinGet schéma 1.9.0, ZIP portable + MSI WiX optionnel, SHA-256 majuscules, soumission locale/manuelle sans PAT classique CI, `V-256`), guide `packaging/winget/README.md` et tests `packaging/tests/test-winget.sh` (branchés sur `packaging/tests/run-all.sh` et `shellcheck` dans `.github/workflows/build-mcpb.yml`). Binaires Windows et macOS toujours non signés (Q5), avertissements explicites Smart App Control et Gatekeeper conservés.
+- **Guide d'installation pas à pas pour débutants (jalon MG ; #164)** : `docs/guide-installation.md` (essai en 2 minutes sans compte PISTE, création d'application `piste.gouv.fr`, parcours Claude Desktop MCPB, Claude Code + plugin, VS Code / Cursor / Docker et dépannage), lien en tête de `README.md` et correction de quatre dérives documentaires (`README.md`, `SECURITY.md`, `CONTRIBUTING.md`).
+
+### Changed
+
+- **Dépendances et CI (#163, #167, #168, #170, #171)** : consolidation des mises à jour Dependabot (`sha2` `0.11.3`, `jsonschema` `0.64.1`, `taiki-e/install-action` `v2.90.12`, `EmbarkStudios/cargo-deny-action` `v2.1.5`, et lot #153–#158) avec `THIRD_PARTY_LICENSES.md` synchronisé (281 paquets MIT).
 
 ### Tool surface
 
@@ -774,7 +785,8 @@ Verrou des descripteurs `tests/tools.lock.json` (format 1, version du serveur `0
 
 - Domaine seulement, visible par un client à partir de M4 : citation du Conseil constitutionnel sans « - objet » (P-035), plus de `eli_uri` (P-031, P-039), sentinelle de date omise (P-030).
 
-[Unreleased]: https://github.com/muchiny/mcp-legifrance/compare/v1.11.0...HEAD
+[Unreleased]: https://github.com/muchiny/mcp-legifrance/compare/v1.12.0...HEAD
+[1.12.0]: https://github.com/muchiny/mcp-legifrance/compare/v1.11.0...v1.12.0
 [1.11.0]: https://github.com/muchiny/mcp-legifrance/compare/v1.10.0...v1.11.0
 [1.10.0]: https://github.com/muchiny/mcp-legifrance/compare/v1.9.0...v1.10.0
 [1.9.0]: https://github.com/muchiny/mcp-legifrance/compare/v1.7.0...v1.9.0

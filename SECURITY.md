@@ -6,7 +6,7 @@ English first, French below. / Version française plus bas.
 
 ### Supported versions
 
-Published releases span `1.0.0` through `1.11.0` (see [Releases](https://github.com/muchiny/mcp-legifrance/releases) and [`CHANGELOG.md`](CHANGELOG.md)), and fixes land on `main`. Only the latest published minor version receives security fixes.
+Published releases span `1.0.0` through `1.12.0` (see [Releases](https://github.com/muchiny/mcp-legifrance/releases) and [`CHANGELOG.md`](CHANGELOG.md)), and fixes land on `main`. Only the latest published minor version receives security fixes.
 
 ### Reporting a vulnerability
 
@@ -140,7 +140,7 @@ stdio is the transport of the published binaries. If you build the optional HTTP
 
 ### Versions prises en charge
 
-Les versions publiées vont de `1.0.0` à `1.11.0` (voir les [releases](https://github.com/muchiny/mcp-legifrance/releases) et [`CHANGELOG.md`](CHANGELOG.md)), et les correctifs vont sur `main`. Seule la dernière version mineure publiée reçoit des correctifs de sécurité.
+Les versions publiées vont de `1.0.0` à `1.12.0` (voir les [releases](https://github.com/muchiny/mcp-legifrance/releases) et [`CHANGELOG.md`](CHANGELOG.md)), et les correctifs vont sur `main`. Seule la dernière version mineure publiée reçoit des correctifs de sécurité.
 
 ### Signaler une vulnérabilité
 

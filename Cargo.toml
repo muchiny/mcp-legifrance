@@ -17,7 +17,7 @@ members = [
 exclude = ["fuzz", "spikes/tls-provider"]
 
 [workspace.package]
-version = "1.11.0"
+version = "1.12.0"
 edition = "2024"
 rust-version = "1.88"
 license = "Apache-2.0"
@@ -31,16 +31,16 @@ categories = ["command-line-utilities"]
 
 [workspace.dependencies]
 # internes : exigence « = » + version de [workspace.package] (check-arch, étape 5h)
-lf-domain = { path = "crates/lf-domain", version = "=1.11.0" }
-lf-application = { path = "crates/lf-application", version = "=1.11.0" }
-lf-adapter-piste = { path = "crates/lf-adapter-piste", version = "=1.11.0" }
-lf-adapter-cache = { path = "crates/lf-adapter-cache", version = "=1.11.0" }
-lf-adapter-audit = { path = "crates/lf-adapter-audit", version = "=1.11.0" }
-lf-adapter-mcp = { path = "crates/lf-adapter-mcp", version = "=1.11.0" }
-lf-adapter-dila = { path = "crates/lf-adapter-dila", version = "=1.11.0" }
-lf-adapter-bofip = { path = "crates/lf-adapter-bofip", version = "=1.11.0" }
-lf-adapter-service-public = { path = "crates/lf-adapter-service-public", version = "=1.11.0" }
-lf-adapter-eu = { path = "crates/lf-adapter-eu", version = "=1.11.0" }
+lf-domain = { path = "crates/lf-domain", version = "=1.12.0" }
+lf-application = { path = "crates/lf-application", version = "=1.12.0" }
+lf-adapter-piste = { path = "crates/lf-adapter-piste", version = "=1.12.0" }
+lf-adapter-cache = { path = "crates/lf-adapter-cache", version = "=1.12.0" }
+lf-adapter-audit = { path = "crates/lf-adapter-audit", version = "=1.12.0" }
+lf-adapter-mcp = { path = "crates/lf-adapter-mcp", version = "=1.12.0" }
+lf-adapter-dila = { path = "crates/lf-adapter-dila", version = "=1.12.0" }
+lf-adapter-bofip = { path = "crates/lf-adapter-bofip", version = "=1.12.0" }
+lf-adapter-service-public = { path = "crates/lf-adapter-service-public", version = "=1.12.0" }
+lf-adapter-eu = { path = "crates/lf-adapter-eu", version = "=1.12.0" }
 # externes : exigence au niveau mineur, correctif choisi par le verrou (règle d'âge, 02 §3.0.1) ;
 # default-features = false déclaré ici : au niveau d'un membre, l'héritage ne le respecte qu'à partir de 1.99
 thiserror = "2.0.21"
@@ -87,7 +87,7 @@ clap = { version = "4.6", default-features = false, features = ["std", "help", "
 dirs = "7.0"
 anyhow = { version = "1.0", default-features = false, features = ["std"] }
 # default-features = false : les défauts (resolve-http, tls-aws-lc-rs…) tirent reqwest, banni hors de l'adapter PISTE (R6)
-jsonschema = { version = "0.63", default-features = false }
+jsonschema = { version = "0.64", default-features = false }
 # parseur de citations (lf-domain, 03 §4) : les grammaires sont écrites à la main, winnow n'est pas employé
 aho-corasick = { version = "1.1", default-features = false, features = ["std"] }
 # `unicode` : classes \p{…}, \w et casse sur le français ; sans `perf` (textes courts)

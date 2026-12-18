@@ -1,4 +1,4 @@
-# Guide d'installation pas à pas (`mcp-legifrance` v1.11.0)
+# Guide d'installation pas à pas (`mcp-legifrance` v1.12.0)
 
 > **Mentions importantes**
 > - **Projet non officiel, sans lien avec la DILA.** Ce serveur interroge directement les API publiques officielles depuis votre ordinateur, sans serveur intermédiaire.
@@ -30,7 +30,7 @@ Avant même de créer un compte sur `piste.gouv.fr`, vous pouvez lancer le serve
 
 ```sh
 curl --proto '=https' --tlsv1.2 -LsSf \
-  https://github.com/muchiny/mcp-legifrance/releases/download/v1.11.0/mcp-legifrance-installer.sh | sh
+  https://github.com/muchiny/mcp-legifrance/releases/download/v1.12.0/mcp-legifrance-installer.sh | sh
 ```
 
 Déclarez ensuite le binaire (`~/.mcp-legifrance/bin/mcp-legifrance`, argument `serve`) dans votre client MCP sans variable PISTE, puis posez une question comme :
@@ -104,7 +104,7 @@ Le binaire `mcp-legifrance` suit une règle stricte (`ADR-0005`) : **il ne lit a
 
 > *État de vérification* : le chargement graphique du bundle dans Claude Desktop n'a pas encore été éprouvé sur un poste tiers (`V-197` / `V-277`) ; le paquet est en revanche contrôlé automatiquement sur 4 plateformes en CI. Les binaires et le bundle MCPB ne sont pas signés (voir la fiche de dépannage ci-dessous).
 
-1. Téléchargez **`mcp-legifrance-1.11.0.mcpb`** depuis la [page des releases GitHub](https://github.com/muchiny/mcp-legifrance/releases/tag/v1.11.0).
+1. Téléchargez **`mcp-legifrance-1.12.0.mcpb`** depuis la [page des releases GitHub](https://github.com/muchiny/mcp-legifrance/releases/tag/v1.12.0).
 2. Double-cliquez sur le fichier (ou glissez-le dans les réglages d'extensions de Claude Desktop).
 3. Renseignez les **sept champs** proposés par l'extension :
    - **PISTE client ID** *(obligatoire, masqué)* ;
@@ -125,7 +125,7 @@ Le binaire `mcp-legifrance` suit une règle stricte (`ADR-0005`) : **il ne lit a
 1. **Installez le binaire** (Linux / macOS) :
    ```sh
    curl --proto '=https' --tlsv1.2 -LsSf \
-     https://github.com/muchiny/mcp-legifrance/releases/download/v1.11.0/mcp-legifrance-installer.sh | sh
+     https://github.com/muchiny/mcp-legifrance/releases/download/v1.12.0/mcp-legifrance-installer.sh | sh
    ```
    *(Sous Windows PowerShell : voir la section [Installeurs](../README.md#installeurs-linux-macos-windows) du `README.md`.)*
    Le binaire est installé dans `~/.mcp-legifrance/bin/mcp-legifrance`.
@@ -153,7 +153,7 @@ Le binaire `mcp-legifrance` suit une règle stricte (`ADR-0005`) : **il ne lit a
    - Avec `mcp-legifrance` `1.7.0` ou plus, le serveur sert déjà directement les **7 skills** en session interactive Claude Code (`/legifrance:<skill>`).
    - Si votre session ne charge pas les skills du serveur (par exemple `claude -p`, Agent SDK ou certains comptes d'organisation), installez le plugin épinglé sur la même version :
      ```sh
-     claude plugin marketplace add muchiny/mcp-legifrance#v1.11.0
+     claude plugin marketplace add muchiny/mcp-legifrance#v1.12.0
      claude plugin install legifrance@mcp-legifrance
      ```
    - **Un seul jeu à la fois** : si vous voyez deux fois les mêmes skills, désinstallez le plugin (`claude plugin uninstall legifrance@mcp-legifrance`) ou masquez celles du serveur dans Claude Code avec la règle de refus `Skill(mcp__legifrance__*)`.
@@ -213,7 +213,7 @@ Le binaire `mcp-legifrance` suit une règle stricte (`ADR-0005`) : **il ne lit a
 
 #### Repli Docker / OCI (recommandé sous Windows 11 avec Smart App Control)
 
-Si Windows Smart App Control bloque l'exécutable non signé, **ne le désactivez pas** : utilisez l'image officielle `ghcr.io/muchiny/mcp-legifrance:1.11.0` (ou WSL sous Windows) :
+Si Windows Smart App Control bloque l'exécutable non signé, **ne le désactivez pas** : utilisez l'image officielle `ghcr.io/muchiny/mcp-legifrance:1.12.0` (ou WSL sous Windows) :
 
 ```json
 {
@@ -226,7 +226,7 @@ Si Windows Smart App Control bloque l'exécutable non signé, **ne le désactive
         "-e", "LF_PISTE_CLIENT_SECRET",
         "-e", "LF_PISTE_ENV",
         "-v", "mcp-legifrance-audit:/data/audit",
-        "ghcr.io/muchiny/mcp-legifrance:1.11.0"
+        "ghcr.io/muchiny/mcp-legifrance:1.12.0"
       ],
       "env": {
         "LF_PISTE_ENV": "production",

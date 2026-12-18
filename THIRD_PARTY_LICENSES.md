@@ -20,7 +20,7 @@ juridique.
 
 ## Résumé
 
-- MIT License (`MIT`) : 286 paquet(s)
+- MIT License (`MIT`) : 281 paquet(s)
 - Unicode License v3 (`Unicode-3.0`) : 20 paquet(s)
 - Apache License 2.0 (`Apache-2.0`) : 11 paquet(s)
 - BSD 3-Clause "New" or "Revised" License (`BSD-3-Clause`) : 4 paquet(s)
@@ -2013,15 +2013,10 @@ DEALINGS IN THE SOFTWARE.
 Utilisé par :
 
 - `bitflags` 2.13.2 : https://github.com/bitflags/bitflags
-- `fraction` 0.17.0 : https://github.com/dnsl48/fraction.git
 - `log` 0.4.34 : https://github.com/rust-lang/log
 - `num-bigint` 0.4.8 : https://github.com/rust-num/num-bigint
-- `num-complex` 0.4.6 : https://github.com/rust-num/num-complex
 - `num-integer` 0.1.47 : https://github.com/rust-num/num-integer
-- `num-iter` 0.1.46 : https://github.com/rust-num/num-iter
-- `num-rational` 0.4.2 : https://github.com/rust-num/num-rational
 - `num-traits` 0.2.19 : https://github.com/rust-num/num-traits
-- `num` 0.4.3 : https://github.com/rust-num/num
 - `regex-automata` 0.4.19 : https://github.com/rust-lang/regex
 - `regex-syntax` 0.8.12 : https://github.com/rust-lang/regex
 - `regex` 1.13.2 : https://github.com/rust-lang/regex
@@ -2751,7 +2746,7 @@ THE SOFTWARE.
 
 Utilisé par :
 
-- `sha2` 0.11.1 : https://github.com/RustCrypto/hashes
+- `sha2` 0.11.3 : https://github.com/RustCrypto/hashes
 
 ~~~~~~~~
 Copyright (c) 2016-2026 The RustCrypto Project Developers
@@ -4896,8 +4891,8 @@ SOFTWARE.
 
 Utilisé par :
 
-- `jsonschema` 0.63.2 : https://github.com/Stranger6667/jsonschema
-- `referencing` 0.63.2 : https://github.com/Stranger6667/jsonschema
+- `jsonschema` 0.64.1 : https://github.com/Stranger6667/jsonschema
+- `referencing` 0.64.1 : https://github.com/Stranger6667/jsonschema
 
 ~~~~~~~~
 MIT License
@@ -5085,8 +5080,8 @@ Utilisé par :
 - `chrono` 0.4.45 : https://github.com/chronotope/chrono
 - `governor` 0.10.4 : https://github.com/boinkor-net/governor.git
 - `htmlescape` 0.3.1 : https://github.com/veddan/rust-htmlescape
-- `jsonschema-regex` 0.63.2 : https://github.com/Stranger6667/jsonschema
-- `jsonschema-value` 0.63.2 : https://github.com/Stranger6667/jsonschema
+- `jsonschema-regex` 0.64.1 : https://github.com/Stranger6667/jsonschema
+- `jsonschema-value` 0.64.1 : https://github.com/Stranger6667/jsonschema
 - `num-cmp` 0.1.0 : https://github.com/lifthrasiir/num-cmp
 - `ownedbytes` 0.9.0 : https://github.com/quickwit-oss/tantivy
 - `tantivy-bitpacker` 0.27.0 : https://github.com/quickwit-oss/tantivy

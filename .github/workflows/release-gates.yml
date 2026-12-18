@@ -46,7 +46,7 @@ jobs:
         with:
           toolchain: 1.99.0
           components: clippy, rustfmt
-      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+      - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
         with:
           # cargo-about 0.9.2 (2026-08-18) : la 0.9.3 (2026-10-26) n'a pas 14 jours.
           tool: cargo-nextest@0.9.148,cargo-deny@0.20.2,cargo-about@0.9.2
