@@ -1349,9 +1349,9 @@ Six sous-points précisant V-184 (§2.14) ouverts lors de l'étude du 2026-12-01
 | V-252 | `[v:jufi-volume-chevauchement-cetat]` *(nouvelle)* | Quel est le volume réel en production et le chevauchement exact entre `JUFI` et `CETAT` (`COURS_DE_DISCIPLINE`, `COURS_COMPTES`, `CHAMBRES_COMPTES`, `COURS_APPEL_FINANCIERE`) ? | La fixture `crates/lf-adapter-piste/tests/fixtures/reference/search_cetat.json:259-270,363` montre `"JUFI": 3502` et liste déjà ces juridictions financières dans les facettes de `CETAT`. | Comparaison `POST /search` `JUFI` vs `CETAT` (sonde propriétaire). **Reportée / conditionnelle (Q48 = A, Q49 = Non, 2026-12-01).** | P | MF *(conditionnel, si réouverture)* | Non *(bloquant si réouverture)* |
 | V-253 | `[v:jufi-pseudonymisation-fixtures]` *(nouvelle)* | Les arrêts `JUFI` contiennent-ils des noms de personnes physiques non pseudonymisés avant mise en fixture dans un dépôt public ? | Règle V-178 et risque R-15. | Relecture manuelle avant tout commit de fixture. **Reportée / conditionnelle (Q48 = A, Q49 = Non, 2026-12-01).** | S / P | MF *(conditionnel, si réouverture)* | Non *(bloquant si réouverture)* |
 
-#### Autres installeurs — vérifications conditionnelles de `MP` (V-254 à V-258, reportées sous Q51 = A)
+#### Autres installeurs — vérifications de `MP` (V-254 à V-258, rouvert le 2026-12-13)
 
-Cinq vérifications ouvertes le 2026-12-01, non bloquantes tant que `MP` reste reporté (`Q51 = A`, 07 §2.17, 08 §12.2 point 7) :
+Cinq vérifications ouvertes le 2026-12-01 pour `MP` (07 §2.17) ; après réouverture le 2026-12-13, **V-256** (soumission locale/manuelle sans PAT classique CI) et **V-258** (assemblage WiX `.msi` sur `windows-2022` + 5 invariants de `.github/scripts/check-release-workflow.sh`) sont traitées, tandis que **V-254**, **V-255** et **V-257** restent ouvertes (binaires non signés sous Q5, sans poste physique Windows 11 / Apple Silicon) :
 
 | V | Étiquette(s) | À vérifier | Pourquoi | Comment | Prér. | Jalon | Bloquant |
 |---|---|---|---|---|---|---|---|

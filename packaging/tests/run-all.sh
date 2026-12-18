@@ -7,7 +7,7 @@
 set -euo pipefail
 
 here="$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)"
-for test in test-launcher test-smoke test-handshake test-stage test-release-scripts test-install-mcp-publisher test-verify-image; do
+for test in test-launcher test-smoke test-handshake test-stage test-release-scripts test-install-mcp-publisher test-verify-image test-homebrew test-winget; do
   bash "$here/$test.sh"
 done
 echo "run-all : ok"

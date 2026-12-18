@@ -30,7 +30,7 @@ targets = [
   "x86_64-apple-darwin",       "aarch64-apple-darwin",
   "x86_64-pc-windows-msvc",
 ]
-installers = ["shell", "powershell"]
+installers = ["shell", "powershell", "msi"]
 install-path = "~/.mcp-legifrance/bin"   # le public juriste n'a pas de toolchain Rust (08 §2.5) ; défaut dist : CARGO_HOME
 install-updater = false                  # ADR-0005 : aucun appel réseau non sollicité
 checksum = "sha256"                      # un .sha256 par archive et un sha256.sum unifié (08 §3.4)
@@ -50,7 +50,7 @@ github-release = "host"                  # requis avec la phase « host » (refe
 # `dist plan` (0.33.0) liste, hors archives : source.tar.gz, les .sha256, sha256.sum, les deux
 # installeurs, le SBOM `mcp-legifrance.cdx.xml` et `dist-manifest.json`.
 github-attestations-filters = [
-  "*.tar.xz", "*.tar.gz", "*.zip", "*.sh", "*.ps1", "*.mcpb",
+  "*.tar.xz", "*.tar.gz", "*.zip", "*.msi", "*.sh", "*.ps1", "*.mcpb",
   "*.sha256", "sha256.sum", "*.xml", "server.json", "*.json",
 ]
 

@@ -1,5 +1,6 @@
 [package]
 name = "mcp-legifrance"
+authors = ["Loïc Wernert"]
 description = "Serveur MCP Légifrance (stdio) et son interface en ligne de commande : données publiques de Légifrance via l'API PISTE."
 version.workspace = true
 edition.workspace = true
@@ -53,3 +54,11 @@ tokio = { workspace = true, features = ["net", "process", "io-util", "time", "te
 
 [lints]
 workspace = true
+
+# GUID WiX stables pour l'installeur Windows MSI (cargo-dist, jalon MP) : ne jamais modifier
+# après la première publication d'un .msi (assurent les mises à niveau en place et la gestion du PATH).
+[package.metadata.wix]
+upgrade-guid = "06112315-F588-4C3F-8E48-CF76EACBC2DC"
+path-guid = "2F02C2E3-2D91-469A-B6E6-3691657EF3E3"
+license = false
+eula = false
