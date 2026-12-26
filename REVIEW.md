@@ -1,6 +1,6 @@
 # Consignes de revue
 
-Ce fichier dit au relecteur (Claude Code Review ou `/code-review`) ce qui compte ici.
+Ce fichier dit au relecteur (revue Antigravity / `code-reviewer`) ce qui compte ici.
 
 ## Toujours « Important »
 - Un texte de loi, une référence ou une date rendus faux, tronqués ou attribués

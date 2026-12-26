@@ -1,6 +1,6 @@
 # Pipeline local de mcp-legifrance. Preuve de complétion : sortie de `make ci`.
 #
-# WSL (~/.claude/rules/wsl-safety.md) : parallélisme cargo par défaut ; cargo-mutants
+# Omarchy (~/.gemini/config/rules/tmpfs-safety.md) : parallélisme cargo par défaut ; cargo-mutants
 # toujours `-j 1`, un fichier à la fois, scratch dans /var/tmp (/tmp est un tmpfs en RAM).
 # La mutation de tout le workspace d'un coup tourne en CI (weekly.yml), jamais ici.
 #
